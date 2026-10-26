@@ -1097,7 +1097,20 @@ next
     then have "\<forall>x \<in> (Vs G). barrier G {x}"
       by (force simp: barrier_def insert_not_empty)
     then have "\<exists> X \<subseteq> Vs G. barrier G X"
-      by (metis False assms(1) dblton_graphE empty_subsetI equals0I insert_subset vs_member_intro) 
+    proof -
+      assume all_barrier: "\<forall>x \<in> (Vs G). barrier G {x}"
+      have "\<exists>e. e \<in> G"
+        using \<open>G \<noteq> {}\<close> by (simp add: ex_in_conv)
+      then obtain e where e_in: "e \<in> G" by blast
+      obtain u v where e_eq: "e = {u, v}" and "u \<noteq> v"
+        using assms(1) e_in dblton_graphE by blast
+      have u_in: "u \<in> Vs G"
+        using e_in e_eq by (auto simp: Vs_def)
+      then have "{u} \<subseteq> Vs G" by simp
+      moreover have "barrier G {u}"
+        using all_barrier u_in by blast
+      ultimately show ?thesis by blast
+    qed
     then obtain X' where X':"X' \<subseteq> Vs G \<and> card (odd_comps_in_diff G X') = card X'"
       by (meson Tutte_Theorem.barrier_def)
     have "card (odd_comps_in_diff G X) - card X = 0" 
@@ -1125,7 +1138,21 @@ next
           have "x \<in> Vs {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}" 
             using False x by blast
           then obtain x' y' where " x' \<in> Vs G \<and> y' \<in> A \<and> x \<in> {x', y'}" 
-            by (smt (verit, del_insts) Union_eq Vs_def mem_Collect_eq singleton_conv2)
+            proof -
+            have "x \<in> \<Union> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}"
+              using \<open>x \<in> Vs {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}\<close>
+              by (simp add: Vs_def)
+            then obtain e where e_in: "e \<in> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}"
+              and x_in_e: "x \<in> e"
+              by blast
+            from e_in obtain x' y' where e_eq: "e = {x', y'}"
+              and x'_G: "x' \<in> Vs G" and y'_A: "y' \<in> A"
+              by blast
+            have "x' \<in> Vs G \<and> y' \<in> A \<and> x \<in> {x', y'}"
+              using x'_G y'_A x_in_e e_eq by simp
+            then show thesis
+              by (rule that)
+          qed
           then show ?thesis 
             using `x \<notin> A` by blast
         qed
@@ -1146,14 +1173,74 @@ next
       by (simp add: assms(1) assms(6))
     have graph_invar_H:"graph_invar ?H" 
       using `finite (Vs ?H)` assms(1) assms(8)
-      by (smt (verit) Un_iff dblton_graph_def disjoint_iff_not_equal mem_Collect_eq)
+    proof -
+      have "dblton_graph ?H"
+        unfolding dblton_graph_def
+      proof (intro ballI)
+        fix e assume "e \<in> ?H"
+        then have "e \<in> G \<or> e \<in> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}"
+          by simp
+        then show "\<exists>u v. e = {u, v} \<and> u \<noteq> v"
+        proof (elim disjE)
+          assume "e \<in> G"
+          then obtain u v where "e = {u, v}" "u \<noteq> v"
+            using dblton_graphE assms(1) by blast
+          then show ?thesis by blast
+        next
+          assume "e \<in> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}"
+          then obtain x y where e_eq: "e = {x, y}" and x_G: "x \<in> Vs G" and y_A: "y \<in> A"
+            by blast
+          have "x \<noteq> y"
+            using x_G y_A assms(8) by blast
+          then show ?thesis
+            using e_eq by blast
+        qed
+      qed
+      then show ?thesis
+        using \<open>finite (Vs ?H)\<close> by simp
+    qed
     obtain Mh where Mh:"perfect_matching ?H Mh" 
-      using  construct_perfect_matching_with_new_vertices[of G X A] assms(1,3,4,6-8) 
-      by (smt (verit, best) 5 diff_add_inverse le_Suc_ex le_diff_conv of_nat_add of_nat_le_iff)
+      proof -
+      have hnat: "\<forall>Y \<subseteq> Vs G. card (odd_comps_in_diff G X) - card X \<ge>
+                  card (odd_comps_in_diff G Y) - card Y"
+      proof (intro allI impI)
+        fix Y
+        assume hY: "Y \<subseteq> Vs G"
+        have hint: "int (card (odd_comps_in_diff G Y)) - int (card Y) \<le>
+                    int (card (odd_comps_in_diff G X)) - int (card X)"
+          using assms(4) hY by blast
+        have hXeq: "int (card (odd_comps_in_diff G X) - card X) =
+                    int (card (odd_comps_in_diff G X)) - int (card X)"
+          using 5 by (simp add: of_nat_diff)
+        show "card (odd_comps_in_diff G X) - card X \<ge>
+              card (odd_comps_in_diff G Y) - card Y"
+        proof (cases "card Y \<le> card (odd_comps_in_diff G Y)")
+          case True
+          have hYeq: "int (card (odd_comps_in_diff G Y) - card Y) =
+                      int (card (odd_comps_in_diff G Y)) - int (card Y)"
+            using True by (simp add: of_nat_diff)
+          have "int (card (odd_comps_in_diff G Y) - card Y)
+                  \<le> int (card (odd_comps_in_diff G X) - card X)"
+            using hint hXeq hYeq by linarith
+          then show ?thesis by simp
+        next
+          case False
+          then have "card (odd_comps_in_diff G Y) \<le> card Y"
+            by (simp add: not_le order_less_imp_le)
+          then have "card (odd_comps_in_diff G Y) - card Y = 0"
+            by simp
+          then show ?thesis by simp
+        qed
+      qed
+      show thesis
+        using construct_perfect_matching_with_new_vertices[OF assms(1) assms(3) hnat
+                assms(6) assms(7) assms(8)] that
+        by blast
+    qed
     have "matching Mh" 
       using Mh perfect_matchingE by blast
     have 6: "Vs Mh = Vs ?H" 
-      by (metis (no_types, lifting) Mh perfect_matchingE)
+      using perfect_matchingD(3)[OF Mh] by simp
     then  have "\<forall>a \<in> Vs ?H. \<exists>! e \<in> Mh. a \<in> e"
       using \<open>matching Mh\<close> unfolding matching_def2 by argo
     then have "\<forall>a \<in> A.  \<exists>! e \<in> Mh. a \<in> e" 
@@ -1192,16 +1279,27 @@ next
         then obtain x y where "e = {x, y} \<and> x \<in> Vs G \<and> y \<in> A"
           by blast
         then have "(e \<inter> A) = {y}" 
-          by (metis Int_insert_left_if0 Int_insert_left_if1 assms(8) disjoint_iff inf_bot_right)
+          using assms(8) by (auto simp: disjoint_iff)
         then show False 
           using `card (e \<inter> A) = 2` by auto
       qed
       have "card e = 2" 
         using `graph_invar ?H` `e \<in> ?H` by (meson card_edge)
-      then show "card (e \<inter> A) = 1" 
-        using `card (e \<inter> A) \<ge> 1`
-        by (metis Suc_1 \<open>card (e \<inter> A) \<noteq> 2\<close> card.infinite card_seteq inf_le1 nat.simps(3) nle_le
-                  not_less_eq_eq)
+      then show "card (e \<inter> A) = 1"
+      proof -
+        have "0 < card e"
+          using `card e = 2` by simp
+        then have fin_e: "finite e"
+          by (rule card_ge_0_finite)
+        have sub: "e \<inter> A \<subseteq> e"
+          by blast
+        have "card (e \<inter> A) \<le> card e"
+          by (rule card_mono[OF fin_e sub])
+        then have "card (e \<inter> A) \<le> 2"
+          using `card e = 2` by simp
+        then show ?thesis
+          using `card (e \<inter> A) \<ge> 1` `card (e \<inter> A) \<noteq> 2` by linarith
+      qed
     qed
     then have "sum (\<lambda> e. card (e \<inter> A)) (?edges_A) = card ?edges_A" 
       by auto
@@ -1212,9 +1310,34 @@ next
     have 9:"{e. e \<in> Mh \<and> e \<inter> A = {}} \<inter> {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}} = {}"
       by blast
     have "finite Mh"    
-      by (metis (mono_tags, lifting) Vs_def 6 \<open>graph_invar ?H\<close> finite_UnionD)
+      proof -
+        have "finite (Vs Mh)"
+          using 6 graph_invar_finite_Vs[OF \<open>graph_invar ?H\<close>] by simp
+        then have "finite (\<Union> Mh)"          by (simp add: Vs_def)
+        then show ?thesis
+          by (rule finite_UnionD)
+      qed
     then have "card {e. e \<in> Mh \<and> e \<inter> A = {}} + card {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}} = card Mh "  
-      by (metis (no_types, lifting) 9 10 card_Un_disjoint finite_Un)
+      proof -
+        assume fin_Mh: "finite Mh"
+        have sub0: "{e. e \<in> Mh \<and> e \<inter> A = {}} \<subseteq> Mh"
+          by blast
+        have sub1: "{e. e \<in> Mh \<and> e \<inter> A \<noteq> {}} \<subseteq> Mh"
+          by blast
+        have fin0: "finite {e. e \<in> Mh \<and> e \<inter> A = {}}"
+          by (rule finite_subset[OF sub0 fin_Mh])
+        have fin1: "finite {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}}"
+          by (rule finite_subset[OF sub1 fin_Mh])
+        have disj: "{e. e \<in> Mh \<and> e \<inter> A = {}} \<inter> {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}} = {}"
+          by blast
+        have un: "{e. e \<in> Mh \<and> e \<inter> A = {}} \<union> {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}} = Mh"
+          by blast
+        have "card ({e. e \<in> Mh \<and> e \<inter> A = {}} \<union> {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}})
+              = card {e. e \<in> Mh \<and> e \<inter> A = {}} + card {e. e \<in> Mh \<and> e \<inter> A \<noteq> {}}"
+          by (rule card_Un_disjoint[OF fin0 fin1 disj])
+        then show ?thesis
+          using un by simp
+      qed
     then have "card {e. e \<in> Mh \<and> e \<inter> A = {}} = card Mh - card A" 
       using 11 by presburger
     then have 12:"card (graph_diff Mh A) = card Mh - card A" 
@@ -1238,13 +1361,27 @@ next
     then have "graph_matching G (graph_diff Mh A)" 
       by (simp add: \<open>matching (graph_diff Mh A)\<close>)
     then have "card M \<ge> card Mh - card A" 
-      by (metis 12 assms(5))
+      proof -
+        assume match_diff: "graph_matching G (graph_diff Mh A)"
+        have "card (graph_diff Mh A) \<le> card M"
+          using assms(5) match_diff by blast
+        then show ?thesis
+          using 12 by simp
+      qed
     then have "card M + card M \<ge> card Mh + card Mh - card A - card A" 
       by auto
     then have "2* card M + card A\<ge> 2*card Mh - card A" 
-      by (metis le_diff_conv mult_2)
+    proof -
+      assume H: "card Mh + card Mh - card A - card A \<le> card M + card M"
+      have "card Mh + card Mh \<le> card M + card M + card A + card A"
+        using H by (simp add: le_diff_conv)
+      then have "2 * card Mh \<le> (2 * card M + card A) + card A"
+        by linarith
+      then show ?thesis
+        by (simp add: le_diff_conv)
+    qed
     then have "2* card M + ?k \<ge> 2*card Mh - card A" 
-      by (metis assms(7))
+      by (simp only: assms(7))
     also have "2*card Mh - card A = card (Vs Mh) - card A" 
       using Mh dblton_graph_subset matching_vertices_double_size graph_invar_H
       by(force elim!: perfect_matchingE simp add: matching_vertices_double_size[symmetric])
@@ -1305,11 +1442,27 @@ proof -
     then obtain x where  "x \<in> Vs G \<and> f x = a" 
       by blast
     then show False 
-      by (metis IntD2 a add_vertices_axioms add_vertices_def)
+    proof -
+      have hnot: "\<forall>y \<in> Vs G. f y \<notin> Vs G"
+        using add_vertices_axioms[unfolded add_vertices_def] by simp
+      from a have a_A': "a \<in> A'" and a_G: "a \<in> Vs G"
+        by blast+
+      from a_A' A' obtain z where z_G: "z \<in> Vs G" and az: "a = f z"
+        by auto
+      have "f z \<notin> Vs G"
+        using hnot z_G by blast
+      then show False
+        using a_G az by simp
+    qed
   qed
   have "card (odd_comps_in_diff G X)  \<le> card (Vs G)" 
-    by (metis (no_types, lifting) assms(2) card_Diff_subset diff_le_self diff_odd_comps_card
-        finite_subset graph order_trans)
+  proof -
+    have "card (odd_comps_in_diff G X) \<le> card (Vs G - X)"
+      by (rule diff_odd_comps_card[OF graph])
+    also have "\<dots> \<le> card (Vs G)"
+      by (rule card_mono[OF graph_invar_finite_Vs[OF graph] Diff_subset])
+    finally show ?thesis .
+  qed
   then have " card (odd_comps_in_diff G X) - card X  \<le> card (Vs G)" 
     by (meson diff_le_self dual_order.trans)
   then have 4:"card (odd_comps_in_diff G X) - card X  \<le> card A'" 
@@ -1317,10 +1470,32 @@ proof -
   have "finite A'" 
     using A' graph by blast
   then obtain A where "A \<subseteq> A' \<and> (card (odd_comps_in_diff G X) - card X = card A)" 
-    by (metis 4 obtain_subset_with_card_n)
+  proof -
+    have "\<exists>B. B \<subseteq> A' \<and> card (odd_comps_in_diff G X) - card X = card B"
+    proof (rule obtain_subset_with_card_n[OF 4])
+      fix T
+      assume T_sub: "T \<subseteq> A'"
+        and T_card: "card T = card (odd_comps_in_diff G X) - card X"
+      show "\<exists>B. B \<subseteq> A' \<and> card (odd_comps_in_diff G X) - card X = card B"
+        by (rule exI[where x=T]) (simp add: T_sub T_card)
+    qed
+    then show ?thesis
+      using that by blast
+  qed
   then show " 2 * (card M) + card (odd_comps_in_diff G X) - card X \<ge> card (Vs G)"
-    using berge_formula2[of G M X A] assms 
-    by (smt (z3) \<open>A' \<inter> Vs G = {}\<close> \<open>finite A'\<close> disjoint_iff_not_equal finite_subset graph subsetD)
+  proof -
+    assume A_props: "A \<subseteq> A' \<and> card (odd_comps_in_diff G X) - card X = card A"
+    have A_sub: "A \<subseteq> A'"
+      using A_props by simp
+    have card_A: "card A = card (odd_comps_in_diff G X) - card X"
+      using A_props by simp
+    have fin_A: "finite A"
+      using A_sub \<open>finite A'\<close> by (rule finite_subset)
+    have disj_A: "A \<inter> Vs G = {}"
+      using A_sub \<open>A' \<inter> Vs G = {}\<close> by blast
+    show ?thesis
+      by (rule berge_formula2[OF graph assms(1) assms(2) assms(3) assms(4) fin_A card_A disj_A])
+  qed
 qed
 
 lemma  berge_formula:
