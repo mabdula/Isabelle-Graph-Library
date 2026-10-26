@@ -85,7 +85,20 @@ lemma permutations_move_to_eq_iff:
 proof (rule iffI)
   assume card_1: "card (V \<inter> {v. \<sigma> = \<sigma>'[v \<mapsto> t]}) = 1"
   with assms  obtain w where w: "w \<in> V" "\<sigma> = \<sigma>'[w \<mapsto> t]"
-    by (smt (verit) card.empty disjoint_iff_not_equal mem_Collect_eq zero_neq_one)
+  proof -
+    have "V \<inter> {v. \<sigma> = \<sigma>'[v \<mapsto> t]} \<noteq> {}"
+    proof
+      assume "V \<inter> {v. \<sigma> = \<sigma>'[v \<mapsto> t]} = {}"
+      with card_1 show False
+        by simp
+    qed
+    then obtain w where "w \<in> V \<inter> {v. \<sigma> = \<sigma>'[v \<mapsto> t]}"
+      by blast
+    then have "w \<in> V" and "\<sigma> = \<sigma>'[w \<mapsto> t]"
+      by auto
+    then show thesis
+      by (rule that)
+  qed
 
   with card_1 assms have filter_eq: "[x <- \<sigma>'. x \<noteq> w] = [x <- \<sigma>. x \<noteq> w]"
     by (auto intro!: distinct_order_filter_eq dest: permutations_of_setD permutation_move_to
@@ -99,7 +112,18 @@ proof (rule iffI)
   next
     case (2 v)
     then have "v \<in> V"
-      by (metis index_less_size_conv permutations_of_setD(1))
+  proof -
+    from 2 have idx: "index \<sigma> v = t"
+      by blast
+    from idx assms(2) have "index \<sigma> v < length \<sigma>"
+      by simp
+    then have "v \<in> set \<sigma>"
+      by (simp add: index_less_size_conv)
+    moreover from assms(1) have "set \<sigma> = V"
+      by (rule permutations_of_setD(1))
+    ultimately show "v \<in> V"
+      by blast
+  qed
     with 2 show ?case
       by (auto intro: move_to_eq_unique_vertex)
   qed
@@ -110,19 +134,69 @@ next
   assume filter_eq: "[x <- \<sigma>'. x \<noteq> (THE v. index \<sigma> v = t)] = [x <- \<sigma>. x \<noteq> (THE v. index \<sigma> v = t)]"
 
   from assms obtain v where v: "index \<sigma> v = t" "v \<in> V"
-    by (metis index_nth_id nth_mem permutations_of_setD(1) permutations_of_setD(2))
+  proof -
+    have dist: "distinct \<sigma>"
+      using \<open>\<sigma> \<in> permutations_of_set V\<close> by (rule permutations_of_setD(2))
+    have set_eq: "set \<sigma> = V"
+      using \<open>\<sigma> \<in> permutations_of_set V\<close> by (rule permutations_of_setD(1))
+    have "\<sigma> ! t \<in> set \<sigma>"
+      using \<open>t < length \<sigma>\<close> by (rule nth_mem)
+    with set_eq have mem: "\<sigma> ! t \<in> V"
+      by simp
+    have idx: "index \<sigma> (\<sigma> ! t) = t"
+      using dist \<open>t < length \<sigma>\<close> by (rule index_nth_id)
+    show thesis
+      by (rule that[OF idx mem])
+  qed
 
   with \<open>t < length \<sigma>\<close> have "(THE v. index \<sigma> v = t) = v"
     by (auto simp: index_less_size_conv)
 
   with assms filter_eq v have "\<sigma> = \<sigma>'[v \<mapsto> t]"
-    by (metis distinct_count_in_set index_less_size_conv move_to_def move_to_id permutations_of_setD(2))
+    proof -
+      from assms(1) have dist_\<sigma>: "distinct \<sigma>"
+        by (auto dest: permutations_of_setD)
+
+      from assms(1) v(2) have v_in_\<sigma>: "v \<in> set \<sigma>"
+        by (auto dest: permutations_of_setD)
+
+      from dist_\<sigma> v_in_\<sigma> have count_v: "count_list \<sigma> v = 1"
+        by (simp add: distinct_count_in_set)
+
+      have the_index_v: "(THE v. index \<sigma> v = t) = v"
+        using v \<open>t < length \<sigma>\<close>
+        by (auto simp: index_less_size_conv)
+
+      have filter_v: "[x <- \<sigma>'. x \<noteq> v] = [x <- \<sigma>. x \<noteq> v]"
+        using filter_eq by (simp add: the_index_v)
+
+      have move_\<sigma>': "\<sigma>'[v \<mapsto> t] = \<sigma>[v \<mapsto> t]"
+        unfolding move_to_def by (simp add: filter_v)
+
+      have move_id: "\<sigma>[v \<mapsto> index \<sigma> v] = \<sigma>"
+        using dist_\<sigma> v_in_\<sigma> count_v by (simp add: move_to_id)
+
+      with v(1) have move_\<sigma>: "\<sigma>[v \<mapsto> t] = \<sigma>"
+        by simp
+
+      from move_\<sigma>' move_\<sigma> show ?thesis
+        by simp
+    qed
 
   have "\<And>v'. \<sigma> = \<sigma>'[v' \<mapsto> t] \<Longrightarrow> v' = v"
   proof (rule move_to_eq_unique_vertex[symmetric, OF assms(3) assms(1) \<open>index \<sigma> v = t\<close>], goal_cases)
     case (1 v')
     with \<open>index \<sigma> v = t\<close> assms(1) assms(2) show ?case
-     by (metis  index_less_size_conv permutations_of_setD(1))
+  proof -
+    from \<open>index \<sigma> v = t\<close> assms(2) have "index \<sigma> v < length \<sigma>"
+      by simp
+    then have "v \<in> set \<sigma>"
+      by (simp add: index_less_size_conv)
+    moreover from assms(1) have "set \<sigma> = V"
+      by (rule permutations_of_setD(1))
+    ultimately show ?thesis
+      by simp
+  qed
   next
     case (2 v')
     then show ?case by blast
@@ -157,20 +231,77 @@ lemma permutations_but_v_bij_betw:
   unfolding bij_betw_def
 proof
   show "inj_on ?f ?L"
-    apply (auto intro!: inj_onI)
-    apply (smt (verit, del_insts) assms(2) distinct_count_in_set filter_cong mem_Collect_eq move_to_def move_to_id permutations_of_setD(1) permutations_of_setD(2))
-    done
+  proof (rule inj_onI)
+    fix \<sigma>1 \<sigma>2
+    assume L1: "\<sigma>1 \<in> ?L"
+    assume L2: "\<sigma>2 \<in> ?L"
+    assume idx: "index \<sigma>1 v = index \<sigma>2 v"
+
+    from L1 have perm1: "\<sigma>1 \<in> permutations_of_set V"
+      and filt1: "[x <- \<sigma>1. x \<noteq> v] = [x <- \<sigma>. x \<noteq> v]"
+      by auto
+
+    from L2 have perm2: "\<sigma>2 \<in> permutations_of_set V"
+      and filt2: "[x <- \<sigma>2. x \<noteq> v] = [x <- \<sigma>. x \<noteq> v]"
+      by auto
+
+    from perm1 have d1: "distinct \<sigma>1" and s1: "set \<sigma>1 = V"
+      by (auto dest: permutations_of_setD)
+
+    from perm2 have d2: "distinct \<sigma>2" and s2: "set \<sigma>2 = V"
+      by (auto dest: permutations_of_setD)
+
+    from d1 s1 assms(2) have c1: "count_list \<sigma>1 v = 1"
+      by (simp add: distinct_count_in_set)
+
+    from d2 s2 assms(2) have c2: "count_list \<sigma>2 v = 1"
+      by (simp add: distinct_count_in_set)
+
+    have "\<sigma>1 = \<sigma>1[v \<mapsto> index \<sigma>1 v]"
+      using c1 d1 s1 assms(2) by (simp add: move_to_id)
+
+    also have "\<dots> = \<sigma>2[v \<mapsto> index \<sigma>2 v]"
+      using idx filt1 filt2 by (simp add: move_to_def Let_def)
+
+    also have "\<dots> = \<sigma>2"
+      using c2 d2 s2 assms(2) by (simp add: move_to_id)
+
+    finally show "\<sigma>1 = \<sigma>2" .
+  qed
 next
-  from assms show "?f ` ?L = ?R"
-    apply (auto)
-     apply (metis index_less_size_conv length_finite_permutations_of_set permutations_of_setD(1))
-  proof -
-    fix x
-    assume "x < length \<sigma>"
-    with assms obtain \<sigma>' where "\<sigma>' \<in> permutations_of_set V" "index \<sigma>' v = x" "[x <- \<sigma>'. x \<noteq> v] = [x <- \<sigma>. x \<noteq> v]"
+  show "?f ` ?L = ?R"
+  proof (intro equalityI subsetI)
+    fix y
+    assume "y \<in> ?f ` ?L"
+    then obtain \<sigma>' where \<sigma>': "\<sigma>' \<in> permutations_of_set V"
+      "[x <- \<sigma>'. x \<noteq> v] = [x <- \<sigma>. x \<noteq> v]" "y = index \<sigma>' v"
+      by blast
+
+    from \<sigma>'(1) assms(2) have "v \<in> set \<sigma>'"
+      by (auto dest: permutations_of_setD(1))
+
+    then have "index \<sigma>' v < length \<sigma>'"
+      by (simp add: index_less_size_conv)
+
+    also from \<sigma>'(1) have "length \<sigma>' = card V"
+      by (rule length_finite_permutations_of_set)
+
+    also from assms(1) have "card V = length \<sigma>"
+      by (simp add: length_finite_permutations_of_set)
+
+    finally show "y \<in> ?R"
+      using \<sigma>'(3) by simp
+  next
+    fix t
+    assume "t \<in> ?R"
+    then have "t < length \<sigma>"
+      by simp
+
+    with assms obtain \<sigma>' where "\<sigma>' \<in> permutations_of_set V" "index \<sigma>' v = t"
+      "[x <- \<sigma>'. x \<noteq> v] = [x <- \<sigma>. x \<noteq> v]"
       by (auto elim: permutation_vertex_at_tE)
 
-    then show "x \<in> (\<lambda>\<sigma>'. index \<sigma>' v) ` {\<sigma>' \<in> permutations_of_set V. filter (\<lambda>x. x \<noteq> v) \<sigma>' = filter (\<lambda>x. x \<noteq> v) \<sigma>}"
+    then show "t \<in> ?f ` ?L"
       by blast
   qed
 qed
@@ -569,7 +700,18 @@ proof -
             qed
 
             with x \<open>v#\<sigma>' \<in> permutations_of_set X\<close> have after_v: "x \<in> set (drop (Suc (index \<sigma> x)) \<sigma>)"
-              by (metis permutations_of_setD(1) subseq_order.dual_order.trans subseq_singleton_left)
+              proof -
+                have set_eq: "set (v # \<sigma>') = X"
+                  using \<open>v # \<sigma>' \<in> permutations_of_set X\<close>
+                  by (rule permutations_of_setD(1))
+
+                from x(1) set_eq have x_in: "x \<in> set (v # \<sigma>')"
+                  by blast
+
+                from \<open>subseq (v # \<sigma>') (drop (Suc (index \<sigma> x)) \<sigma>)\<close> x_in
+                show ?thesis
+                  by (auto elim!: list_emb_set)
+              qed
 
             from x \<open>distinct \<sigma>\<close> have "x \<notin> set (drop (Suc (index \<sigma> x)) \<sigma>)"
               by (intro set_drop_if_index) blast+
@@ -612,7 +754,29 @@ next
     by force
 
   with \<open>v' # \<sigma>' = filter (\<lambda>v. v \<in> X) \<sigma>\<close> have \<sigma>_tl: "\<sigma> = v' # tl \<sigma>"
-    by (metis filter.simps(1) index_Cons index_eq_index_conv list.exhaust_sel list.set_intros(1) list.simps(3))
+  proof -
+    have idx0: "index \<sigma> v' = 0"
+      using 2 by force
+    have sub: "set (v' # \<sigma>') \<subseteq> set \<sigma>"
+      using "2.prems" by auto
+    then have v'_mem: "v' \<in> set \<sigma>"
+      by auto
+    then have ne: "\<sigma> \<noteq> []"
+      by auto
+    from v'_mem have "\<sigma> ! index \<sigma> v' = v'"
+      by (rule nth_index)
+    with idx0 have nth0: "\<sigma> ! 0 = v'"
+      by simp
+    from ne have "hd \<sigma> = \<sigma> ! 0"
+      by (rule hd_conv_nth)
+    with nth0 have hd_eq: "hd \<sigma> = v'"
+      by simp
+    have "\<sigma> = hd \<sigma> # tl \<sigma>"
+      using ne by simp
+    also have "\<dots> = v' # tl \<sigma>"
+      using hd_eq by simp
+    finally show ?thesis .
+  qed
 
   then have \<sigma>_nonempty: "\<sigma> \<noteq> []" by blast
 
@@ -624,7 +788,14 @@ next
   next
     case 2
     then show ?case
-      by (metis subseq_filter_left)
+      proof -
+      have "subseq (filter (\<lambda>v. v \<in> X) \<sigma>) \<sigma>"
+        by (rule subseq_filter_left)
+      then have "subseq (v' # \<sigma>') \<sigma>"
+        unfolding \<open>v' # \<sigma>' = filter (\<lambda>v. v \<in> X) \<sigma>\<close> .
+      then show ?thesis
+        by (simp only: \<sigma>_tl[symmetric])
+    qed
   next
     case 3
     then show ?case
@@ -652,11 +823,34 @@ next
     next
       case (2 x)
       with \<sigma>_tl \<open>\<sigma> \<in> permutations_of_set V\<close> show ?case
-        by (metis distinct.simps(2) permutations_of_setD(2) singletonD)
+      proof -
+        from \<open>\<sigma> \<in> permutations_of_set V\<close> have dist: "distinct \<sigma>"
+          by (rule permutations_of_setD(2))
+        have "distinct (v' # tl \<sigma>)"
+          by (simp only: \<sigma>_tl[symmetric] dist)
+        then have "v' \<notin> set (tl \<sigma>)"
+          by simp
+        with 2 show ?case
+          by auto
+      qed
     next
       case (3 x)
       with \<open>\<sigma> \<in> permutations_of_set V\<close> \<sigma>_tl show ?case
-        by (metis Diff_iff insertI1 permutations_of_setD(1) set_ConsD)
+        proof -
+          from 3 have x_in_V: "x \<in> V" and x_neq: "x \<noteq> v'"
+            by auto
+          from \<open>\<sigma> \<in> permutations_of_set V\<close> have set_\<sigma>: "set \<sigma> = V"
+            by (rule permutations_of_setD(1))
+          have "V = set \<sigma>"
+            by (rule set_\<sigma>[symmetric])
+          also have "\<dots> = set (v' # tl \<sigma>)"
+            using \<sigma>_tl by (rule arg_cong[where f = set])
+          also have "\<dots> = insert v' (set (tl \<sigma>))"
+            by simp
+          finally have V_eq: "V = insert v' (set (tl \<sigma>))" .
+          from V_eq x_in_V x_neq show ?case
+            by simp
+        qed
     next
       case 4
       with \<open>\<sigma> \<in> permutations_of_set V\<close> show ?case
@@ -697,7 +891,38 @@ next
     by (auto dest: Cons_eq_filterD)
 
   from 3 have \<sigma>_tl: "\<sigma> = x # tl \<sigma>"
-    by (smt (verit, ccfv_SIG) Cons_eq_map_D filter.simps(1) filter.simps(2) index_Cons list.collapse list.inject nat.simps(3))
+    proof -
+    have "\<sigma> \<noteq> []"
+    proof
+      assume "\<sigma> = []"
+      with \<open>x # xs = filter (\<lambda>v. v \<notin> X) \<sigma>\<close> show False
+        by simp
+    qed
+    then obtain a \<sigma>s where \<sigma>_cons: "\<sigma> = a # \<sigma>s"
+      by (cases \<sigma>) auto
+
+    have "a \<notin> X"
+    proof
+      assume "a \<in> X"
+      with \<sigma>_cons \<open>\<sigma>' = filter (\<lambda>v. v \<in> X) \<sigma>\<close> have \<sigma>'_cons: "\<sigma>' = a # filter (\<lambda>v. v \<in> X) \<sigma>s"
+        by simp
+
+      have "hd (map (index \<sigma>) \<sigma>') = 0"
+        by (simp add: \<sigma>'_cons \<sigma>_cons index_Cons)
+
+      moreover have "hd (map (index \<sigma>) \<sigma>') = Suc n"
+        by (simp add: \<open>Suc n # ns = map (index \<sigma>) \<sigma>'\<close>[symmetric])
+
+      ultimately show False
+        by simp
+    qed
+
+    with \<sigma>_cons \<open>x # xs = filter (\<lambda>v. v \<notin> X) \<sigma>\<close> have "x = a"
+      by simp
+
+    with \<sigma>_cons show ?thesis
+      by simp
+  qed
 
   then have \<sigma>_nonempty: "\<sigma> \<noteq> []" by blast
 
@@ -732,11 +957,34 @@ next
     next
       case (2 y)
       with \<sigma>_tl \<open>\<sigma> \<in> permutations_of_set V\<close> show ?case
-        by (metis distinct.simps(2) permutations_of_setD(2) singletonD)
+      proof -
+        from \<open>\<sigma> \<in> permutations_of_set V\<close> have sigma_distinct: "distinct \<sigma>"
+          by (rule permutations_of_setD(2))
+        have "distinct (x # tl \<sigma>)"
+          using sigma_distinct by (simp only: \<sigma>_tl[symmetric])
+        then have x_not_in_tl: "x \<notin> set (tl \<sigma>)"
+          by simp
+        from 2 have "y \<in> set (tl \<sigma>)"
+          by blast
+        with x_not_in_tl show ?case
+          by blast
+      qed
     next
       case (3 y)
       with \<sigma>_tl \<open>\<sigma> \<in> permutations_of_set V\<close> show ?case
-        by (metis DiffD1 DiffD2 insertI1 permutations_of_setD(1) set_ConsD)
+      proof -
+      from \<open>\<sigma> \<in> permutations_of_set V\<close> have set_\<sigma>: "set \<sigma> = V"
+        by (rule permutations_of_setD(1))
+      have V_eq: "V = insert x (set (tl \<sigma>))"
+      proof -
+        have "set \<sigma> = set (x # tl \<sigma>)"
+          using \<sigma>_tl by (rule arg_cong[where f = set])
+        then show ?thesis
+          using set_\<sigma> by simp
+      qed
+      from 3 V_eq show ?thesis
+        by auto
+    qed
     next
       case 4
       from \<open>\<sigma> \<in> permutations_of_set V\<close> show ?case
