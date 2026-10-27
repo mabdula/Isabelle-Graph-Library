@@ -120,7 +120,7 @@ next
   case cons1: (Cons v' follow_v')
   then have "v' = v"
     using follow_cons
-    by metis
+    by (blast intro: follow_cons sym)
   show ?case
   proof (cases follow_v')
     case nil2: Nil
@@ -134,7 +134,32 @@ next
     case cons2: (Cons v'' follow_v'')
     then show ?thesis
       using cons1
-      by (metis \<open>v' = v\<close> append_eq_Cons_conv follow_cons_2 list.sel(1))
+      proof -
+        have veq: "follow v = v # v'' # follow_v''"
+          using cons1 cons2 \<open>v' = v\<close> by simp
+        have follow_v''_eq: "follow v'' = v'' # follow_v''"
+          using veq follow_cons_2(1) by blast
+        have split: "v # v'' # follow_v'' = p @ u # p'"
+          using veq cons1 by simp
+        show ?thesis
+        proof (cases p)
+          case Nil
+          with split have "v = u" "p' = v'' # follow_v''"
+            by auto
+          then show ?thesis
+            using veq by simp
+        next
+          case (Cons p0 ps)
+          with split have "p0 = v" "v'' # follow_v'' = ps @ u # p'"
+            by auto
+          with follow_v''_eq have follow_v''_split: "follow v'' = ps @ u # p'"
+            by simp
+          have "follow_v' = follow v''"
+            using cons2 follow_v''_eq by simp
+          with cons1 follow_v''_split show ?thesis
+            by fastforce
+        qed
+      qed
   qed
 qed
 
@@ -296,7 +321,14 @@ proof(rule ccontr, goal_cases)
   hence "follow x = [x]@p2@[x]@p3" 
     by (simp add: follow_append)
   moreover have "follow x = [x]@p3"
-    by (metis append.assoc append_Cons calculation follow_append)
+  proof -
+    have "follow v = (p1 @ [x] @ p2) @ x # p3"
+      using split by simp
+    then have "follow x = x # p3"
+      by (rule follow_append)
+    then show "follow x = [x] @ p3"
+      by simp
+  qed
   ultimately show False 
     by simp
 qed
@@ -313,10 +345,18 @@ proof(induction rule: parent_spec.follow.pinduct[OF assms(2)])
   then show ?case
   proof(cases "par v")
     case None
-    then show ?thesis
-      apply( simp add: parent.follow_psimps[OF 1(4)])
-      by (metis (mono_tags, lifting) "1.hyps" "1.prems"(1) assms(1) list.set_intros(1) option.case_eq_if 
-          parent_spec.follow.psimps)
+    then have follow_v: "parent_spec.follow par v = [v]"
+      by (simp add: parent.follow_psimps[OF assms(1)])
+    have v_mem: "v \<in> set (parent_spec.follow par v)"
+      by (simp add: follow_v)
+    have "par v = par' v"
+      using "1.prems"(1) v_mem by blast
+    with None have "par' v = None"
+      by simp
+    then have "parent_spec.follow par' v = [v]"
+      by (simp add: parent.follow_psimps[OF "1.prems"(2)])
+    with follow_v show ?thesis
+      by simp
   next
     case (Some a)
     have "\<forall>v\<in>set (parent_spec.follow par a). par v = par' v"
@@ -410,9 +450,18 @@ lemma wf_par':
   shows "parent_spec par'" (is ?g1) "parent_spec (par(v2 := Some v1))" (is ?g2)
 proof-
   have "(v2, v1) \<notin> {(x,y) | x y. (Some x = par y)}\<^sup>*"
-    using neq(1) no_ances(1)
-    apply clarsimp
-    by (metis (mono_tags, lifting) converse_rtranclE mem_Collect_eq old.prod.case)
+  proof (rule notI)
+    assume "(v2, v1) \<in> {(x, y) | x y. (Some x = par y)}\<^sup>*"
+    then show False
+    proof (cases rule: converse_rtranclE)
+      case base
+      then show False using neq(1) by blast
+    next
+      case (step y)
+      then have "Some v2 = par y" by force
+      then show False using no_ances(1) by fastforce
+    qed
+  qed
   then have wf_v2_v1: "wf (insert (v1, v2) {(x,y) | x y. (Some x = par y)})"
     using wf[unfolded parent_spec_def] by blast
   moreover have "{(x, y) |x y. Some x = (par(v2 \<mapsto> v1)) y} = (insert (v1, v2) {(x, y) |x y. Some x = par y})"
@@ -422,13 +471,39 @@ proof-
     unfolding parent_spec_def
     by simp
   have "(v3, v2) \<notin> {(x,y) | x y. (Some x = par y)}\<^sup>*"
-    using neq(2) no_ances(2)
-    apply clarsimp
-    by (metis (mono_tags, lifting) converse_rtranclE mem_Collect_eq old.prod.case)
+  proof (rule notI)
+    assume mem: "(v3, v2) \<in> {(x, y) |x y. Some x = par y}\<^sup>*"
+    then show False
+    proof (cases rule: converse_rtranclE)
+      case base
+      then show False using neq(2) by simp
+    next
+      case (step y)
+      from step(1) have "Some v3 = par y" by blast
+      moreover from no_ances(2) have "par y \<noteq> Some v3" by blast
+      ultimately show False by simp
+    qed
+  qed
   moreover have "(v3, v2) \<notin>  {(x, y). (x, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>* \<and> (v2, y) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*}"
-    using neq(3) no_ances(2)
-    apply clarsimp
-    by (metis (mono_tags, lifting) converse_rtranclE mem_Collect_eq old.prod.case)
+  proof (rule notI)
+    assume "(v3, v2) \<in> {(x, y). (x, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>* \<and> (v2, y) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*}"
+    hence v3v1: "(v3, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*"
+      by auto
+    show False
+    proof (rule converse_rtranclE[OF v3v1])
+      assume "v3 = v1"
+      then show False
+        using neq(3) by simp
+    next
+      fix y
+      assume "(v3, y) \<in> {(x,y) | x y. (Some x = par y)}"
+        and "(y, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*"
+      then have "Some v3 = par y"
+        by auto
+      then show False
+        using no_ances(2) by fastforce
+    qed
+  qed
   ultimately have "(v3, v2) \<notin> (insert (v1, v2) {(x,y) | x y. (Some x = par y)})\<^sup>*"
     unfolding rtrancl_insert
     by simp
