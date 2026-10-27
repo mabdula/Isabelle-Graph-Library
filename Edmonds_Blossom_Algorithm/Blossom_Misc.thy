@@ -27,7 +27,7 @@ proof
     by simp
   then have "(\<exists>x ys. rev xs = x # ys  \<and> n \<le> length ys)"
     using Suc_le_length_iff
-    by metis
+    by blast
   then show "\<exists>x ys. xs = ys @ [x] \<and> n \<le> length ys"
     by auto
 next
@@ -36,7 +36,8 @@ next
     by force
   then have "Suc n \<le> length (rev xs)"
     using Suc_le_length_iff
-    by metis
+    using Suc_le_length_iff
+    by blast
   then show  "Suc n \<le> length xs"
     by auto
 qed
@@ -45,7 +46,52 @@ lemma set_butlast_tl:
   assumes "l \<noteq> []" "hd l = last l"
   shows "set (butlast l) = set (tl l)"
   using assms
-  by (metis append_butlast_last_id butlast.simps(2) last_tl list.exhaust_sel rotate1.simps(2) set_rotate1)
+proof -
+  from assms(1) obtain x xs where l_eq: "l = x # xs"
+    by (cases l) auto
+  have hd_l: "hd l = x" and tl_l: "tl l = xs"
+    using l_eq by simp_all
+  show ?thesis
+  proof (cases "xs = []")
+    case True
+    with l_eq tl_l show ?thesis by simp
+  next
+    case False
+    have last_eq: "last l = last xs"
+      using l_eq False by simp
+    have x_eq_last_xs: "x = last xs"
+      using assms(2) hd_l last_eq by simp
+    have x_in_xs: "x \<in> set xs"
+      using x_eq_last_xs last_in_set[OF False] by simp
+    have rotate_eq: "rotate1 l = xs @ [x]"
+      using l_eq by simp
+    have set_l_xs: "set l = set xs"
+    proof -
+      have h1: "set (rotate1 l) = set l" by (rule set_rotate1)
+      have "set (xs @ [x]) = set l" using h1 rotate_eq by simp
+      then show ?thesis using x_in_xs by auto
+    qed
+    have butlast_eq: "butlast l = x # butlast xs"
+      using l_eq False by simp
+    have x_in_butlast: "x \<in> set (butlast l)"
+      using butlast_eq by simp
+    have l_append: "butlast l @ [last l] = l"
+      by (rule append_butlast_last_id[OF assms(1)])
+    have last_l_eq_x: "last l = x"
+      using assms(2) hd_l by simp
+    have set_l_butlast: "set l = set (butlast l)"
+    proof -
+      have "set l = set (butlast l @ [last l])" using l_append by simp
+      also have "... = set (butlast l) \<union> {last l}" by simp
+      also have "... = set (butlast l)" using last_l_eq_x x_in_butlast by (simp add: insert_absorb)
+      finally show ?thesis .
+    qed
+    have "set (butlast l) = set l" using set_l_butlast by simp
+    also have "... = set xs" using set_l_xs by simp
+    also have "... = set (tl l)" using tl_l by simp
+    finally show ?thesis .
+  qed
+qed
 
 fun dist_neq where
   "dist_neq _ [] = True"
@@ -84,8 +130,36 @@ lemma dist_neq_append: "dist_neq n (xs @ ys) \<Longrightarrow> dist_neq n xs"
   by(induction xs; auto)
 
 lemma dist_neq_append2: "dist_neq n (xs @ ys) \<Longrightarrow> dist_neq n ys"
-  apply(induction xs; simp)
-  by (metis dist_neq.elims(3) length_Cons less_Suc_eq trans_less_add2)
+proof (induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a xs)
+  show ?case
+  proof (cases "length (xs @ ys) > n")
+    case True
+    from Cons.prems have "(a \<noteq> hd (drop n (xs @ ys))) \<and> dist_neq n (xs @ ys)"
+      using True by simp
+    then have "dist_neq n (xs @ ys)" by (rule conjunct2)
+    with Cons.IH show ?thesis by simp
+  next
+    case False
+    then have len_ys: "length ys \<le> n" by simp
+    show ?thesis
+    proof (cases "ys = []")
+      case True
+      then show ?thesis by simp
+    next
+      case False
+      then obtain y ys' where ys_eq: "ys = y # ys'"
+        by (cases ys) auto
+      have "length ys' < n"
+        using len_ys unfolding ys_eq by simp
+      then have "\<not> length ys' > n" by simp
+      then show ?thesis using ys_eq by simp
+    qed
+  qed
+qed
 
 lemma dist_neq_split_2: "(x \<noteq> z \<and> dist_neq 1 (xs1 @ [x, y]) \<and> dist_neq (Suc 0) (y # z # xs2))
                        \<Longrightarrow> dist_neq (Suc 0) (xs1 @ x # y # z # xs2)"
