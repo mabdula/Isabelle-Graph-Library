@@ -131,26 +131,48 @@ lemma compute_alt_path_res_from_tree:
   assumes compute_alt_path_res: "Some (p1, p2) = compute_alt_path" and
     pfxs_are_pfxs: "(Some pfx1, Some pfx2) = longest_disj_pfx p1 p2"
   shows "\<exists>p. p1 = pfx1 @ p \<and> p2 = pfx2 @ p"
-proof-
-  obtain post1 post2 where "p1 = pfx1 @ post1" "p2 = pfx2 @ post2"
+proof -
+  obtain q1 q2 where q1_eq: "p1 = pfx1 @ q1" and q2_eq: "p2 = pfx2 @ q2"
     using disj_pref_append1 disj_pref_append2 pfxs_are_pfxs
-    by metis
-  moreover have "pfx1 = (butlast pfx1) @ [last pfx1]"
-    "pfx2 = (butlast pfx2) @ [last pfx2]"
+    by blast
+  have pfx1_split: "pfx1 = butlast pfx1 @ [last pfx1]"
+    and pfx2_split: "pfx2 = butlast pfx2 @ [last pfx2]"
     using first_pfx_nempty snd_pfx_nempty pfxs_are_pfxs by force+
-  moreover have "last pfx1 = last pfx2"
+  have last_eq: "last pfx1 = last pfx2"
     using pfx_common_end pfxs_are_pfxs by fastforce
-  ultimately show ?thesis
-    using compute_alt_path_res from_tree
-    by (metis (no_types, lifting) append.assoc append_Cons)
+  have p1_split: "p1 = butlast pfx1 @ last pfx1 # q1"
+    using q1_eq pfx1_split by simp
+  have p2_split: "p2 = butlast pfx2 @ last pfx1 # q2"
+    using q2_eq pfx2_split last_eq by simp
+  have "q1 = q2"
+    using from_tree[OF compute_alt_path_res[symmetric] conjI[OF p1_split p2_split]] .
+  then show ?thesis
+    using q1_eq q2_eq by blast
 qed
 
 lemma compute_alt_path_res_neq_lasts:
   assumes compute_alt_path_res: "Some (p1, p2) = compute_alt_path" and
     lasts_neq: "last p1 \<noteq> last p2"
   shows "set p1 \<inter> set p2 = {}"
-  using compute_alt_path_res from_tree lasts_neq
-  by (metis Int_emptyI last_appendR list.simps(3) split_list)
+proof (rule Int_emptyI)
+  fix x
+  assume x1: "x \<in> set p1" and x2: "x \<in> set p2"
+  obtain pref1 post1 where p1_split: "p1 = pref1 @ x # post1"
+    using split_list[OF x1] by blast
+  obtain pref2 post2 where p2_split: "p2 = pref2 @ x # post2"
+    using split_list[OF x2] by blast
+  have post_eq: "post1 = post2"
+    using from_tree[OF compute_alt_path_res[symmetric] conjI[OF p1_split p2_split]] .
+  have "last p1 = last (x # post1)"
+    using p1_split by (simp add: last_appendR)
+  also have "\<dots> = last (x # post2)"
+    using post_eq by simp
+  also have "\<dots> = last p2"
+    using p2_split by (simp add: last_appendR)
+  finally have "last p1 = last p2" .
+  then show False
+    using lasts_neq by simp
+qed
 
 end
 
@@ -166,8 +188,20 @@ lemma match_blossom_path_rev_stem:
   subgoal apply(rule path_append)
     subgoal using path_suff[OF path] .
     subgoal using rev_path_is_path[OF path_pref[OF path]] .
-    subgoal by (smt match_blossom match_blossomD(3) edge_between_pref_suff hd_rev insert_commute
-                    list.simps(3) odd_cycleD(3) odd_cycle_nempty path)
+    subgoal premises prems
+    proof -
+      have stem_nempty: "stem \<noteq> []"
+        using prems by auto
+      have C_nempty: "C \<noteq> []"
+        using match_blossom match_blossomD(3) odd_cycle_nempty by fastforce
+      have edge_stem_C: "{last stem, hd C} \<in> G"
+        using edge_between_pref_suff[OF stem_nempty C_nempty path] .
+      have hd_rev_stem: "hd (rev stem) = last stem"
+        using stem_nempty by (simp add: hd_rev)
+      show "{last C, hd (rev stem)} \<in> G"
+        using match_blossom match_blossomD(3) odd_cycleD(3) edge_stem_C hd_rev_stem
+        by (fastforce simp: insert_commute)
+    qed
     done
   done
 
@@ -330,7 +364,28 @@ next
   let ?pfx2 = "the (snd (longest_disj_pfx p1 p2))"
   obtain pfx1 pfx2 where pfx12: "(Some pfx1, Some pfx2) = (longest_disj_pfx p1 p2)" (is ?pfx12)
     using \<open>set p1 \<inter> set p2 \<noteq> {}\<close>
-    by (metis disj_pfx_is_complete first_pfx_then_snd_pfx option.exhaust prod.collapse)
+  proof -
+    obtain l1 l2 where pair: "longest_disj_pfx p1 p2 = (l1, l2)"
+      by fastforce
+    then show ?thesis
+    proof (cases l1)
+      case None
+      then have "(None, l2) = longest_disj_pfx p1 p2"
+        using pair by simp
+      then have "set p1 \<inter> set p2 = {}"
+        using disj_pfx_is_complete by blast
+      with \<open>set p1 \<inter> set p2 \<noteq> {}\<close> show ?thesis by blast
+    next
+      case (Some pfx1)
+      then have fstX: "(Some pfx1, l2) = longest_disj_pfx p1 p2"
+        using pair by simp
+      then obtain pfx2 where sndX: "l2 = Some pfx2"
+        using first_pfx_then_snd_pfx by blast
+      have "(Some pfx1, Some pfx2) = longest_disj_pfx p1 p2"
+        using fstX sndX by simp
+      then show ?thesis ..
+    qed
+  qed
   then have p1: "path G (rev (drop (length pfx1) p1) @ rev (pfx1) @ pfx2)" (is ?p1)
     apply(intro pfxs_path[where ?p2.0 = p2] paths)
     by auto
@@ -348,12 +403,20 @@ next
     apply (intro  common_pfxs_form_match_blossom' [where ?p2.0 = p2 and ?p = p1'] pfx12)
     using that p1p2 compute_alt_path_spec'[where ?p2.0 = p2 and ?p1.0 = p1, OF \<open>compute_alt_path_spec'\<close>]
     using \<open>p1 = pfx1 @ p1'\<close> \<open>p2 = pfx2 @ p2'\<close> \<open>p1' = p2'\<close>
-    by metis+
+    by meson+
 
   have "stem = (rev (drop (length (pfx1)) p1))" "C = (rev (pfx1) @ (pfx2))"
-    using \<open>compute_match_blossom = Some (Blossom stem C)\<close>[simplified compute_match_blossom_def] p1p2 pfx12
-     apply(auto simp: Let_def split_beta split: option.splits if_splits)
-    by (metis fstI sndI option.sel)+
+  proof -
+    have pfx_eq: "longest_disj_pfx p1 p2 = (Some pfx1, Some pfx2)"
+      by (rule pfx12[symmetric])
+    have "Some (Blossom stem C) =
+          Some (Blossom (rev (drop (length pfx1) p1)) (rev pfx1 @ pfx2))"
+      using \<open>compute_match_blossom = Some (Blossom stem C)\<close>[simplified compute_match_blossom_def]
+            p1p2 pfx_eq
+      by (auto simp: Let_def split_beta split: option.splits if_splits)
+    then show "stem = rev (drop (length pfx1) p1)" "C = rev pfx1 @ pfx2"
+      by simp_all
+  qed
   then have "path G (stem @ C) \<and> (matching M \<longrightarrow> match_blossom M stem C)"
     using p1 p2
     by auto
