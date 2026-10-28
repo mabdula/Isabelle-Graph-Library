@@ -320,7 +320,16 @@ lemma length_carrier_sorted:
 lemma carrier_sorted_distinct:
   "distinct (carrier_sorted)"
   unfolding sort_desc_axioms_def using card_distinct set_inv_carrier matroid.set.set_cardinality 
-  by (metis carrier_sorted_set length_carrier_sorted) 
+proof -
+  have card_eq: "cardinality carrier = card (to_set carrier)"
+    using set_inv_carrier matroid.set.set_cardinality by simp
+  have set_eq: "card (to_set carrier) = card (set carrier_sorted)"
+    using carrier_sorted_set by simp
+  have "card (set carrier_sorted) = length carrier_sorted"
+    using card_eq set_eq length_carrier_sorted by simp
+  then show "distinct carrier_sorted"
+    using card_distinct by auto
+qed
 
 
 
@@ -448,10 +457,57 @@ proof (intro invar_props_intros, goal_cases)
 
   have carrier_pref_expr: "carrier_pref c order (num_iter c order (BestInGreedy_upd1 best_in_greedy_state)) = 
     insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))"
-    apply (simp add: BestInGreedy_upd1_def carrier_pref_def Let_def num_iter_def)
-    using \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close> \<open>invar_2 c order best_in_greedy_state\<close>
-    apply (clarsimp elim!: invar_props_elims call_cond_elims)
-    by (metis drop_Suc length_drop num_iter_def set_take_aux_lemma tl_drop)
+  proof -
+    obtain x xs where carrier_split: "carrier_list best_in_greedy_state = x # xs"
+      using \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close>
+      by (auto elim!: call_cond_elims)
+    let ?n = "num_iter c order best_in_greedy_state"
+    have drop_eq: "carrier_list best_in_greedy_state = drop ?n carrier_sorted"
+      using \<open>invar_2 c order best_in_greedy_state\<close>
+      by (auto elim!: invar_props_elims)
+    have n_less: "?n < length carrier_sorted"
+    proof (rule ccontr)
+      assume "\<not> ?n < length carrier_sorted"
+      then have "length carrier_sorted \<le> ?n" by simp
+      then have "drop ?n carrier_sorted = []" by simp
+      with drop_eq carrier_split show False by simp
+    qed
+    have upd1_list: "carrier_list (BestInGreedy_upd1 best_in_greedy_state) = xs"
+      by (simp add: BestInGreedy_upd1_def Let_def carrier_split)
+    have drop_xxs: "drop ?n carrier_sorted = x # xs"
+      using drop_eq carrier_split by simp
+    have len_carrier_sorted: "length carrier_sorted = Suc ?n + length xs"
+    proof -
+      have "length carrier_sorted - ?n = length (drop ?n carrier_sorted)"
+        by (simp add: length_drop)
+      also have "\<dots> = Suc (length xs)"
+        by (simp add: drop_xxs)
+      finally have diff_eq: "length carrier_sorted - ?n = Suc (length xs)" .
+      with n_less show ?thesis by linarith
+    qed
+    have num_iter_upd1: "num_iter c order (BestInGreedy_upd1 best_in_greedy_state) = Suc ?n"
+    proof -
+      have "num_iter c order (BestInGreedy_upd1 best_in_greedy_state) = length carrier_sorted - length xs"
+        by (simp add: num_iter_def upd1_list)
+      with len_carrier_sorted show ?thesis by linarith
+    qed
+    have hd_eq: "hd (drop ?n carrier_sorted) = hd (carrier_list best_in_greedy_state)"
+      using drop_eq by simp
+    have take_split: "take ?n carrier_sorted @ [hd (drop ?n carrier_sorted)] = take (Suc ?n) carrier_sorted"
+      using take_hd_drop[OF n_less] .
+    have "carrier_pref c order (num_iter c order (BestInGreedy_upd1 best_in_greedy_state)) =
+      set (take (Suc ?n) carrier_sorted)"
+      by (simp add: carrier_pref_def num_iter_upd1)
+    also have "\<dots> = set (take ?n carrier_sorted @ [hd (drop ?n carrier_sorted)])"
+      using take_split by simp
+    also have "\<dots> = insert (hd (drop ?n carrier_sorted)) (set (take ?n carrier_sorted))"
+      by simp
+    also have "\<dots> = insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order ?n)"
+      using hd_eq by (simp add: carrier_pref_def)
+    finally show "carrier_pref c order (num_iter c order (BestInGreedy_upd1 best_in_greedy_state)) =
+      insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))"
+      .
+  qed
 
   show "to_set (result (BestInGreedy_upd1 best_in_greedy_state)) \<subseteq>
     carrier_pref c order (num_iter c order (BestInGreedy_upd1 best_in_greedy_state))"
@@ -467,10 +523,44 @@ proof (intro invar_props_intros, goal_cases)
 
   have carrier_pref_expr: "carrier_pref c order (num_iter c order (BestInGreedy_upd2 best_in_greedy_state)) = 
     insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))"
-    apply (simp add: BestInGreedy_upd2_def carrier_pref_def Let_def num_iter_def 1)
-    using \<open>BestInGreedy_call_2_conds best_in_greedy_state\<close> \<open>invar_2 c order best_in_greedy_state\<close>
-    apply (clarsimp elim!: invar_props_elims call_cond_elims)
-    by (metis drop_Suc length_drop num_iter_def set_take_aux_lemma tl_drop)
+  proof -
+    have length_ge_1: "length (carrier_list best_in_greedy_state) \<ge> 1"
+      using \<open>BestInGreedy_call_2_conds best_in_greedy_state\<close>
+      by (auto elim!: call_cond_elims)
+    have carrier_list_eq: "carrier_list best_in_greedy_state =
+        drop (num_iter c order best_in_greedy_state) carrier_sorted"
+      using \<open>invar_2 c order best_in_greedy_state\<close>
+      by (auto elim!: invar_props_elims)
+    have length_le: "length (carrier_list best_in_greedy_state) \<le> length carrier_sorted"
+      using carrier_list_eq by simp
+    have n_lt: "num_iter c order best_in_greedy_state < length carrier_sorted"
+    proof (rule ccontr)
+      assume "\<not> num_iter c order best_in_greedy_state < length carrier_sorted"
+      then have "drop (num_iter c order best_in_greedy_state) carrier_sorted = []"
+        by simp
+      with carrier_list_eq length_ge_1 show False by simp
+    qed
+    have carrier_list_upd2: "carrier_list (BestInGreedy_upd2 best_in_greedy_state) =
+        tl (carrier_list best_in_greedy_state)"
+      by (simp add: BestInGreedy_upd2_def Let_def)
+    have num_iter_upd: "num_iter c order (BestInGreedy_upd2 best_in_greedy_state) =
+        Suc (num_iter c order best_in_greedy_state)"
+      unfolding num_iter_def carrier_list_upd2 length_tl
+      using length_ge_1 length_le by arith
+    have "carrier_pref c order (Suc (num_iter c order best_in_greedy_state)) =
+        set (take (num_iter c order best_in_greedy_state) carrier_sorted @
+             [hd (drop (num_iter c order best_in_greedy_state) carrier_sorted)])"
+      using n_lt by (simp add: carrier_pref_def take_hd_drop)
+    also have "\<dots> = insert (hd (drop (num_iter c order best_in_greedy_state) carrier_sorted))
+        (carrier_pref c order (num_iter c order best_in_greedy_state))"
+      by (simp add: carrier_pref_def)
+    also have "\<dots> = insert (hd (carrier_list best_in_greedy_state))
+        (carrier_pref c order (num_iter c order best_in_greedy_state))"
+      using carrier_list_eq by simp
+    finally show "carrier_pref c order (num_iter c order (BestInGreedy_upd2 best_in_greedy_state)) =
+        insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))"
+      using num_iter_upd by simp
+  qed
 
   show "to_set (result (BestInGreedy_upd2 best_in_greedy_state)) \<subseteq> 
     carrier_pref c order (num_iter c order (BestInGreedy_upd2 best_in_greedy_state))"
@@ -560,15 +650,68 @@ proof(rule invar_props_intros, goal_cases)
     have carrier_pref_expr:
       "carrier_pref c order (num_iter c order (BestInGreedy_upd1 best_in_greedy_state)) = 
       insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))"
-      apply (simp add: BestInGreedy_upd1_def carrier_pref_def Let_def num_iter_def)
-      using \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close> \<open>invar_2 c order best_in_greedy_state\<close>
-      apply (clarsimp elim!: invar_props_elims call_cond_elims)
-      by (metis drop_Suc length_drop num_iter_def set_take_aux_lemma tl_drop)
+      proof -
+        have list_ne: "carrier_list best_in_greedy_state \<noteq> []"
+          using \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close> by (auto elim!: call_cond_elims)
+        define n where n_def: "n = num_iter c order best_in_greedy_state"
+        have drop_n: "carrier_list best_in_greedy_state = drop n carrier_sorted"
+        proof -
+          have "carrier_list best_in_greedy_state = drop (num_iter c order best_in_greedy_state) carrier_sorted"
+            using \<open>invar_2 c order best_in_greedy_state\<close> by (auto elim!: invar_props_elims)
+          then show ?thesis by (simp add: n_def[symmetric])
+        qed
+        have n_less: "n < length carrier_sorted"
+        proof (rule ccontr)
+          assume "\<not> n < length carrier_sorted"
+          then have "length carrier_sorted \<le> n" by simp
+          then have "drop n carrier_sorted = []" by simp
+          with drop_n list_ne show False by simp
+        qed
+        have carrier_list_upd1: "carrier_list (BestInGreedy_upd1 best_in_greedy_state) = tl (carrier_list best_in_greedy_state)"
+          by (simp add: BestInGreedy_upd1_def Let_def)
+        have tl_eq: "tl (carrier_list best_in_greedy_state) = drop (Suc n) carrier_sorted"
+        proof -
+          have "tl (carrier_list best_in_greedy_state) = tl (drop n carrier_sorted)"
+            using drop_n by simp
+          also have "\<dots> = drop (Suc n) carrier_sorted"
+            by (simp add: drop_Suc tl_drop)
+          finally show ?thesis .
+        qed
+        have num_iter_upd1: "num_iter c order (BestInGreedy_upd1 best_in_greedy_state) = Suc n"
+        proof -
+          have len_upd1: "length (carrier_list (BestInGreedy_upd1 best_in_greedy_state)) = length carrier_sorted - Suc n"
+            by (simp add: carrier_list_upd1 tl_eq length_drop)
+          show ?thesis
+            unfolding num_iter_def using len_upd1 n_less by linarith
+        qed
+        have "carrier_pref c order (Suc n) = set (take (Suc n) carrier_sorted)"
+          by (simp add: carrier_pref_def)
+        also have "\<dots> = set (take n carrier_sorted @ [hd (drop n carrier_sorted)])"
+          using n_less by (simp add: take_hd_drop)
+        also have "\<dots> = insert (hd (drop n carrier_sorted)) (set (take n carrier_sorted))"
+          by simp
+        also have "\<dots> = insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order n)"
+          by (simp add: drop_n carrier_pref_def)
+        finally have key: "carrier_pref c order (Suc n) = 
+            insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order n)" .
+        then show ?thesis
+          by (simp add: num_iter_upd1 n_def[symmetric])
+      qed
 
     have
       "insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))
       \<subseteq> set (carrier_sorted)"
-      using carrier_pref_def set_take_subset by (metis carrier_pref_expr)
+    proof -
+      have "insert (hd (carrier_list best_in_greedy_state))
+              (carrier_pref c order (num_iter c order best_in_greedy_state)) =
+            carrier_pref c order (num_iter c order (BestInGreedy_upd1 best_in_greedy_state))"
+        using carrier_pref_expr by simp
+      also have "... = set (take (num_iter c order (BestInGreedy_upd1 best_in_greedy_state)) (carrier_sorted))"
+        by (simp add: carrier_pref_def)
+      also have "... \<subseteq> set (carrier_sorted)"
+        by (rule set_take_subset)
+      finally show ?thesis .
+    qed
     then have insert_subset_carrier:
       "insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))
       \<subseteq> matroid.carrier_abs carrier"
@@ -642,15 +785,55 @@ proof(rule invar_props_intros, goal_cases)
     have carrier_pref_expr:
       "carrier_pref c order (num_iter c order (BestInGreedy_upd2 best_in_greedy_state)) = 
       insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))"
-      apply (simp add: BestInGreedy_upd2_def carrier_pref_def Let_def num_iter_def)
-      using \<open>BestInGreedy_call_2_conds best_in_greedy_state\<close> \<open>invar_2 c order best_in_greedy_state\<close>
-      apply (clarsimp elim!: invar_props_elims call_cond_elims)
-      by (metis drop_Suc length_drop num_iter_def set_take_aux_lemma tl_drop)
+    proof -
+      have drop_eq: "carrier_list best_in_greedy_state =
+          drop (num_iter c order best_in_greedy_state) (sort_desc c order)"
+        using \<open>invar_2 c order best_in_greedy_state\<close> by (auto elim!: invar_props_elims)
+      have len_ge_1: "length (carrier_list best_in_greedy_state) \<ge> 1"
+        using \<open>BestInGreedy_call_2_conds best_in_greedy_state\<close> by (auto elim!: call_cond_elims)
+      have n_less: "num_iter c order best_in_greedy_state < length (sort_desc c order)"
+      proof (rule ccontr)
+        assume "\<not> num_iter c order best_in_greedy_state < length (sort_desc c order)"
+        then have le: "length (sort_desc c order) \<le> num_iter c order best_in_greedy_state" by simp
+        have "length (drop (num_iter c order best_in_greedy_state) (sort_desc c order)) = 0"
+          using le by (simp add: length_drop)
+        with drop_eq len_ge_1 show False by simp
+      qed
+      have hd_eq: "hd (carrier_list best_in_greedy_state) =
+          (sort_desc c order) ! (num_iter c order best_in_greedy_state)"
+        using drop_eq n_less by (simp add: hd_drop_conv_nth)
+      have tl_eq: "carrier_list (BestInGreedy_upd2 best_in_greedy_state) =
+          drop (Suc (num_iter c order best_in_greedy_state)) (sort_desc c order)"
+        using drop_eq by (simp add: BestInGreedy_upd2_def Let_def drop_Suc tl_drop)
+      have num_iter_upd: "num_iter c order (BestInGreedy_upd2 best_in_greedy_state) =
+          Suc (num_iter c order best_in_greedy_state)"
+      proof -
+        have "num_iter c order (BestInGreedy_upd2 best_in_greedy_state) =
+            length (sort_desc c order) - length (carrier_list (BestInGreedy_upd2 best_in_greedy_state))"
+          by (simp add: num_iter_def)
+        also have "... = length (sort_desc c order) -
+            length (drop (Suc (num_iter c order best_in_greedy_state)) (sort_desc c order))"
+          by (simp add: tl_eq)
+        also have "... = length (sort_desc c order) -
+            (length (sort_desc c order) - Suc (num_iter c order best_in_greedy_state))"
+          by (simp add: length_drop)
+        also have "... = Suc (num_iter c order best_in_greedy_state)"
+          using n_less by simp
+        finally show ?thesis .
+      qed
+      have take_eq: "take (Suc (num_iter c order best_in_greedy_state)) (sort_desc c order) =
+          take (num_iter c order best_in_greedy_state) (sort_desc c order) @
+          [(sort_desc c order) ! (num_iter c order best_in_greedy_state)]"
+        using n_less by (simp add: take_Suc_conv_app_nth)
+      show ?thesis
+        unfolding carrier_pref_def num_iter_upd hd_eq take_eq by simp
+    qed
 
     have
       "insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))
       \<subseteq> set (carrier_sorted)"
-      using carrier_pref_def set_take_subset by (metis carrier_pref_expr)
+      unfolding carrier_pref_expr[symmetric]
+      unfolding carrier_pref_def by (rule set_take_subset)
 
     then have insert_subset_carrier:
       "insert (hd (carrier_list best_in_greedy_state)) (carrier_pref c order (num_iter c order best_in_greedy_state))
@@ -743,7 +926,21 @@ proof-
     using \<open>carrier_pref c order (num_iter c order best_in_greedy_state) \<subseteq> set (carrier_sorted)\<close>
       indep_system.basis_in_indep_in[OF indep_system_axioms_abs]
       indep_system.indep_in_indep[OF indep_system_axioms_abs] 
-    by (metis carrier_sorted_set matroid.carrier_abs_def)
+  proof -
+    fix X
+    assume basis_in_X: "indep_system.basis_in (matroid.indep_abs indep_fn)
+      (carrier_pref c order (num_iter c order best_in_greedy_state)) X"
+    have subset_carrier_abs: "carrier_pref c order (num_iter c order best_in_greedy_state)
+      \<subseteq> matroid.carrier_abs carrier"
+      using \<open>carrier_pref c order (num_iter c order best_in_greedy_state) \<subseteq> set (carrier_sorted)\<close>
+        carrier_sorted_set matroid.carrier_abs_def
+      by simp
+    from indep_system.basis_in_indep_in[OF indep_system_axioms_abs subset_carrier_abs basis_in_X]
+    have indep_in_X: "indep_system.indep_in (matroid.indep_abs indep_fn)
+      (carrier_pref c order (num_iter c order best_in_greedy_state)) X" .
+    show "matroid.indep_abs indep_fn X"
+      using indep_system.indep_in_indep[OF indep_system_axioms_abs indep_in_X] .
+  qed
   moreover have "pref c order (to_set (result best_in_greedy_state)) (num_iter c order best_in_greedy_state) = (to_set (result best_in_greedy_state))"
     unfolding pref_def using \<open>invar_3 c order best_in_greedy_state\<close> by (auto elim!: invar_props_elims)
   ultimately have result_indep: "indep' (result best_in_greedy_state)"
@@ -812,9 +1009,30 @@ proof-
     by (auto elim!: invar_props_elims)
 
   have d_geq_0: "\<forall>j \<in> {1..?n}. ?d j \<ge> 0"
-    unfolding c_diff_def using sorted_wrt_iff_nth_less
-    by (smt (verit, ccfv_SIG) c_carrier_sorted_nonneg carrier_sorted_sorted_desc diff_ge_0_iff_ge
-        diff_le_self dual_order.refl nat_less_le)
+  proof
+    fix j
+    assume j_mem: "j \<in> {1..?n}"
+    then have j_ge: "1 \<le> j" and j_le: "j \<le> ?n" by auto
+    show "?d j \<ge> 0"
+    proof (cases "j < ?n")
+      case True
+      have j1_less_j: "j - 1 < j" using j_ge by arith
+      have j1_less_n: "j - 1 < ?n" using j1_less_j True by arith
+      from carrier_sorted_sorted_desc[unfolded sorted_wrt_iff_nth_less]
+      have ge: "c (carrier_sorted ! (j - 1)) \<ge> c (carrier_sorted ! j)"
+        using j1_less_n True j1_less_j by blast
+      have eq: "?d j = c (carrier_sorted ! (j - 1)) - c (carrier_sorted ! j)"
+        using True by (simp add: c_diff_def)
+      show ?thesis using eq ge by linarith
+    next
+      case False
+      have eq: "?d j = c (carrier_sorted ! (j - 1))"
+        using False by (simp add: c_diff_def)
+      have nonneg: "c (carrier_sorted ! (j - 1)) \<ge> 0"
+        using c_carrier_sorted_nonneg j_mem by blast
+      show ?thesis using eq nonneg by linarith
+    qed
+  qed
 
   from G_j_geq_lower_rank_E_j d_geq_0 have G_j_prod_geq_lower_rank_E_j_prod:
     "\<forall>j \<in> {1..?n}. rat_of_nat (card (pref c order ?G j)) * (?d j) \<ge>
@@ -839,7 +1057,8 @@ proof-
 
   from indep_system.indep_subset[OF indep_system_axioms_abs X_indep] pref_def
   have "\<forall>j \<in> {1..?n}. indep_system.indep_in (matroid.indep_abs indep_fn) (carrier_pref c order j) (pref c order (to_set X) j)"
-    by (metis Int_lower1 Int_lower2 indep_system.indep_in_def indep_system_axioms_abs)
+  by (auto simp: pref_def indep_system.indep_in_def[OF indep_system_axioms_abs]
+      intro: indep_system.indep_subset[OF indep_system_axioms_abs X_indep])
   with carrier_pref_subseteq_carrier indep_system.rank_geq_card_indep_in[OF indep_system_axioms_abs]
   have rank_E_j_geq_X_j:
     "\<forall>j \<in> {1..?n}. card (pref c order (to_set X) j) \<le> indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)"
@@ -866,29 +1085,153 @@ proof-
       carrier_pref_def[of c] pref_def[of c] by simp
   moreover have "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j) - card (pref c order ?G (j - 1))) * c ((carrier_sorted) ! (j - 1))) = 
     (\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j)) * (?d j))"
-    using sum_diff_mult_distr[OF g_pos c_carrier_sorted_nonneg g_zero] semiring_1_cancel_class.of_nat_diff g_leq c_diff_def
-    by (smt (verit) sum.cong)
+  proof -
+    define A where "A = (\<lambda>j. rat_of_nat (card (pref c order ?G j)))"
+    define e where "e = (\<lambda>j. c (carrier_sorted ! j))"
+    have A0: "A 0 = 0"
+      using g_zero by (simp add: A_def)
+    have cast: "\<And>j. j \<in> {1..?n} \<Longrightarrow>
+      rat_of_nat (card (pref c order ?G j) - card (pref c order ?G (j - 1))) = A j - A (j - 1)"
+      using g_leq by (simp add: A_def of_nat_diff)
+    have lhs_eq: "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j) - card (pref c order ?G (j - 1))) * c ((carrier_sorted) ! (j - 1)))
+              = (\<Sum>j = 1..?n. (A j - A (j - 1)) * e (j - 1))"
+      using cast by (intro sum.cong) (auto simp: e_def)
+    have rhs_eq: "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j)) * (?d j))
+              = (\<Sum>j = 1..?n. A j * (if j < ?n then e (j - 1) - e j else e (j - 1)))"
+      by (intro sum.cong) (auto simp: A_def e_def c_diff_def)
+    have telescope: "(\<Sum>j = 1..?n. (A j - A (j - 1)) * e (j - 1))
+                  = (\<Sum>j = 1..?n. A j * (if j < ?n then e (j - 1) - e j else e (j - 1)))"
+    proof (cases "?n = 0")
+      case True
+      then show ?thesis by simp
+    next
+      case False
+      then have n_ge: "1 \<le> ?n" by linarith
+      have set_split1: "{1..?n} = insert ?n {1..?n - 1}"
+        using n_ge by auto
+      have set_split0: "{0..?n - 1} = insert 0 {1..?n - 1}"
+        using n_ge by auto
+      have split_diff: "(\<Sum>j = 1..?n. (A j - A (j - 1)) * e (j - 1))
+          = (\<Sum>j = 1..?n. A j * e (j - 1)) - (\<Sum>j = 1..?n. A (j - 1) * e (j - 1))"
+        by (simp add: algebra_simps sum_subtractf)
+      have reindex: "(\<Sum>j = 1..?n. A (j - 1) * e (j - 1)) = (\<Sum>i = 0..?n - 1. A i * e i)"
+      proof -
+        obtain m where n_eq: "?n = Suc m" using n_ge by (cases ?n) auto
+        have "(\<Sum>j = 1..?n. A (j - 1) * e (j - 1)) = (\<Sum>j = Suc 0..Suc m. A (j - 1) * e (j - 1))"
+          using n_eq by simp
+        also have "\<dots> = (\<Sum>i = 0..m. A (Suc i - 1) * e (Suc i - 1))"
+          by (rule sum.shift_bounds_cl_Suc_ivl)
+        also have "\<dots> = (\<Sum>i = 0..m. A i * e i)"
+          by simp
+        also have "\<dots> = (\<Sum>i = 0..?n - 1. A i * e i)"
+          using n_eq by simp
+        finally show ?thesis .
+      qed
+      have split_last1: "(\<Sum>j = 1..?n. A j * e (j - 1)) = A ?n * e (?n - 1) + (\<Sum>j = 1..?n - 1. A j * e (j - 1))"
+        using n_ge by (subst set_split1) (simp add: sum.insert)
+      have split_first: "(\<Sum>i = 0..?n - 1. A i * e i) = (\<Sum>i = 1..?n - 1. A i * e i)"
+        using n_ge A0 by (subst set_split0) (simp add: sum.insert)
+      have split_last2: "(\<Sum>j = 1..?n. A j * (if j < ?n then e (j - 1) - e j else e (j - 1))) =
+          A ?n * e (?n - 1) + (\<Sum>j = 1..?n - 1. A j * (e (j - 1) - e j))"
+      proof -
+        have step1: "(\<Sum>j = 1..?n. A j * (if j < ?n then e (j - 1) - e j else e (j - 1))) =
+              A ?n * e (?n - 1) + (\<Sum>j = 1..?n - 1. A j * (if j < ?n then e (j - 1) - e j else e (j - 1)))"
+          using n_ge by (subst set_split1) (simp add: sum.insert)
+        have step2: "(\<Sum>j = 1..?n - 1. A j * (if j < ?n then e (j - 1) - e j else e (j - 1))) =
+              (\<Sum>j = 1..?n - 1. A j * (e (j - 1) - e j))"
+          by (intro sum.cong) auto
+        from step1 step2 show ?thesis by simp
+      qed
+      show ?thesis
+      proof -
+        have "(\<Sum>j = 1..?n. (A j - A (j - 1)) * e (j - 1))
+            = (\<Sum>j = 1..?n. A j * e (j - 1)) - (\<Sum>j = 1..?n. A (j - 1) * e (j - 1))"
+          by (fact split_diff)
+        also have "\<dots> = (A ?n * e (?n - 1) + (\<Sum>j = 1..?n - 1. A j * e (j - 1)))
+            - (\<Sum>j = 1..?n. A (j - 1) * e (j - 1))"
+          using split_last1 by simp
+        also have "\<dots> = (A ?n * e (?n - 1) + (\<Sum>j = 1..?n - 1. A j * e (j - 1)))
+            - (\<Sum>i = 0..?n - 1. A i * e i)"
+          using reindex by simp
+        also have "\<dots> = A ?n * e (?n - 1)
+            + ((\<Sum>j = 1..?n - 1. A j * e (j - 1)) - (\<Sum>j = 1..?n - 1. A j * e j))"
+          using split_first by (simp add: algebra_simps)
+        also have "\<dots> = A ?n * e (?n - 1) + (\<Sum>j = 1..?n - 1. A j * (e (j - 1) - e j))"
+          by (simp add: algebra_simps left_diff_distrib sum_subtractf)
+        also have "\<dots> = (\<Sum>j = 1..?n. A j * (if j < ?n then e (j - 1) - e j else e (j - 1)))"
+          using split_last2 by simp
+        finally show ?thesis .
+      qed
+    qed
+    have "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j) - card (pref c order ?G (j - 1))) * c ((carrier_sorted) ! (j - 1)))
+        = (\<Sum>j = 1..?n. (A j - A (j - 1)) * e (j - 1))"
+      by (fact lhs_eq)
+    also have "... = (\<Sum>j = 1..?n. A j * (if j < ?n then e (j - 1) - e j else e (j - 1)))"
+      by (fact telescope)
+    also have "... = (\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j)) * (?d j))"
+      by (fact rhs_eq[symmetric])
+    finally show ?thesis .
+  qed
   moreover have "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order ?G j)) * (?d j)) \<ge> 
     (\<Sum>j = 1..?n. rat_of_nat (indep_system.lower_rank_of (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j))"
     using G_j_prod_geq_lower_rank_E_j_prod sum_mono by fastforce 
   moreover have "(\<Sum>j = 1..?n. rat_of_nat (indep_system.lower_rank_of (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j)) \<ge>  
     indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
     (\<Sum>j = 1..?n. rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j))"
-    using rank_quotient_prod_ineq sum_distrib_left sum_mono
-    by (smt (verit, del_insts) ab_semigroup_mult_class.mult_ac(1))
+  proof -
+    have "indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
+      (\<Sum>j = 1..?n. rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j)) =
+      (\<Sum>j = 1..?n. indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
+        (rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j)))"
+      by (simp add: sum_distrib_left)
+    also have "\<dots> = (\<Sum>j = 1..?n. indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
+        rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j))"
+      by (simp add: mult.assoc)
+    also have "\<dots> \<le> (\<Sum>j = 1..?n. rat_of_nat (indep_system.lower_rank_of (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j))"
+    proof (rule sum_mono)
+      fix j :: nat
+      assume "j \<in> {1..?n}"
+      then show "indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
+          rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j) \<le>
+          rat_of_nat (indep_system.lower_rank_of (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j)"
+        using rank_quotient_prod_ineq by blast
+    qed
+    finally show ?thesis by simp
+  qed
   moreover have "indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
     (\<Sum>j = 1..?n. rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j)) \<ge>
     indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
     (\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j)) * (?d j))"
     using rank_E_j_prod_geq_X_j_prod sum_mono rank_quotient_geq_0
-    by (smt (verit) mult_left_mono)
+  proof -
+    have le_sum: "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j)) * (?d j)) \<le>
+      (\<Sum>j = 1..?n. rat_of_nat (indep_system.rank (matroid.indep_abs indep_fn) (carrier_pref c order j)) * (?d j))"
+      using rank_E_j_prod_geq_X_j_prod by (intro sum_mono) simp
+    from mult_left_mono[OF le_sum rank_quotient_geq_0] show ?thesis by simp
+  qed
   moreover have "indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
     (\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j)) * (?d j)) \<ge> 
     indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
     (\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j) - card (pref c order (to_set X) (j - 1))) * c ((carrier_sorted) ! (j - 1)))"
     using sum_diff_mult_distr[OF pref_X_pos c_carrier_sorted_nonneg pref_X_zero] semiring_1_cancel_class.of_nat_diff
       pref_X_leq c_diff_def rank_quotient_geq_0 mult_left_mono 
-    by (smt (verit, best) order.refl sum.cong)
+  proof -
+    have cast: "\<And>j. j \<in> {1..?n} \<Longrightarrow>
+        rat_of_nat (card (pref c order (to_set X) j) - card (pref c order (to_set X) (j - 1))) =
+        rat_of_nat (card (pref c order (to_set X) j)) - rat_of_nat (card (pref c order (to_set X) (j - 1)))"
+      using pref_X_leq by (simp add: of_nat_diff)
+    have eq: "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j) - card (pref c order (to_set X) (j - 1))) * c (carrier_sorted ! (j - 1))) =
+              (\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j)) * (?d j))"
+    proof -
+      have "(\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j) - card (pref c order (to_set X) (j - 1))) * c (carrier_sorted ! (j - 1))) =
+            (\<Sum>j = 1..?n. (rat_of_nat (card (pref c order (to_set X) j)) - rat_of_nat (card (pref c order (to_set X) (j - 1)))) * c (carrier_sorted ! (j - 1)))"
+        using cast by (intro sum.cong) auto
+      also have "... = (\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j)) * (?d j))"
+        using sum_diff_mult_distr[OF pref_X_pos c_carrier_sorted_nonneg pref_X_zero] c_diff_def by simp
+      finally show ?thesis .
+    qed
+    show ?thesis using eq by simp
+  qed
   moreover have "indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
     (\<Sum>j = 1..?n. rat_of_nat (card (pref c order (to_set X) j) - card (pref c order (to_set X) (j - 1))) * c ((carrier_sorted) ! (j - 1))) = 
     indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) *
@@ -1033,7 +1376,18 @@ proof-
     indep_system.basis_in (matroid.indep_abs indep_fn) F B1 \<and>
     indep_system.basis_in (matroid.indep_abs indep_fn) F B2 \<and>
     card B1 \<le> card B2 \<and>
-    indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) = Frac (int (card B1)) (int (card B2))" by metis
+    indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn) = Frac (int (card B1)) (int (card B2))"
+  proof -
+    from indep_system.ex_rank_quotient_frac[OF indep_system_axioms_abs]
+    obtain F B1 B2 where
+      h1: "F \<subseteq> (matroid.carrier_abs carrier)" and
+      h2: "indep_system.basis_in (matroid.indep_abs indep_fn) F B1" and
+      h3: "indep_system.basis_in (matroid.indep_abs indep_fn) F B2" and
+      h4: "card B1 \<le> card B2" and
+      eq: "Frac (int (card B1)) (int (card B2)) = indep_system.rank_quotient (matroid.carrier_abs carrier) (matroid.indep_abs indep_fn)"
+      by blast
+    show ?thesis using h1 h2 h3 h4 eq[symmetric] by blast
+  qed
   then obtain F B1 B2 where "F \<subseteq> (matroid.carrier_abs carrier)"
     "indep_system.basis_in (matroid.indep_abs indep_fn) F B1"
     "indep_system.basis_in (matroid.indep_abs indep_fn) F B2"
@@ -1079,8 +1433,21 @@ proof-
 
   from \<open>length ?l_B1 = card B1\<close> \<open>length ?l_F_not_B1 = card (F - B1)\<close>
   have "length ?l_F = card F" 
-    by (metis Diff_disjoint Int_Diff_Un \<open>B1 \<subseteq> F\<close> \<open>finite (F - B1)\<close> \<open>finite B1\<close> card_Un_disjoint
-        inf.absorb_iff2 length_append)
+  proof -
+    have disjoint: "B1 \<inter> (F - B1) = {}"
+      by auto
+    have union_eq: "B1 \<union> (F - B1) = F"
+      using \<open>B1 \<subseteq> F\<close> by auto
+    have "length (?l_B1 @ ?l_F_not_B1) = length ?l_B1 + length ?l_F_not_B1"
+      by (simp add: length_append)
+    also have "... = card B1 + card (F - B1)"
+      using \<open>length ?l_B1 = card B1\<close> \<open>length ?l_F_not_B1 = card (F - B1)\<close> by simp
+    also have "... = card (B1 \<union> (F - B1))"
+      using card_Un_disjoint[OF \<open>finite B1\<close> \<open>finite (F - B1)\<close> disjoint] by simp
+    also have "... = card F"
+      using union_eq by simp
+    finally show ?thesis .
+  qed
   from \<open>set ?l_B1 = B1\<close> \<open>set ?l_F_not_B1 = (F - B1)\<close> set_append[of ?l_B1 ?l_F_not_B1] \<open>B1 \<subseteq> F\<close>
   have "set ?l_F = F" by auto
 
@@ -1088,9 +1455,23 @@ proof-
 
   from \<open>length ?l_F_not_B1 = card (F - B1)\<close> \<open>length ?l_not_F = card (?carrier_abs - F)\<close>
   have "length ?l_not_B1 = card (?carrier_abs - B1)" 
-    by (smt (verit) \<open>B1 \<subseteq> F\<close> \<open>F \<subseteq> matroid.carrier_abs carrier\<close> \<open>finite (matroid.carrier_abs carrier)\<close>
-        card_Diff_subset card_mono dual_order.trans finite_subset le_add_diff_inverse length_append
-        ordered_cancel_comm_monoid_diff_class.add_diff_assoc2)
+  proof -
+    have finite_F: "finite F"
+      using \<open>F \<subseteq> matroid.carrier_abs carrier\<close> \<open>finite (matroid.carrier_abs carrier)\<close> finite_subset by blast
+    have finite_compl_F: "finite (matroid.carrier_abs carrier - F)"
+      using \<open>finite (matroid.carrier_abs carrier)\<close> by blast
+    have finite_F_minus_B1: "finite (F - B1)"
+      using finite_F by blast
+    have disjoint: "(F - B1) \<inter> (matroid.carrier_abs carrier - F) = {}"
+      by blast
+    have union_eq: "(F - B1) \<union> (matroid.carrier_abs carrier - F) = matroid.carrier_abs carrier - B1"
+      using \<open>B1 \<subseteq> F\<close> \<open>F \<subseteq> matroid.carrier_abs carrier\<close> by blast
+    have "card (matroid.carrier_abs carrier - B1) = card (F - B1) + card (matroid.carrier_abs carrier - F)"
+      using card_Un_disjoint[OF finite_F_minus_B1 finite_compl_F disjoint] union_eq by simp
+    then show ?thesis
+      using \<open>length ?l_F_not_B1 = card (F - B1)\<close> \<open>length ?l_not_F = card (matroid.carrier_abs carrier - F)\<close>
+      by simp
+  qed
   from \<open>set ?l_F_not_B1 = (F - B1)\<close> \<open>set ?l_not_F = (?carrier_abs - F)\<close> set_append[of ?l_F_not_B1 ?l_not_F]
     \<open>B1 \<subseteq> F\<close> \<open>F \<subseteq> matroid.carrier_abs carrier\<close>
   have "set ?l_not_B1 = (?carrier_abs - B1)"
@@ -1104,10 +1485,22 @@ proof-
 
   from \<open>length ?l_F = card F\<close> \<open>length ?l_not_F = card (?carrier_abs - F)\<close> order_expr1
   have "length ?order = card ?carrier_abs"
-    by (metis Diff_partition \<open>F \<subseteq> ?carrier_abs\<close> \<open>length ?l_not_B1 = card (?carrier_abs - B1)\<close>
-        \<open>set ?l_not_B1 = ?carrier_abs - B1\<close> \<open>set ?l_not_F = ?carrier_abs - F\<close>
-        \<open>set ?l_F = F\<close> \<open>set ?l_B1 \<inter> set ?l_not_B1 = {}\<close>
-        card_distinct distinct_append distinct_card set_append)
+  proof -
+    have finite_F: "finite F"
+      using \<open>F \<subseteq> matroid.carrier_abs carrier\<close> \<open>finite (matroid.carrier_abs carrier)\<close> finite_subset
+      by blast
+    have union_eq: "F \<union> (matroid.carrier_abs carrier - F) = matroid.carrier_abs carrier"
+      using \<open>F \<subseteq> matroid.carrier_abs carrier\<close> by blast
+    have disjoint: "F \<inter> (matroid.carrier_abs carrier - F) = {}"
+      by blast
+    have card_sum: "card (matroid.carrier_abs carrier) = card F + card (matroid.carrier_abs carrier - F)"
+      using card_Un_disjoint[OF finite_F \<open>finite (matroid.carrier_abs carrier - F)\<close> disjoint] union_eq
+      by simp
+    show ?thesis
+      using order_expr1 \<open>length ?l_F = card F\<close>
+        \<open>length ?l_not_F = card (matroid.carrier_abs carrier - F)\<close> card_sum
+      by simp
+  qed
   from \<open>set ?l_F = F\<close> \<open>set ?l_not_F = (?carrier_abs - F)\<close> order_expr1
   have "set ?order = ?carrier_abs"
     using \<open>F \<subseteq> matroid.carrier_abs carrier\<close> by auto
@@ -1116,7 +1509,11 @@ proof-
   have "valid_order ?order" unfolding valid_order_def
     by (simp add: matroid.carrier_abs_def set_inv_carrier)
   then have "distinct ?order" unfolding valid_order_def using set_inv_carrier card_distinct
-    by (metis matroid.set.set_cardinality)
+  proof -
+    have "card (set ?order) = length ?order"
+      using \<open>set ?order = ?carrier_abs\<close> \<open>length ?order = card ?carrier_abs\<close> by simp
+    then show "distinct ?order" using card_distinct by blast
+  qed
 
   let ?c = "\<lambda>(x::'a). if x \<in> F then (1::rat) else 0"
   have "nonnegative ?c" using nonnegative_def by simp
@@ -1184,12 +1581,71 @@ proof-
     (carrier_list best_in_greedy_state) = drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order) \<Longrightarrow>
     hd (carrier_list best_in_greedy_state) \<in> B1 \<Longrightarrow> num_iter ?c ?order best_in_greedy_state < length ?l_B1"
     using carrier_sorted_expr \<open>set ?l_B1 \<inter> set ?l_not_B1 = {}\<close> \<open>set ?l_B1 = B1\<close>
-    by (smt (verit) append_Nil disjoint_iff_not_equal drop_all drop_append in_set_dropD length_greater_0_conv
-        less_numeral_extra(1) linorder_le_less_linear list.set_sel(1) order_less_le_trans)
+  proof -
+    fix best_in_greedy_state
+    assume drop_assm: "carrier_list best_in_greedy_state =
+      drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order)"
+    assume len_assm: "length (carrier_list best_in_greedy_state) \<ge> 1"
+    assume hd_in_B1: "hd (carrier_list best_in_greedy_state) \<in> B1"
+    assume sort_fact: "sort_desc ?c ?order = ?l_B1 @ ?l_not_B1"
+    assume disj: "set ?l_B1 \<inter> set ?l_not_B1 = {}"
+    assume seteq: "set ?l_B1 = B1"
+    show "num_iter ?c ?order best_in_greedy_state < length ?l_B1"
+    proof (rule ccontr)
+      assume "\<not> num_iter ?c ?order best_in_greedy_state < length ?l_B1"
+      then have ge: "length ?l_B1 \<le> num_iter ?c ?order best_in_greedy_state" by simp
+      have drop_empty: "drop (num_iter ?c ?order best_in_greedy_state) ?l_B1 = []"
+        using ge by auto
+      have drop_eq: "drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order) =
+        drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1"
+        using sort_fact drop_empty by (simp add: drop_append)
+      have carrier_list_eq: "carrier_list best_in_greedy_state =
+        drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1"
+        using drop_assm drop_eq by simp
+      have nonempty: "drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1 \<noteq> []"
+      proof
+        assume "drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1 = []"
+        with len_assm carrier_list_eq show False by simp
+      qed
+      have hd_drop_in_B1: "hd (drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1) \<in> B1"
+        using hd_in_B1 carrier_list_eq by auto
+      have "hd (drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1) \<in>
+        set (drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1)"
+        using nonempty by (cases "drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1") simp_all
+      also have "\<dots> \<subseteq> set ?l_not_B1"
+        by (rule set_drop_subset)
+      finally have hd_in_not_B1:
+        "hd (drop (num_iter ?c ?order best_in_greedy_state - length ?l_B1) ?l_not_B1) \<in> set ?l_not_B1" .
+      from hd_drop_in_B1 hd_in_not_B1 seteq disj show False by auto
+    qed
+  qed
   have num_iter_not_in_B1: "\<And>best_in_greedy_state. hd (carrier_list best_in_greedy_state) \<notin> B1 \<Longrightarrow>
     (carrier_list best_in_greedy_state) = drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order) \<Longrightarrow>
     num_iter ?c ?order best_in_greedy_state \<ge> length ?l_B1"
-    by (metis \<open>set ?l_B1 = B1\<close> carrier_sorted_expr drop_append drop_eq_Nil hd_append2 in_set_dropD list.set_sel(1))
+  proof -
+    fix best_in_greedy_state
+    assume hd_notin: "hd (carrier_list best_in_greedy_state) \<notin> B1"
+      and carrier_eq: "carrier_list best_in_greedy_state =
+        drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order)"
+    show "num_iter ?c ?order best_in_greedy_state \<ge> length ?l_B1"
+    proof (rule ccontr)
+      assume "\<not> num_iter ?c ?order best_in_greedy_state \<ge> length ?l_B1"
+      then have n_less: "num_iter ?c ?order best_in_greedy_state < length ?l_B1" by simp
+      have drop_eq: "drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order) =
+          drop (num_iter ?c ?order best_in_greedy_state) ?l_B1 @ ?l_not_B1"
+        using carrier_sorted_expr n_less by (simp add: drop_append)
+      have drop_nonempty: "drop (num_iter ?c ?order best_in_greedy_state) ?l_B1 \<noteq> []"
+        using n_less by simp
+      have hd_eq: "hd (carrier_list best_in_greedy_state) =
+          hd (drop (num_iter ?c ?order best_in_greedy_state) ?l_B1)"
+        using carrier_eq drop_eq drop_nonempty by (simp add: hd_append2)
+      have "hd (drop (num_iter ?c ?order best_in_greedy_state) ?l_B1) \<in> set ?l_B1"
+        using set_drop_subset by (rule rev_subsetD[OF hd_in_set[OF drop_nonempty]])
+      with hd_eq \<open>set ?l_B1 = B1\<close> have "hd (carrier_list best_in_greedy_state) \<in> B1"
+        by simp
+      with hd_notin show False by simp
+    qed
+  qed
 
   let ?prop = "\<lambda>best_in_greedy_state.
     (set (take (num_iter ?c ?order best_in_greedy_state) ?l_B1) \<subseteq> to_set (result (best_in_greedy_state))) \<and>
@@ -1244,15 +1700,29 @@ proof-
       then obtain Y where "to_set (result best_in_greedy_state) = Y \<union> B1" "Y \<subseteq> matroid.carrier_abs carrier - F"
         by blast
 
-      from indep_system.basis_in_max_indep_in[OF indep_system_axioms_abs \<open>F \<subseteq> (matroid.carrier_abs carrier)\<close>
-          \<open>indep_system.basis_in (matroid.indep_abs indep_fn) F B1\<close>]
       have "\<forall>x \<in> F - B1. \<not>(matroid.indep_abs indep_fn) (insert x B1)"
-        using indep_system.indep_in_def[OF indep_system_axioms_abs]
-        by (metis DiffD1 \<open>F \<subseteq> matroid.carrier_abs carrier\<close> \<open>indep_system.basis_in (matroid.indep_abs indep_fn) F B1\<close>
-            indep_system.basis_in_indep_in indep_system_axioms_abs insert_subset)
+      proof
+        fix x
+        assume "x \<in> F - B1"
+        hence "x \<in> F" and "x \<notin> B1" by auto
+        from indep_system.basis_in_max_indep_in[OF indep_system_axioms_abs \<open>F \<subseteq> (matroid.carrier_abs carrier)\<close>
+            \<open>indep_system.basis_in (matroid.indep_abs indep_fn) F B1\<close>]
+        have max_not_indep_in: "\<not> indep_system.indep_in (matroid.indep_abs indep_fn) F (insert x B1)"
+          using \<open>x \<in> F\<close> \<open>x \<notin> B1\<close> by blast
+        have subset_F: "insert x B1 \<subseteq> F"
+          using \<open>x \<in> F\<close> \<open>B1 \<subseteq> F\<close> by auto
+        show "\<not> (matroid.indep_abs indep_fn) (insert x B1)"
+        proof
+          assume indep_ins: "(matroid.indep_abs indep_fn) (insert x B1)"
+          have "indep_system.indep_in (matroid.indep_abs indep_fn) F (insert x B1)"
+            unfolding indep_system.indep_in_def[OF indep_system_axioms_abs]
+            using subset_F indep_ins by blast
+          with max_not_indep_in show False by blast
+        qed
+      qed
       moreover have "\<forall>x \<in> F - B1. insert x B1 \<subseteq> insert x (B1 \<union> Y)" by blast
       ultimately have "\<forall>x \<in> F - B1. \<not>(matroid.indep_abs indep_fn) (insert x (B1 \<union> Y))"
-        using indep_system.indep_subset[OF indep_system_axioms_abs] by metis
+        using indep_system.indep_subset[OF indep_system_axioms_abs] by blast
       then have "\<forall>x \<in> F - B1. \<not>(matroid.indep_abs indep_fn)
         (insert x (to_set (result best_in_greedy_state)))"
         using \<open>to_set (result best_in_greedy_state) = Y \<union> B1\<close>
@@ -1261,7 +1731,27 @@ proof-
       with \<open>hd (carrier_list best_in_greedy_state) \<in> F - B1\<close> 
       have "\<not>(indep' (set_insert (hd (carrier_list best_in_greedy_state)) (result best_in_greedy_state)))"
         using \<open>invar_1 best_in_greedy_state\<close>
-        by (metis insert_is_Un invar_1_def matroid.indep_impl_to_abs matroid.set.invar_insert matroid.set.set_insert matroid_inv(1) matroid_inv(2) sup.commute)
+      proof -
+        have set_inv_result: "set_inv (result best_in_greedy_state)"
+          using \<open>invar_1 best_in_greedy_state\<close> by (auto simp: invar_1_def)
+        have not_indep_abs:
+          "\<not> matroid.indep_abs indep_fn
+             (insert (hd (carrier_list best_in_greedy_state)) (to_set (result best_in_greedy_state)))"
+          using \<open>\<forall>x \<in> F - B1. \<not>(matroid.indep_abs indep_fn) (insert x (to_set (result best_in_greedy_state)))\<close>
+                \<open>hd (carrier_list best_in_greedy_state) \<in> F - B1\<close>
+          by blast
+        have set_inv_ins:
+          "set_inv (set_insert (hd (carrier_list best_in_greedy_state)) (result best_in_greedy_state))"
+          using set_inv_result by (simp add: matroid.set.invar_insert)
+        have to_set_ins:
+          "to_set (set_insert (hd (carrier_list best_in_greedy_state)) (result best_in_greedy_state)) =
+           insert (hd (carrier_list best_in_greedy_state)) (to_set (result best_in_greedy_state))"
+          using set_inv_result by (simp add: matroid.set.set_insert)
+        show
+          "\<not>(indep' (set_insert (hd (carrier_list best_in_greedy_state)) (result best_in_greedy_state)))"
+          using not_indep_abs to_set_ins
+          by (simp add: matroid.indep_abs_equiv[OF matroid_inv(1) matroid_inv(2) set_inv_ins])
+      qed
 
       then show ?case
         using \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close>
@@ -1269,9 +1759,27 @@ proof-
     qed
 
     moreover have "hd (carrier_list best_in_greedy_state) \<in> (matroid.carrier_abs carrier)"
-      using \<open>invar_2 ?c ?order best_in_greedy_state\<close> \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close>
-      by (metis BestInGreedy_call_1_conds carrier_sorted_set[OF \<open>nonnegative ?c\<close> \<open>valid_order ?order\<close>] in_set_dropD
-          invar_2_props[OF \<open>nonnegative ?c\<close> \<open>valid_order ?order\<close>] list.set_sel(1) list.simps(3) matroid.carrier_abs_def)
+    proof -
+      from \<open>BestInGreedy_call_1_conds best_in_greedy_state\<close>
+      have carrier_list_nonempty: "carrier_list best_in_greedy_state \<noteq> []"
+        by (auto elim!: call_cond_elims)
+      hence hd_mem: "hd (carrier_list best_in_greedy_state) \<in> set (carrier_list best_in_greedy_state)"
+        by (rule list.set_sel(1))
+      from \<open>invar_2 ?c ?order best_in_greedy_state\<close>
+      have carrier_list_eq: "carrier_list best_in_greedy_state =
+          drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order)"
+        by (auto elim!: invar_2_props[OF \<open>nonnegative ?c\<close> \<open>valid_order ?order\<close>])
+      from hd_mem carrier_list_eq
+      have "hd (carrier_list best_in_greedy_state) \<in>
+          set (drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order))"
+        by simp
+      hence "hd (carrier_list best_in_greedy_state) \<in> set (sort_desc ?c ?order)"
+        by (rule in_set_dropD)
+      hence "hd (carrier_list best_in_greedy_state) \<in> to_set carrier"
+        using carrier_sorted_set[OF \<open>nonnegative ?c\<close> \<open>valid_order ?order\<close>] by simp
+      thus "hd (carrier_list best_in_greedy_state) \<in> matroid.carrier_abs carrier"
+        by (simp add: matroid.carrier_abs_def)
+    qed
     ultimately have 
       "hd (carrier_list best_in_greedy_state) \<in> (matroid.carrier_abs carrier) - (F - B1)" by auto
 
@@ -1298,8 +1806,17 @@ proof-
       then have "set (take (num_iter ?c ?order (BestInGreedy_upd1 best_in_greedy_state)) (sort_desc ?c ?order)) =
         insert (hd (drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order)))
         (set (take (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order)))"
-        apply (simp add: num_iter_upd)
-        by (metis list.set(2) rotate1.simps(2) set_rotate1 take_hd_drop)
+      proof -
+        have take_eq: "take (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order) @
+            [hd (drop (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order))] =
+            take (Suc (num_iter ?c ?order best_in_greedy_state)) (sort_desc ?c ?order)"
+          using take_hd_drop[OF \<open>num_iter ?c ?order best_in_greedy_state < length (sort_desc ?c ?order)\<close>] .
+        have suc_eq: "num_iter ?c ?order (BestInGreedy_upd1 best_in_greedy_state) =
+            Suc (num_iter ?c ?order best_in_greedy_state)"
+          using num_iter_upd by simp
+        show ?thesis
+          unfolding suc_eq take_eq[symmetric] by simp
+      qed
       then have "set (take (num_iter ?c ?order (BestInGreedy_upd1 best_in_greedy_state)) (sort_desc ?c ?order)) =
         insert (hd (carrier_list best_in_greedy_state))
         (set (take (num_iter ?c ?order best_in_greedy_state) (sort_desc ?c ?order)))"
@@ -1399,10 +1916,28 @@ proof-
           (to_set (result best_in_greedy_state)))" .
 
       show ?case
-        using \<open>invar_1 best_in_greedy_state\<close> \<open>BestInGreedy_call_2_conds best_in_greedy_state\<close>
-        by (metis BestInGreedy_call_2_conds\<open>matroid.indep_abs indep_fn (insert (hd (carrier_list best_in_greedy_state))
-          (to_set (result best_in_greedy_state)))\<close> inf_sup_aci(5) insert_is_Un invar_1_def local.simps matroid.set.invar_insert
-            matroid.set.set_insert)
+      proof -
+        have result_inv: "set_inv (result best_in_greedy_state)"
+          using \<open>invar_1 best_in_greedy_state\<close> by (simp add: invar_1_def)
+        have not_indep_hd: "\<not> indep' (set_insert (hd (carrier_list best_in_greedy_state))
+            (result best_in_greedy_state))"
+          using \<open>BestInGreedy_call_2_conds best_in_greedy_state\<close> by (auto elim!: call_cond_elims)
+        have to_set_insert: "to_set (set_insert (hd (carrier_list best_in_greedy_state))
+            (result best_in_greedy_state)) =
+            insert (hd (carrier_list best_in_greedy_state)) (to_set (result best_in_greedy_state))"
+          using result_inv by (simp add: matroid.set.set_insert)
+        have insert_inv: "set_inv (set_insert (hd (carrier_list best_in_greedy_state))
+            (result best_in_greedy_state))"
+          using result_inv by (simp add: matroid.set.invar_insert)
+        have indep_abs_ins: "matroid.indep_abs indep_fn (to_set (set_insert
+            (hd (carrier_list best_in_greedy_state)) (result best_in_greedy_state)))"
+          using \<open>matroid.indep_abs indep_fn (insert (hd (carrier_list best_in_greedy_state))
+            (to_set (result best_in_greedy_state)))\<close>
+          by (simp add: to_set_insert)
+        have "indep' (set_insert (hd (carrier_list best_in_greedy_state)) (result best_in_greedy_state))"
+          using indep_abs_ins insert_inv by simp
+        with not_indep_hd show ?thesis by simp
+      qed
     qed
 
     with num_iter_not_in_B1 have "num_iter ?c ?order best_in_greedy_state \<ge> length ?l_B1"
@@ -1516,7 +2051,7 @@ proof-
   have "finite X" by auto
   from \<open>B1 \<subseteq> F\<close> \<open>F \<subseteq> (matroid.carrier_abs carrier)\<close> indep_system.carrier_finite[OF indep_system_axioms_abs]
     finite_subset
-  have "finite B1" by metis
+  have "finite B1" by (blast intro: finite_subset)
 
   from sum.union_disjoint[OF \<open>finite X\<close> \<open>finite B1\<close> \<open>X \<inter> B1 = {}\<close>] 
     \<open>to_set (result (BestInGreedy (initial_state ?c ?order))) = X \<union> B1\<close>
@@ -1527,17 +2062,29 @@ proof-
     using in_mono \<open>B1 \<subseteq> F\<close> by fastforce
   finally have "sum ?c (to_set (result (BestInGreedy (initial_state ?c ?order)))) = rat_of_nat (card B1)" .
   then have "c_set ?c (to_set (result (BestInGreedy (initial_state ?c ?order)))) = rat_of_nat (card B1)"
-    using c_set_def by metis
+    by (simp add: c_set_def)
 
 (* Cost of B2 solution *)
   have "\<exists>X_B2. set_inv X_B2 \<and> to_set X_B2 = B2"
-    by (metis \<open>B2 \<subseteq> F\<close> \<open>F \<subseteq> matroid.carrier_abs carrier\<close> indep_system_axioms_abs indep_system_def
-        matroid.from_set_correct matroid.invar_from_set rev_finite_subset)
+  proof -
+    have carrier_fin: "finite (matroid.carrier_abs carrier)"
+      using indep_system.carrier_finite[OF indep_system_axioms_abs] .
+    have "B2 \<subseteq> matroid.carrier_abs carrier"
+      using \<open>B2 \<subseteq> F\<close> \<open>F \<subseteq> matroid.carrier_abs carrier\<close> by blast
+    with carrier_fin have fin_B2: "finite B2"
+      using rev_finite_subset by blast
+    have "set_inv (matroid.from_set B2)"
+      using fin_B2 matroid.invar_from_set by blast
+    moreover have "to_set (matroid.from_set B2) = B2"
+      using fin_B2 matroid.from_set_correct by blast
+    ultimately show "\<exists>X_B2. set_inv X_B2 \<and> to_set X_B2 = B2"
+      by blast
+  qed
   then obtain X_B2 where "set_inv X_B2" "to_set X_B2 = B2" by blast
   then have "sum ?c (to_set X_B2) = rat_of_nat (card B2)"
     using in_mono \<open>B2 \<subseteq> F\<close> by fastforce
   then have "c_set ?c (to_set X_B2) = rat_of_nat (card B2)"
-    using c_set_def by metis
+    by (simp add: c_set_def)
 
 (* B2 solution is valid *)
   from \<open>B2 \<subseteq> F\<close> \<open>F \<subseteq> (matroid.carrier_abs carrier)\<close> set_inv_carrier matroid.carrier_abs_def \<open>to_set X_B2 = B2\<close>
