@@ -290,12 +290,101 @@ next
 next
   case (5 u v v')
   then show ?case
-    by (smt (verit, ccfv_threshold) DiffI edges_are_Vs empty_iff insert_commute insert_iff
-            remove_edge_matching remove_vertices_not_vs remove_vertices_subgraph')
+    proof -
+  from 5 have uv_M: "{u,v} \<in> M" and uv'_G: "{u,v'} \<in> G"
+    and v'_before_v: "index \<sigma> v' < index \<sigma> v"
+    by (auto dest: remove_vertices_subgraph')
+
+  from 5 have matching_M: "matching M"
+    by blast
+
+  from 5 have lowest_rank:
+    "\<forall>x y z. ({x,y} \<in> M \<and> {x,z} \<in> G \<and> index \<sigma> z < index \<sigma> y) \<longrightarrow>
+       (\<exists>x'. {x',z} \<in> M \<and> index \<pi> x' < index \<pi> x)"
+    by blast
+
+  from lowest_rank uv_M uv'_G v'_before_v obtain w
+    where w_M: "{w,v'} \<in> M" and w_earlier: "index \<pi> w < index \<pi> u"
+    by blast
+
+  have gen: "\<And>e. e \<in> M \<Longrightarrow> {u,v'} \<in> G \<setminus> e \<Longrightarrow>
+      (\<exists>u'. {u',v'} \<in> M \<setminus> e \<and> index \<pi> u' < index \<pi> u)"
+  proof -
+    fix e
+    assume e_M: "e \<in> M" and uv'_red: "{u,v'} \<in> G \<setminus> e"
+
+    have v'_not_e: "v' \<notin> e"
+      using uv'_red by (auto dest: remove_vertices_not_vs edges_are_Vs_2)
+
+    have disj: "{w,v'} \<inter> e = {}"
+    proof (cases "{w,v'} = e")
+      case True
+      then have "v' \<notin> {w,v'}" using v'_not_e by simp
+      then show ?thesis by simp
+    next
+      case False
+      then show ?thesis using matching_M[unfolded matching_def] w_M e_M
+        by simp
+    qed
+
+    have w_reduced: "{w,v'} \<in> M \<setminus> e"
+      using w_M disj by (auto intro: in_remove_verticesI)
+
+    from w_reduced w_earlier
+    show "\<exists>u'. {u',v'} \<in> M \<setminus> e \<and> index \<pi> u' < index \<pi> u"
+      by blast
+  qed
+
+  from 5(1) 5(3) show ?thesis
+    by (auto intro: gen)
+qed
 next
   case (6 u v u')
   then show ?case
-    by (metis edges_are_Vs insert_Diff insert_iff remove_edge_matching remove_vertices_not_vs remove_vertices_subgraph')
+    proof -
+    from 6 have m_matching: "matching M"
+      by blast
+    have disj: "\<And>e1 e2. e1 \<in> M \<Longrightarrow> e2 \<in> M \<Longrightarrow> e1 \<noteq> e2 \<Longrightarrow> e1 \<inter> e2 = {}"
+      using m_matching[unfolded matching_def] by blast
+    from 6 have off: "\<And>a b c. {a,b} \<in> M \<Longrightarrow> {c,b} \<in> G \<Longrightarrow> index \<pi> c < index \<pi> a \<Longrightarrow>
+        \<exists>b'. {c,b'} \<in> M \<and> index \<sigma> b' < index \<sigma> b"
+      by blast
+    have gen: "\<And>x y a b c. {x,y} \<in> M \<Longrightarrow> {a,b} \<in> M \<setminus> {x,y} \<Longrightarrow> {c,b} \<in> G \<setminus> {x,y} \<Longrightarrow>
+        index \<pi> c < index \<pi> a \<Longrightarrow> \<exists>b'. {c,b'} \<in> M \<setminus> {x,y} \<and> index \<sigma> b' < index \<sigma> b"
+    proof -
+      fix x y a b c
+      assume xy_M: "{x,y} \<in> M"
+        and ab_red: "{a,b} \<in> M \<setminus> {x,y}"
+        and cb_red: "{c,b} \<in> G \<setminus> {x,y}"
+        and idx: "index \<pi> c < index \<pi> a"
+      from ab_red have ab_M: "{a,b} \<in> M"
+        by (auto dest: remove_vertices_subgraph')
+      from cb_red have cb_G: "{c,b} \<in> G"
+        by (auto dest: remove_vertices_subgraph')
+      from off[OF ab_M cb_G idx] obtain d
+        where d_M: "{c,d} \<in> M" and d_idx: "index \<sigma> d < index \<sigma> b"
+        by blast
+      from cb_red have c_Vs: "c \<in> Vs (G \<setminus> {x,y})"
+        by (blast intro: edges_are_Vs)
+      have c_notin: "c \<notin> {x,y}"
+      proof (rule notI)
+        assume "c \<in> {x,y}"
+        then have "c \<notin> Vs (G \<setminus> {x,y})" by (rule remove_vertices_not_vs)
+        with c_Vs show False by simp
+      qed
+      have c_in: "c \<in> {c,d}" by simp
+      have cd_neq: "{c,d} \<noteq> {x,y}"
+        using c_notin c_in by blast
+      have cd_disj: "{c,d} \<inter> {x,y} = {}"
+        by (rule disj[OF d_M xy_M cd_neq])
+      from d_M cd_disj have "{c,d} \<in> M \<setminus> {x,y}"
+        by (auto intro: in_remove_verticesI)
+      with d_idx show "\<exists>b'. {c,b'} \<in> M \<setminus> {x,y} \<and> index \<sigma> b' < index \<sigma> b"
+        by blast
+    qed
+    show ?thesis
+      using 6 gen by blast
+  qed
 qed
 
 lemma step_already_matched:
@@ -1540,11 +1629,11 @@ proof (cases "v \<in> set \<sigma>")
     from this(1)[symmetric] show ?case
       by simp
   next
-    case (sucsuc v u vus v')    have edge_uv': "{u, v'} ∈ M"
+    case (sucsuc v u vus v')    have edge_uv': "{u, v'} \<in> M"
       using sucsuc(3)[symmetric] by (rule zig_matching_edge)
     have v'_eq: "v' = v"
       using sucsuc(3)[symmetric] by (elim zig_ConsE) simp_all
-    have "{u,v} ∈ M" "v' = v"
+    have "{u,v} \<in> M" "v' = v"
       using edge_uv' v'_eq by simp_all
   
     with sucsuc have "u \<notin> set \<sigma>"
@@ -1556,59 +1645,59 @@ proof (cases "v \<in> set \<sigma>")
       with \<open>v # u # vus = zig G M v' \<pi> \<sigma>\<close>[symmetric] \<open>u \<notin> set \<sigma>\<close> show ?thesis
         by simp
     next
-      case (Cons v'' uvs)      with sucsuc Cons have vus_zig: "vus = zig G M v'' π σ"
+      case (Cons v'' uvs)      with sucsuc Cons have vus_zig: "vus = zig G M v'' \<pi> \<sigma>"
       proof -
-        have "zag G M u π σ = u # vus"
+        have "zag G M u \<pi> \<sigma> = u # vus"
           using sucsuc(3)[symmetric] by (rule zig_then_zag)
-        then have "zag G M u π σ = u # v'' # uvs"
+        then have "zag G M u \<pi> \<sigma> = u # v'' # uvs"
           using Cons by simp
-        then have "zig G M v'' π σ = v'' # uvs"
+        then have "zig G M v'' \<pi> \<sigma> = v'' # uvs"
           by (rule zag_then_zig)
         with Cons show ?thesis by simp
-      qed      have "v'' ∈ set σ"
+      qed      have "v'' \<in> set \<sigma>"
       proof -
-        have zag_eq: "zag G M u π σ = u # vus"
+        have zag_eq: "zag G M u \<pi> \<sigma> = u # vus"
           using sucsuc(3)[symmetric] by (rule zig_then_zag)
-        then have "zag G M u π σ = u # zig G M v'' π σ"
+        then have "zag G M u \<pi> \<sigma> = u # zig G M v'' \<pi> \<sigma>"
           using vus_zig by simp
-        then obtain v_old where "shifts_to G M u v_old v'' π σ"
+        then obtain v_old where "shifts_to G M u v_old v'' \<pi> \<sigma>"
           by (elim zag_Cons_zigE)
-        then show "v'' ∈ set σ"
+        then show "v'' \<in> set \<sigma>"
           by (rule shifts_to_only_from_input(2))
       qed
   
       from \<open>v # u # vus = zig G M v' \<pi> \<sigma>\<close>[symmetric] vus_zig \<open>v' = v\<close> \<open>u \<notin> set \<sigma>\<close> \<open>v' \<in> set \<sigma>\<close>
       have "[x <- zig G M v' \<pi> \<sigma>. x \<in> set \<sigma>] = v # [x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>]"
-        by auto      with sucsuc vus_zig ‹v' = v› ‹v'' ∈ set σ› show ?thesis
+        by auto      with sucsuc vus_zig \<open>v' = v\<close> \<open>v'' \<in> set \<sigma>\<close> show ?thesis
       proof -
-        have zig_eq: "zig G M v π σ = v # u # zig G M v'' π σ"
-          using sucsuc(3)[symmetric] ‹v' = v› vus_zig by simp
-        have rank_lt: "index σ v < index σ v''"
+        have zig_eq: "zig G M v \<pi> \<sigma> = v # u # zig G M v'' \<pi> \<sigma>"
+          using sucsuc(3)[symmetric] \<open>v' = v\<close> vus_zig by simp
+        have rank_lt: "index \<sigma> v < index \<sigma> v''"
           by (rule zig_increasing_ranks[OF zig_eq])
-        have zig_eq': "zig G M v'' π σ = v'' # uvs"
+        have zig_eq': "zig G M v'' \<pi> \<sigma> = v'' # uvs"
           using vus_zig local.Cons by simp
-        have hd_eq: "hd [x <- zig G M v'' π σ. x ∈ set σ] = v''"
+        have hd_eq: "hd [x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>] = v''"
         proof -
-          from zig_eq' ‹v'' ∈ set σ›
-          have "filter (λx. x ∈ set σ) (zig G M v'' π σ) = v'' # filter (λx. x ∈ set σ) uvs"
+          from zig_eq' \<open>v'' \<in> set \<sigma>\<close>
+          have "filter (\<lambda>x. x \<in> set \<sigma>) (zig G M v'' \<pi> \<sigma>) = v'' # filter (\<lambda>x. x \<in> set \<sigma>) uvs"
             by (simp add: filter.simps(2))
           then show ?thesis by (simp add: list.sel(1))
         qed
-        have nonempty: "[x <- zig G M v'' π σ. x ∈ set σ] ≠ []"
+        have nonempty: "[x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>] \<noteq> []"
         proof -
-          from zig_eq' ‹v'' ∈ set σ›
-          show "[x <- zig G M v'' π σ. x ∈ set σ] ≠ []"
+          from zig_eq' \<open>v'' \<in> set \<sigma>\<close>
+          show "[x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>] \<noteq> []"
             by (simp add: filter.simps(2))
         qed
-        have sorted_tail: "sorted_wrt (λa b. index σ a < index σ b)
-                             [x <- zig G M v'' π σ. x ∈ set σ]"
-          using sucsuc(1)[OF vus_zig sucsuc(4) ‹v'' ∈ set σ›] by simp
-        have filter_eq: "[x <- zig G M v' π σ. x ∈ set σ] = v # [x <- zig G M v'' π σ. x ∈ set σ]"
-          using sucsuc(3)[symmetric] vus_zig ‹v' = v› ‹u ∉ set σ› sucsuc(5) by auto
-        have successively_tail: "successively (λa b. index σ a < index σ b) [x <- zig G M v'' π σ. x ∈ set σ]"
+        have sorted_tail: "sorted_wrt (\<lambda>a b. index \<sigma> a < index \<sigma> b)
+                             [x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>]"
+          using sucsuc(1)[OF vus_zig sucsuc(4) \<open>v'' \<in> set \<sigma>\<close>] by simp
+        have filter_eq: "[x <- zig G M v' \<pi> \<sigma>. x \<in> set \<sigma>] = v # [x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>]"
+          using sucsuc(3)[symmetric] vus_zig \<open>v' = v\<close> \<open>u \<notin> set \<sigma>\<close> sucsuc(5) by auto
+        have successively_tail: "successively (\<lambda>a b. index \<sigma> a < index \<sigma> b) [x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>]"
           using sorted_tail
           by (simp add: successively_conv_sorted_wrt[OF transp_index_less])
-        have "successively (λa b. index σ a < index σ b) (v # [x <- zig G M v'' π σ. x ∈ set σ])"
+        have "successively (\<lambda>a b. index \<sigma> a < index \<sigma> b) (v # [x <- zig G M v'' \<pi> \<sigma>. x \<in> set \<sigma>])"
           using nonempty rank_lt hd_eq successively_tail
           by (simp add: successively_Cons)
         then show ?thesis
@@ -1648,28 +1737,28 @@ proof (cases "u \<in> set \<pi>")
       case Nil
       with sucsuc show ?thesis
       proof -
-        have zag_eq: "zag G M u π σ = [u', v]"
-          using sucsuc(3) ‹uvs = []› by simp
+        have zag_eq: "zag G M u \<pi> \<sigma> = [u', v]"
+          using sucsuc(3) \<open>uvs = []\<close> by simp
 
-        have alt_zag: "alt_list (λx. x ∈ set π) (λx. x ∈ set σ) (zag G M u π σ)"
-          using assms ‹u ∈ set π› by (rule alt_list_zag)
+        have alt_zag: "alt_list (\<lambda>x. x \<in> set \<pi>) (\<lambda>x. x \<in> set \<sigma>) (zag G M u \<pi> \<sigma>)"
+          using assms \<open>u \<in> set \<pi>\<close> by (rule alt_list_zag)
 
-        have alt: "alt_list (λx. x ∈ set π) (λx. x ∈ set σ) [u', v]"
+        have alt: "alt_list (\<lambda>x. x \<in> set \<pi>) (\<lambda>x. x \<in> set \<sigma>) [u', v]"
           using alt_zag zag_eq by simp
 
-        have u'_pi: "u' ∈ set π"
+        have u'_pi: "u' \<in> set \<pi>"
           using alt by (simp add: alt_list_step)
 
-        have v_sigma: "v ∈ set σ"
+        have v_sigma: "v \<in> set \<sigma>"
           using alt by (simp add: alt_list_step)
 
-        have disj: "set π ∩ set σ = {}"
+        have disj: "set \<pi> \<inter> set \<sigma> = {}"
           using bipartite_disjointD assms by blast
 
-        have v_not_pi: "v ∉ set π"
+        have v_not_pi: "v \<notin> set \<pi>"
           using disj v_sigma by auto
 
-        have filter_eq: "[x ← zag G M u π σ. x ∈ set π] = [u']"
+        have filter_eq: "[x \<leftarrow> zag G M u \<pi> \<sigma>. x \<in> set \<pi>] = [u']"
           using zag_eq u'_pi v_not_pi
           by (simp add: filter.simps)
 
@@ -1677,22 +1766,46 @@ proof (cases "u \<in> set \<pi>")
           unfolding filter_eq by (simp add: sorted_wrt1)
       qed
     next
-      case (Cons u'' vus)      with sucsuc have uvs_zag: "uvs = zag G M u'' π σ"
+      case (Cons u'' vus)      with sucsuc have uvs_zag: "uvs = zag G M u'' \<pi> \<sigma>"
       proof -
-        have "zig G M v π σ = v # uvs"
+        have "zig G M v \<pi> \<sigma> = v # uvs"
           using sucsuc(3)[symmetric] by (rule zag_then_zig)
-        then have "zig G M v π σ = v # u'' # vus"
+        then have "zig G M v \<pi> \<sigma> = v # u'' # vus"
           using Cons by simp
-        then have "zag G M u'' π σ = u'' # vus"
+        then have "zag G M u'' \<pi> \<sigma> = u'' # vus"
           by (rule zig_then_zag)
         with Cons show ?thesis by simp
       qed
 
       with sucsuc assms have "u'' \<in> set \<pi>"
-        by (metis alt_list_step alt_list_zag zag_hdE)
+        proof -
+          have alt_zag: "alt_list (\<lambda>x. x \<in> set \<pi>) (\<lambda>x. x \<in> set \<sigma>) (zag G M u \<pi> \<sigma>)"
+            using assms \<open>u \<in> set \<pi>\<close> by (rule alt_list_zag)
+          have zag_eq: "zag G M u \<pi> \<sigma> = u' # v # u'' # vus"
+            using \<open>u' # v # uvs = zag G M u \<pi> \<sigma>\<close> local.Cons by simp
+          have alt_cons: "alt_list (\<lambda>x. x \<in> set \<pi>) (\<lambda>x. x \<in> set \<sigma>) (u' # v # u'' # vus)"
+            using alt_zag zag_eq by simp
+          then have "alt_list (\<lambda>x. x \<in> set \<pi>) (\<lambda>x. x \<in> set \<sigma>) (u'' # vus)"
+            by (simp add: alt_list_step)
+          then show "u'' \<in> set \<pi>"
+            by (simp add: alt_list_step)
+        qed
 
       with sucsuc assms have "v \<notin> set \<pi>"
-        by (metis DiffE bipartite_edgeD(1) local.Cons zag_then_zig zig_matching_edge)
+        proof -
+          have zag_eq: "zag G M u \<pi> \<sigma> = u' # v # u'' # vus"
+            using sucsuc(3) local.Cons by simp
+          have zig_v: "zig G M v \<pi> \<sigma> = v # u'' # vus"
+            by (rule zag_then_zig[OF zag_eq])
+          have edge: "{u'', v} \<in> M"
+            by (rule zig_matching_edge[OF zig_v])
+          from assms edge \<open>u'' \<in> set \<pi>\<close> have "v \<in> set \<sigma>"
+            by (auto dest: bipartite_edgeD)
+          moreover have "set \<pi> \<inter> set \<sigma> = {}"
+            by (rule bipartite_disjointD[OF assms])
+          ultimately show "v \<notin> set \<pi>"
+            by blast
+        qed
 
       from sucsuc have "u' \<in> set \<pi>"
         by (auto elim: zag_symE)
@@ -1701,8 +1814,60 @@ proof (cases "u \<in> set \<pi>")
         by simp
 
       with sucsuc uvs_zag \<open>u'' \<in> set \<pi>\<close> show ?thesis
-        by (simp flip: successively_conv_sorted_wrt[OF transp_index_less])
-           (metis (no_types, lifting) filter.simps(2) local.Cons successively.simps(3) zag_ConsE zag_increasing_arrival)
+        proof -
+          have zag_u: "zag G M u \<pi> \<sigma> = u' # v # uvs"
+            using \<open>u' # v # uvs = zag G M u \<pi> \<sigma>\<close> by (rule sym)
+
+          have u'_eq: "u' = u"
+          proof -
+            have "hd (zag G M u \<pi> \<sigma>) = u"
+              by (rule hd_zag)
+            then show ?thesis
+              by (simp add: zag_u)
+          qed
+
+          have zag_u'': "zag G M u'' \<pi> \<sigma> = u'' # vus"
+            using uvs_zag local.Cons by simp
+
+          have zag_cons: "zag G M u \<pi> \<sigma> = u # v # zag G M u'' \<pi> \<sigma>"
+            using zag_u u'_eq uvs_zag by simp
+
+          have idx: "index \<pi> u < index \<pi> u''"
+            by (rule zag_increasing_arrival[OF zag_cons])
+
+          have sorted_tail: "sorted_wrt (\<lambda>a b. index \<pi> a < index \<pi> b) [x <- zag G M u'' \<pi> \<sigma>. x \<in> set \<pi>]"
+            by (rule sucsuc(1)[OF uvs_zag \<open>u'' \<in> set \<pi>\<close>])
+
+          have sorted_tail': "sorted_wrt (\<lambda>a b. index \<pi> a < index \<pi> b) (u'' # [x <- vus. x \<in> set \<pi>])"
+            using sorted_tail \<open>u'' \<in> set \<pi>\<close> by (simp add: zag_u'')
+
+          have filter_eq: "[x <- zag G M u \<pi> \<sigma>. x \<in> set \<pi>] = u' # u'' # [x <- vus. x \<in> set \<pi>]"
+            using \<open>u' \<in> set \<pi>\<close> \<open>v \<notin> set \<pi>\<close> \<open>u'' \<in> set \<pi>\<close> by (simp add: zag_u local.Cons)
+
+          have head_less: "\<forall>y \<in> set (u'' # [x <- vus. x \<in> set \<pi>]). index \<pi> u' < index \<pi> y"
+          proof
+            fix y assume "y \<in> set (u'' # [x <- vus. x \<in> set \<pi>])"
+            then consider (head) "y = u''" | (tail) "y \<in> set [x <- vus. x \<in> set \<pi>]"
+              by auto
+            then show "index \<pi> u' < index \<pi> y"
+            proof cases
+              case head
+              with idx u'_eq show ?thesis by simp
+            next
+              case tail
+              from sorted_tail' have "\<forall>z \<in> set [x <- vus. x \<in> set \<pi>]. index \<pi> u'' < index \<pi> z"
+                by simp
+              with tail have "index \<pi> u'' < index \<pi> y" by blast
+              with idx u'_eq show ?thesis by simp
+            qed
+          qed
+
+          have "sorted_wrt (\<lambda>a b. index \<pi> a < index \<pi> b) (u' # u'' # [x <- vus. x \<in> set \<pi>])"
+            using head_less sorted_tail' by auto
+
+          then show ?thesis
+            by (simp only: filter_eq)
+        qed
     qed
   qed simp
 next
@@ -1726,7 +1891,24 @@ proof (cases "v \<in> set \<sigma>")
     proof (cases uvs)
       case (Cons u vus)
       with \<open>zig G M v \<pi> \<sigma> = v' # uvs\<close> have "zig G M v \<pi> \<sigma> = v # zag G M u \<pi> \<sigma>" "{u,v} \<in> M"
-        by (metis zig_Cons_zagE zig_then_zag)+
+      proof -
+        have zig_eq: "zig G M v \<pi> \<sigma> = v' # u # vus"
+          using \<open>zig G M v \<pi> \<sigma> = v' # uvs\<close> \<open>uvs = u # vus\<close> by simp
+        have zag_eq: "zag G M u \<pi> \<sigma> = u # vus"
+          by (rule zig_then_zag[OF zig_eq])
+        have v'_eq: "v' = v"
+        proof -
+          have "v' = hd (zig G M v \<pi> \<sigma>)"
+            using zig_eq by simp
+          also have "\<dots> = v"
+            by (rule hd_zig)
+          finally show ?thesis .
+        qed
+        show "zig G M v \<pi> \<sigma> = v # zag G M u \<pi> \<sigma>"
+          using zig_eq zag_eq v'_eq by simp
+        show "{u,v} \<in> M"
+          by (rule zig_matching_edge[OF zig_eq])
+      qed
 
       with \<open>v \<notin> set \<pi>\<close> assms
       show ?thesis
@@ -1925,9 +2107,23 @@ proof (induction G u \<sigma> M rule: step.induct)
       using in_remove_verticesI vs_member by fastforce
   next
     case False
-    with 2 show ?thesis
-      using remove_vertices_subgraph'
-      by (metis step.simps(2))
+    show ?thesis
+    proof -
+      have not_cond: "\<not> (v \<notin> Vs M \<and> u \<notin> Vs M \<and> {u, v} \<in> G)"
+        using False by blast
+      then have step_G: "step G u (v # vs) M = step G u vs M"
+        by (simp only: step.simps(2) if_not_P[OF not_cond] if_False)
+      from not_cond have not_cond': "\<not> (v \<notin> Vs M \<and> u \<notin> Vs M \<and> {u, v} \<in> G \<setminus> {x})"
+        by (auto dest: remove_vertices_subgraph')
+      then have step_Gx: "step (G \<setminus> {x}) u (v # vs) M = step (G \<setminus> {x}) u vs M"
+        by (simp only: step.simps(2) if_not_P[OF not_cond'] if_False)
+      have x_notin: "x \<notin> Vs (step G u vs M)"
+        unfolding step_G[symmetric] by (rule "2.prems")
+      have IH_eq: "step (G \<setminus> {x}) u vs M = step G u vs M"
+        using "2.IH" not_cond x_notin by blast
+      show ?thesis
+        unfolding step_G step_Gx by (rule IH_eq)
+    qed
   qed
 qed simp
 
@@ -2000,8 +2196,52 @@ proof -
   proof cases
     case earlier
     with assms have "\<exists>v''. index \<sigma> v < index \<sigma> v'' \<and> index \<sigma> v'' < index \<sigma> v' \<and> {u,v''} \<in> G \<and> (\<nexists>u'. index \<pi> u' < index \<pi> u \<and> {u',v''} \<in> M)"
-      unfolding shifts_to_def
-      by (smt (verit, best) Diff_disjoint Diff_insert_absorb Int_insert_left_if0 disjoint_iff in_remove_verticesI index_less_in_set less_asym' remove_vertices_subgraph')
+    proof -
+      from assms(4) have u_pi: "u \<in> set \<pi>"
+        unfolding shifts_to_def by blast
+      from assms(4) have v'_sigma: "v' \<in> set \<sigma>"
+        unfolding shifts_to_def by blast
+      from assms(4) have v_lt_v': "index \<sigma> v < index \<sigma> v'"
+        unfolding shifts_to_def by blast
+      from assms(4) have uv'_GX: "{u,v'} \<in> G \<setminus> X"
+        unfolding shifts_to_def by blast
+      from assms(4) have no_earlier_X: "\<nexists>u'. index \<pi> u' < index \<pi> u \<and> {u',v'} \<in> M \<setminus> X"
+        unfolding shifts_to_def by blast
+
+      from uv'_GX have uv'_G: "{u,v'} \<in> G"
+        by (auto dest: remove_vertices_subgraph')
+
+      have v'_not_X: "v' \<notin> X"
+      proof
+        assume "v' \<in> X"
+        with assms(3) have "index \<sigma> v' < index \<sigma> v" by blast
+        with v_lt_v' show False by linarith
+      qed
+
+      have no_earlier: "\<nexists>u'. index \<pi> u' < index \<pi> u \<and> {u',v'} \<in> M"
+      proof (rule notI)
+        assume "\<exists>u'. index \<pi> u' < index \<pi> u \<and> {u',v'} \<in> M"
+        then obtain u' where u'_lt: "index \<pi> u' < index \<pi> u" and u'_M: "{u',v'} \<in> M"
+          by blast
+        from u'_lt have "u' \<in> set \<pi>"
+          by (auto dest: index_less_in_set)
+        with assms(1,2) have "u' \<notin> X"
+          by (auto simp: disjoint_iff)
+        with u'_M v'_not_X have "{u',v'} \<in> M \<setminus> X"
+          by (auto intro!: in_remove_verticesI)
+        with u'_lt no_earlier_X show False
+          by blast
+      qed
+
+      show ?thesis
+      proof (rule ccontr)
+        assume no_v'': "\<not> ?thesis"
+        have "shifts_to G M u v v' \<pi> \<sigma>"
+          unfolding shifts_to_def
+          using u_pi v'_sigma v_lt_v' uv'_G no_earlier no_v'' by blast
+        with earlier show False by blast
+      qed
+    qed
 
     then obtain v'' where "index \<sigma> v < index \<sigma> v''" "index \<sigma> v'' < index \<sigma> v'" "{u,v''} \<in> G" "\<nexists>u'. index \<pi> u' < index \<pi> u \<and> {u',v''} \<in> M"
       by blast
@@ -2094,7 +2334,30 @@ lemma shifts_to_matched_vertex_later_match:
   shows "index \<pi> u < index \<pi> u'"
   using assms
   unfolding shifts_to_def
-  by auto (metis doubleton_eq_iff index_eq_index_conv insertI1 linorder_neqE_nat matching_unique_match)
+proof -
+  have v_neq: "v \<noteq> v'"
+    using assms(1) by (auto simp: shifts_to_def)
+
+  have not_before: "\<not> index \<pi> u' < index \<pi> u"
+    using assms(1) assms(3) by (auto simp: shifts_to_def)
+
+  have neq: "u \<noteq> u'"
+  proof
+    assume eq: "u = u'"
+    have the_v: "(THE w. {u,w} \<in> M) = v"
+      by (rule the_match'[OF assms(4) assms(2)])
+    from eq assms(3) have "{u,v'} \<in> M" by simp
+    then have "(THE w. {u,w} \<in> M) = v'"
+      by (rule the_match'[OF assms(4)])
+    with the_v v_neq show False by simp
+  qed
+
+  have "index \<pi> u \<noteq> index \<pi> u'"
+    using assms(5) neq by (meson index_eq_index_conv)
+
+  with not_before show ?thesis
+    by linarith
+qed
 
 lemma remove_online_vertices_before_shifts_to_same:
   assumes subset_pi: "xs' \<subseteq> set \<pi>"
@@ -2599,7 +2862,16 @@ proof -
         by blast
 
       then have "{u,x''} \<in> G \<setminus> {x}"
-        by (metis \<open>u \<in> set \<pi>\<close> assms(3) disjoint disjoint_iff_not_equal empty_iff in_remove_verticesI insertE neq_iff)
+      proof -
+        have "u \<noteq> x"
+          using \<open>u \<in> set \<pi>\<close> \<open>x \<in> set \<sigma>\<close> disjoint by blast
+        moreover have "x'' \<noteq> x"
+          using \<open>index \<sigma> x < index \<sigma> x''\<close> by auto
+        ultimately have "{u,x''} \<inter> {x} = {}"
+          by blast
+        with \<open>{u,x''} \<in> G\<close> show ?thesis
+          by (auto intro!: in_remove_verticesI)
+      qed
 
       from \<open>index \<sigma> x < index \<sigma> x''\<close> have "x \<noteq> x''"
         by blast
@@ -2813,7 +3085,18 @@ proof -
           by (auto dest!: index_less_in_set)
 
         from rm_G' \<open>{u', x''} \<in> M'\<close> have "x \<noteq> x''"
-          by (metis in_mono insertI1 insert_commute ranking_matchingE remove_vertices_not_vs vs_member_intro)
+          proof -
+            from rm_G' have "M' \<subseteq> G \<setminus> {x}"
+              by (auto elim!: ranking_matchingE)
+            with \<open>{u', x''} \<in> M'\<close> have "{u',x''} \<in> G \<setminus> {x}"
+              by blast
+            then have "x'' \<in> Vs (G \<setminus> {x})"
+              by (auto dest: edges_are_Vs_2)
+            moreover have "x \<notin> Vs (G \<setminus> {x})"
+              by (simp add: remove_vertices_not_vs)
+            ultimately show "x \<noteq> x''"
+              by blast
+          qed
 
         with \<open>{u'',x''} \<in> M\<close> \<open>u'' \<noteq> x\<close> rm_G have "{u'',x''} \<in> G \<setminus> {x}" 
           by (auto intro: in_remove_verticesI dest: ranking_matchingE)
@@ -2862,7 +3145,18 @@ proof -
           case True
           then obtain x3 where "{u'',x3} \<in> M'" by blast
           with \<open>{u'',x''} \<notin> M'\<close> consider (before_x'') "index \<sigma> x3 < index \<sigma> x''" | (after_x'') "index \<sigma> x'' < index \<sigma> x3"
-            by (metis index_eq_index_conv index_less_in_set index_less.prems(2) linorder_neqE_nat)
+          proof -
+            have x3_neq: "x3 \<noteq> x''"
+              using \<open>{u'',x3} \<in> M'\<close> \<open>{u'',x''} \<notin> M'\<close> by blast
+            have x''_in_\<sigma>: "x'' \<in> set \<sigma>"
+              using \<open>index \<sigma> x'' < index \<sigma> x'\<close> by (rule index_less_in_set)
+            from x''_in_\<sigma> x3_neq have "index \<sigma> x3 \<noteq> index \<sigma> x''"
+              by (simp add: index_eq_index_conv)
+            then have "index \<sigma> x3 < index \<sigma> x'' \<or> index \<sigma> x'' < index \<sigma> x3"
+              by (simp add: nat_neq_iff)
+            then show thesis
+              using that by blast
+          qed
 
           then show ?thesis
           proof cases
@@ -2874,10 +3168,37 @@ proof -
               by (auto elim: ranking_matching_earlier_match_onlineE)
 
             have "x \<noteq> x3"
-              by (metis \<open>{u'', x3} \<in> M'\<close> edges_are_Vs insert_commute ranking_matchingE remove_vertices_not_vs rm_G' singletonI subset_iff)
+              proof
+                assume "x = x3"
+                from \<open>{u'',x3} \<in> M'\<close> rm_G' have "{u'',x3} \<in> G \<setminus> {x}"
+                  by (auto dest: ranking_matchingE)
+                then have "x3 \<in> Vs (G \<setminus> {x})"
+                  by (auto dest: edges_are_Vs_2)
+                with \<open>x = x3\<close> have "x \<in> Vs (G \<setminus> {x})"
+                  by simp
+                moreover have "x \<notin> Vs (G \<setminus> {x})"
+                  by (rule remove_vertices_not_vs) simp
+                ultimately show False
+                  by blast
+              qed
 
             with rm_G \<open>{u3,x3} \<in> M\<close> \<open>{u,x} \<in> M\<close> have "u \<noteq> u3"
-              by (metis ranking_matching_def the_match')
+            proof -
+              from rm_G have "matching M"
+                by (auto elim: ranking_matchingE)
+              show ?thesis
+              proof (rule notI)
+                assume "u = u3"
+                with \<open>{u3,x3} \<in> M\<close> have "{u,x3} \<in> M"
+                  by simp
+                have eq1: "(THE v. {u,v} \<in> M) = x"
+                  by (rule the_match'[OF \<open>matching M\<close> \<open>{u,x} \<in> M\<close>])
+                have eq2: "(THE v. {u,v} \<in> M) = x3"
+                  by (rule the_match'[OF \<open>matching M\<close> \<open>{u,x3} \<in> M\<close>])
+                from eq1 eq2 \<open>x \<noteq> x3\<close> show False
+                  by simp
+              qed
+            qed
 
             from rm_G' \<open>{u'',x3} \<in> M'\<close> \<open>index \<pi> u3 < index \<pi> u''\<close> have "{u3,x3} \<notin> M'"
               by (auto dest: ranking_matching_unique_match')
@@ -2898,7 +3219,29 @@ proof -
               by (auto elim: ranking_matching_earlier_match_offlineE)
 
             with rm_G rm_G' \<open>{u3,x''} \<in> M'\<close> \<open>{u, x} \<in> M\<close> \<open>{u, x'} \<in> M'\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> have "x \<noteq> x4"
-              by (metis nat_neq_iff ranking_matchingE the_match the_match')
+            proof -
+              have "matching M"
+                using rm_G by (auto dest: ranking_matchingE maximal_matchingD)
+              have "matching M'"
+                using rm_G' by (auto dest: ranking_matchingE maximal_matchingD)
+              show ?thesis
+              proof
+                assume "x = x4"
+                with \<open>{u3,x4} \<in> M\<close> have "{u3,x} \<in> M" by simp
+                with \<open>matching M\<close> have "(THE w. {w,x} \<in> M) = u3"
+                  by (auto intro: the_match)
+                moreover from \<open>matching M\<close> \<open>{u,x} \<in> M\<close> have "(THE w. {w,x} \<in> M) = u"
+                  by (auto intro: the_match)
+                ultimately have "u3 = u" by simp
+                with \<open>{u3,x''} \<in> M'\<close> have "{u,x''} \<in> M'" by simp
+                with \<open>matching M'\<close> have "(THE w. {u,w} \<in> M') = x''"
+                  by (auto intro: the_match')
+                moreover from \<open>matching M'\<close> \<open>{u,x'} \<in> M'\<close> have "(THE w. {u,w} \<in> M') = x'"
+                  by (auto intro: the_match')
+                ultimately have "x'' = x'" by simp
+                with \<open>index \<sigma> x'' < index \<sigma> x'\<close> show False by simp
+              qed
+            qed
 
             with rm_G' \<open>{u3,x''} \<in> M'\<close> \<open>{u,x'} \<in> M'\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> have "u \<noteq> u3"
               by (auto dest: ranking_matching_unique_match)
@@ -2915,11 +3258,79 @@ proof -
             by (intro graph_invar_no_edge_no_vertex) (auto dest: ranking_matchingE graph_invar_subgraph)
 
           with rm_G' \<open>{u'',x''} \<in> G \<setminus> {x}\<close> obtain u3 where "{u3,x''} \<in> M'"
-            unfolding ranking_matching_def
-            by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE rm_G')
+          proof -
+            note outer = that
+            from rm_G' have graph_M': "graph_invar M'"
+              by (auto elim!: ranking_matchingE)
+
+            from rm_G' \<open>{u'',x''} \<in> G \<setminus> {x}\<close>
+            obtain e where e: "e \<in> M'" "u'' \<in> e \<or> x'' \<in> e"
+              by (auto elim: ranking_matching_maximalE)
+
+            have "x'' \<in> e"
+            proof (cases "u'' \<in> e")
+              case True
+              with \<open>e \<in> M'\<close> have "u'' \<in> Vs M'"
+                by (auto intro: vs_member_intro)
+              with \<open>u'' \<notin> Vs M'\<close> show ?thesis
+                by blast
+            next
+              case False
+              with e show ?thesis
+                by blast
+            qed
+
+            with \<open>e \<in> M'\<close> have "x'' \<in> Vs M'"
+              by (auto intro: vs_member_intro)
+
+            have "\<exists>u3. {u3,x''} \<in> M'"
+            proof (rule ccontr)
+              assume "\<nexists>u3. {u3,x''} \<in> M'"
+              then have "\<forall>v. {x'',v} \<notin> M'"
+                by (auto simp: insert_commute)
+              from graph_M' this have "x'' \<notin> Vs M'"
+                by (rule graph_invar_no_edge_no_vertex)
+              with \<open>x'' \<in> Vs M'\<close> show False
+                by blast
+            qed
+            with outer show thesis
+              by blast
+          qed
 
           with rm_G' \<open>u'' \<notin> Vs M'\<close> \<open>{u'', x''} \<in> G \<setminus> {x}\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> have "index \<pi> u3 < index \<pi> u''"
-            by (smt (verit, best) edges_are_Vs(1) index_eq_index_conv index_less_in_set linorder_neqE_nat ranking_matching_bipartite_edges' ranking_matching_earlier_match_offlineE)
+            proof -
+              have x''_sigma: "x'' \<in> set \<sigma>"
+                using \<open>index \<sigma> x'' < index \<sigma> x'\<close>
+                by (auto intro: index_less_in_set)
+
+              have u3_pi: "u3 \<in> set \<pi>"
+                by (rule ranking_matching_bipartite_edges'[OF rm_G' \<open>{u3,x''} \<in> M'\<close> x''_sigma])
+
+              have "u3 \<in> Vs M'"
+                using \<open>{u3,x''} \<in> M'\<close>
+                by (auto dest: edges_are_Vs)
+
+              with \<open>u'' \<notin> Vs M'\<close> have "u3 \<noteq> u''"
+                by blast
+
+              with u3_pi have neq: "index \<pi> u3 \<noteq> index \<pi> u''"
+                by (auto simp: index_eq_index_conv)
+
+              have not_gt: "\<not> index \<pi> u'' < index \<pi> u3"
+              proof
+                assume gt: "index \<pi> u'' < index \<pi> u3"
+                from rm_G' \<open>{u3,x''} \<in> M'\<close> \<open>{u'',x''} \<in> G \<setminus> {x}\<close> gt
+                obtain x3 where "{u'',x3} \<in> M'" "index \<sigma> x3 < index \<sigma> x''"
+                  by (rule ranking_matching_earlier_match_offlineE)
+                then have "u'' \<in> Vs M'"
+                  by (auto dest: edges_are_Vs)
+                with \<open>u'' \<notin> Vs M'\<close> show False
+                  by blast
+              qed
+
+              from neq not_gt show ?thesis
+                by (auto simp: nat_neq_iff)
+            qed
 
           from rm_G' \<open>{u3,x''} \<in> M'\<close> have "{u3,x''} \<in> G" 
             by (auto dest: ranking_matchingE remove_vertices_subgraph')
@@ -2961,7 +3372,31 @@ proof (rule ccontr)
     by (auto intro!: in_remove_verticesI simp: shifts_to_def dest: ranking_matchingE bipartite_disjointD)
 
   with \<open>{u,x'} \<notin> M'\<close> rm_G' consider (u_matched) "\<exists>x''. {u,x''} \<in> M'" | (u_unmatched) "\<exists>u'. {u',x'} \<in> M'"
-    by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE)
+  proof -
+    have gi: "graph_invar M'"
+      using rm_G' by (auto elim!: ranking_matchingE)
+    obtain ea where ea_M: "ea \<in> M'" and ea_mem: "u \<in> ea \<or> x' \<in> ea"
+      using rm_G' \<open>{u,x'} \<in> G \<setminus> {x}\<close>
+      by (blast elim: ranking_matching_maximalE)
+    from ea_mem show ?thesis
+    proof
+      assume "u \<in> ea"
+      with ea_M have "u \<in> Vs M'"
+        by (auto simp: Vs_def)
+      with gi obtain w where "{u,w} \<in> M'"
+        by (rule graph_invar_vertex_edgeE)
+      with that(1) show ?thesis
+        by blast
+    next
+      assume "x' \<in> ea"
+      with ea_M have "x' \<in> Vs M'"
+        by (auto simp: Vs_def)
+      with gi obtain z where "{z,x'} \<in> M'"
+        by (rule graph_invar_vertex_edgeE')
+      with that(2) show ?thesis
+        by blast
+    qed
+  qed
 
   then show False
   proof cases
@@ -2977,7 +3412,38 @@ proof (rule ccontr)
       by (auto dest: ranking_matchingE remove_vertices_subgraph')
 
     from \<open>{u',x'} \<in> M'\<close> \<open>{u,x'} \<notin> M'\<close> assms rm_G consider (before_u) "index \<pi> u' < index \<pi> u" | (after_u) "index \<pi> u < index \<pi> u'"
-      by (metis index_eq_index_conv less_linear ranking_matching_bipartite_edges')
+    proof -
+  have u_pi: "u \<in> set \<pi>"
+    using x_to_x' by (auto simp: shifts_to_def)
+
+  have u_neq: "u \<noteq> u'"
+  proof
+    assume "u = u'"
+    with \<open>{u',x'} \<in> M'\<close> have "{u,x'} \<in> M'" by simp
+    with \<open>{u,x'} \<notin> M'\<close> show False by blast
+  qed
+
+  have neq_index: "index \<pi> u \<noteq> index \<pi> u'"
+  proof
+    assume "index \<pi> u = index \<pi> u'"
+    with u_pi have "u = u'"
+      by (simp add: index_eq_index_conv)
+    with u_neq show False by blast
+  qed
+
+  have "index \<pi> u' < index \<pi> u \<or> index \<pi> u < index \<pi> u'"
+  proof (cases "index \<pi> u' < index \<pi> u")
+    case True
+    then show ?thesis by blast
+  next
+    case False
+    then have "index \<pi> u \<le> index \<pi> u'" by simp
+    from le_neq_implies_less[OF this neq_index] show ?thesis by blast
+  qed
+
+  then show thesis
+    using that by blast
+qed
     then show ?thesis
     proof cases
       case before_u
@@ -2986,7 +3452,32 @@ proof (rule ccontr)
         assume \<open>{u',x'} \<notin> M\<close>
 
         with rm_G \<open>{u',x'} \<in> G\<close> consider (u'_matched) "\<exists>x''. {u',x''} \<in> M" | (u'_unmatched) "\<exists>u''. {u'',x'} \<in> M"
-          by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE)
+          proof -
+            from rm_G have invar: "graph_invar M"
+              by (auto elim: ranking_matchingE)
+
+            obtain e where e_M: "e \<in> M" and e_mem: "u' \<in> e \<or> x' \<in> e"
+              by (rule ranking_matching_maximalE[OF rm_G \<open>{u',x'} \<in> G\<close>])
+
+            from e_mem show thesis
+            proof
+              assume "u' \<in> e"
+              with e_M have "u' \<in> Vs M"
+                by (auto intro: vs_member_intro)
+              with invar obtain w where "{u',w} \<in> M"
+                by (elim graph_invar_vertex_edgeE)
+              then show thesis
+                using that by blast
+            next
+              assume "x' \<in> e"
+              with e_M have "x' \<in> Vs M"
+                by (auto intro: vs_member_intro)
+              with invar obtain w where "{w,x'} \<in> M"
+                by (elim graph_invar_vertex_edgeE')
+              then show thesis
+                using that by blast
+            qed
+          qed
 
         then show False
         proof cases
@@ -2994,7 +3485,20 @@ proof (rule ccontr)
           then obtain x'' where "{u',x''} \<in> M" by blast
 
           with \<open>{u',x'} \<notin> M\<close> x_to_x' consider (before_x') "index \<sigma> x'' < index \<sigma> x'" | (after_x') "index \<sigma> x' < index \<sigma> x''"
-            by (metis index_eq_index_conv nat_neq_iff shifts_to_only_from_input(2))
+          proof -
+            have neq: "x'' \<noteq> x'"
+              using \<open>{u',x''} \<in> M\<close> \<open>{u',x'} \<notin> M\<close> by blast
+            have "x' \<in> set \<sigma>"
+              by (rule shifts_to_only_from_input(2)[OF x_to_x'])
+            then have "x'' \<in> set \<sigma> \<or> x' \<in> set \<sigma>"
+              by blast
+            with neq have "index \<sigma> x'' \<noteq> index \<sigma> x'"
+              by (simp add: index_eq_index_conv)
+            then have "index \<sigma> x'' < index \<sigma> x' \<or> index \<sigma> x' < index \<sigma> x''"
+              by (simp add: nat_neq_iff)
+            then show thesis
+              using that by blast
+          qed
 
           then show ?thesis
           proof cases
@@ -3038,7 +3542,18 @@ proof (rule ccontr)
           then obtain u'' where "{u'',x'} \<in> M" by blast
 
           with \<open>{u',x'} \<notin> M\<close> before_u consider (before_u') "index \<pi> u'' < index \<pi> u'" | (after_u') "index \<pi> u' < index \<pi> u''"
-            by (metis index_eq_index_conv index_less_in_set neqE)
+            proof -
+            from \<open>{u'',x'} \<in> M\<close> \<open>{u',x'} \<notin> M\<close> have u_neq: "u'' \<noteq> u'"
+              by blast
+            from before_u have "u' \<in> set \<pi>"
+              using index_less_in_set by fast
+            with u_neq have "index \<pi> u'' \<noteq> index \<pi> u'"
+              by (auto simp: index_eq_index_conv)
+            then have "index \<pi> u'' < index \<pi> u' \<or> index \<pi> u' < index \<pi> u''"
+              by (simp add: nat_neq_iff)
+            then show thesis
+              using that by blast
+          qed
 
           then show ?thesis
           proof cases
@@ -3088,7 +3603,15 @@ proof (rule ccontr)
         by (auto elim: ranking_matching_earlier_match_offlineE)
 
       with assms rm_G x_to_x' show ?thesis
-        by (metis nat_neq_iff ranking_matching_shifts_to_reduced_edges shifts_to_inj)
+        proof -
+          have shift_x'': "shifts_to G M u x x'' \<pi> \<sigma>"
+            by (rule ranking_matching_shifts_to_reduced_edges[OF rm_G assms(2) assms(3) assms(4)
+                  \<open>{u,x''} \<in> M'\<close>])
+          have "x'' = x'"
+            by (rule shifts_to_inj[OF shift_x'' x_to_x'])
+          with \<open>index \<sigma> x'' < index \<sigma> x'\<close> show ?thesis
+            by simp
+        qed
     qed
   qed
 qed
@@ -3114,7 +3637,28 @@ proof (rule ccontr)
   from u_to_u' have \<open>index \<pi> u < index \<pi> u'\<close> unfolding shifts_to_def by blast
 
   with \<open>{u',x'} \<notin> M\<close> \<open>{u', x'} \<in> G\<close> rm_G consider (u'_matched) "\<exists>x''. {u',x''} \<in> M" | (u'_unmatched) "\<exists>u''. {u'',x'} \<in> M"
-    by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE)
+  proof -
+    obtain e where e_M': "e \<in> M" and e_vtx: "u' \<in> e \<or> x' \<in> e"
+      using ranking_matching_maximalE[OF rm_G \<open>{u',x'} \<in> G\<close>]
+      by blast
+    from e_M' e_vtx have "u' \<in> Vs M \<or> x' \<in> Vs M"
+      by (auto intro: vs_member_intro)
+    then show thesis
+    proof (elim disjE)
+      assume "u' \<in> Vs M"
+      then obtain x'' where "{u',x''} \<in> M"
+        by (meson graph_invar_vertex_edgeE ranking_matchingE rm_G)
+      then show thesis
+        using that by blast
+    next
+      assume "x' \<in> Vs M"
+      then obtain u'' where "{u'',x'} \<in> M"
+        by (meson graph_invar_vertex_edgeE' ranking_matchingE rm_G)
+      then show thesis
+        using that by blast
+    qed
+
+  qed
 
   then show False
   proof cases
@@ -3122,7 +3666,20 @@ proof (rule ccontr)
     then obtain x'' where "{u',x''} \<in> M" by blast
 
     from u_to_u' have "x \<noteq> u'"
-      by (metis edges_are_Vs_2 insertI1 remove_vertices_not_vs shifts_to_def)
+      proof -
+        have edge: "{x', u'} \<in> G \<setminus> {x}"
+          using u_to_u' unfolding shifts_to_def by blast
+        have u'_in_Vs: "u' \<in> Vs (G \<setminus> {x})"
+          using edge by (rule edges_are_Vs_2)
+        have "u' \<notin> {x}"
+        proof
+          assume "u' \<in> {x}"
+          then have "u' \<notin> Vs (G \<setminus> {x})" by (rule remove_vertices_not_vs)
+          with u'_in_Vs show False by blast
+        qed
+        then show "x \<noteq> u'"
+          by blast
+      qed
 
     from rm_G \<open>{u,x} \<in> M\<close> \<open>{u',x''} \<in> M\<close> \<open>index \<pi> u < index \<pi> u'\<close> have "x \<noteq> x''"
       by (auto dest: ranking_matching_unique_match')
@@ -3131,7 +3688,20 @@ proof (rule ccontr)
       by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
     from \<open>{u',x''} \<in> M\<close> rm_G u_to_u' \<open>{u',x'} \<notin> M\<close> consider (before_x') "index \<sigma> x'' < index \<sigma> x'" | (after_x') "index \<sigma> x' < index \<sigma> x''"
-      by (metis index_eq_index_conv neqE ranking_matching_bipartite_edges shifts_to_only_from_input(2))
+    proof -
+      from u_to_u' have "u' \<in> set \<pi>"
+        by (rule shifts_to_only_from_input(2))
+      with rm_G \<open>{u',x''} \<in> M\<close> have "x'' \<in> set \<sigma>"
+        by (rule ranking_matching_bipartite_edges)
+      have "x'' \<noteq> x'"
+        using \<open>{u',x''} \<in> M\<close> \<open>{u',x'} \<notin> M\<close> by blast
+      with \<open>x'' \<in> set \<sigma>\<close> have "index \<sigma> x'' \<noteq> index \<sigma> x'"
+        by (simp add: index_eq_index_conv)
+      then have "index \<sigma> x'' < index \<sigma> x' \<or> index \<sigma> x' < index \<sigma> x''"
+        by linarith
+      then show thesis
+        using that by blast
+    qed
     then show ?thesis
     proof cases
       case before_x'
@@ -3140,20 +3710,62 @@ proof (rule ccontr)
       proof (rule ccontr)
         assume "{u',x''} \<notin> M'"
         with rm_G' \<open>{u',x''} \<in> G \<setminus> {x}\<close> consider (u'_matched') "\<exists>x3. {u',x3} \<in> M'" | (u'_unmatched') "\<exists>u''. {u'',x''} \<in> M'"
-          by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE)
+          proof -
+            obtain e where e_M': "e \<in> M'" and e_vtx: "u' \<in> e \<or> x'' \<in> e"
+              using ranking_matching_maximalE[OF rm_G' \<open>{u',x''} \<in> G \<setminus> {x}\<close>]
+              by blast
+            from e_M' e_vtx have "u' \<in> Vs M' \<or> x'' \<in> Vs M'"
+              by (auto intro: vs_member_intro)
+            then show thesis
+            proof (elim disjE)
+              assume "u' \<in> Vs M'"
+              then obtain x3 where "{u',x3} \<in> M'"
+                by (meson graph_invar_vertex_edgeE ranking_matchingE rm_G')
+              then show thesis
+                using that by blast
+            next
+              assume "x'' \<in> Vs M'"
+              then obtain u'' where "{u'',x''} \<in> M'"
+                by (meson graph_invar_vertex_edgeE' ranking_matchingE rm_G')
+              then show thesis
+                using that by blast
+            qed
+          qed
 
         then show False
         proof cases
           case u'_matched'
           then obtain x3 where "{u',x3} \<in> M'" by blast
           with rm_G u_to_u' \<open>{u', x''} \<in> M\<close> \<open>{u', x''} \<notin> M'\<close> consider (before_x'') "index \<sigma> x3 < index \<sigma> x''" | (after_x'') "index \<sigma> x'' < index \<sigma> x3"
-            by (metis index_eq_index_conv less_linear ranking_matching_bipartite_edges shifts_to_only_from_input(2))
+          proof -
+            from u_to_u' have "u' \<in> set \<pi>"
+              by (rule shifts_to_only_from_input(2))
+            with rm_G \<open>{u', x''} \<in> M\<close> have "x'' \<in> set \<sigma>"
+              by (rule ranking_matching_bipartite_edges)
+            moreover from rm_G' \<open>{u', x3} \<in> M'\<close> \<open>u' \<in> set \<pi>\<close> have "x3 \<in> set \<sigma>"
+              by (rule ranking_matching_bipartite_edges)
+            moreover have "x3 \<noteq> x''"
+              using \<open>{u', x3} \<in> M'\<close> \<open>{u', x''} \<notin> M'\<close> by blast
+            ultimately have "index \<sigma> x3 \<noteq> index \<sigma> x''"
+              by (simp add: index_eq_index_conv)
+            then have "index \<sigma> x3 < index \<sigma> x'' \<or> index \<sigma> x'' < index \<sigma> x3"
+              by linarith
+            then show thesis
+              using that by blast
+          qed
 
           then show ?thesis
           proof cases
             case before_x''
             with \<open>{u', x3} \<in> M'\<close> u_to_u' before_x' show ?thesis
-              by (metis (no_types, lifting) insert_commute order.strict_trans shifts_to_def)
+            proof -
+              have x3_lt_x': "index \<sigma> x3 < index \<sigma> x'"
+                using before_x'' before_x' by (rule order.strict_trans)
+              have x3_u': "{x3,u'} \<in> M'"
+                using \<open>{u', x3} \<in> M'\<close> by (simp add: insert_commute)
+              show ?thesis
+                using u_to_u' x3_lt_x' x3_u' unfolding shifts_to_def by blast
+            qed
           next
             case after_x''
             with \<open>{u',x3} \<in> M'\<close> \<open>{u',x''} \<in> G \<setminus> {x}\<close> \<open>{u',x''} \<in> M\<close> before_x' show ?thesis
@@ -3189,7 +3801,9 @@ proof (rule ccontr)
           then obtain u'' where "{u'',x''} \<in> M'" by blast
 
           with \<open>{u', x''} \<notin> M'\<close> u_to_u' consider (before_u') "index \<pi> u'' < index \<pi> u'" | (after_u') "index \<pi> u' < index \<pi> u''"
-            by (metis index_eq_index_conv nat_neq_iff shifts_to_only_from_input(2))
+            by (cases "index \<pi> u'' = index \<pi> u'")
+               (auto simp: index_eq_index_conv nat_neq_iff
+                     dest: shifts_to_only_from_input(2))
 
           then show ?thesis
           proof cases
@@ -3239,7 +3853,36 @@ proof (rule ccontr)
         by (auto elim: ranking_matching_earlier_match_onlineE)
 
       with rm_G \<open>{u', x'} \<in> G \<setminus> {x}\<close> \<open>{u,x} \<in> M\<close> have "u \<noteq> u''"
-        by (metis edges_are_Vs_2 insertI1 ranking_matchingE remove_vertices_not_vs the_match')
+      proof (intro notI)
+        assume u_eq: "u = u''"
+
+        have matching_M: "matching M"
+          using rm_G by (auto dest: ranking_matchingE maximal_matchingD)
+
+        have x'_in_Vs: "x' \<in> Vs (G \<setminus> {x})"
+          using \<open>{u', x'} \<in> G \<setminus> {x}\<close> by (rule edges_are_Vs_2)
+
+        have x_notin_Vs: "x \<notin> Vs (G \<setminus> {x})"
+          using remove_vertices_not_vs[OF insertI1] .
+
+        from x'_in_Vs x_notin_Vs have x'_neq_x: "x' \<noteq> x"
+          by blast
+
+        from u_eq \<open>{u'',x'} \<in> M\<close> have "{u,x'} \<in> M"
+          by simp
+
+        have eq1: "(THE v. {u,v} \<in> M) = x"
+          using the_match'[OF matching_M \<open>{u,x} \<in> M\<close>] .
+
+        have eq2: "(THE v. {u,v} \<in> M) = x'"
+          using the_match'[OF matching_M \<open>{u,x'} \<in> M\<close>] .
+
+        from eq1 eq2 have "x = x'"
+          by simp
+
+        with x'_neq_x show False
+          by simp
+      qed
 
       with \<open>index \<pi> u'' < index \<pi> u'\<close> consider (before_u) "index \<pi> u'' < index \<pi> u" | (after_u) "index \<pi> u < index \<pi> u''"
         by (force dest: index_less_in_set)
@@ -3252,14 +3895,49 @@ proof (rule ccontr)
       next
         case after_u
         with assms \<open>index \<pi> u'' < index \<pi> u'\<close> \<open>{u'', x'} \<in> M\<close> show ?thesis
-          by (metis nat_neq_iff ranking_matching_shifts_to_original_edges shifts_to_inj)
+          proof -
+            have shift_u'': "shifts_to (G \<setminus> {x}) M' x' u u'' \<sigma> \<pi>"
+              by (rule ranking_matching_shifts_to_original_edges
+                    [OF rm_G \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close>
+                        \<open>{u,x'} \<in> M'\<close> \<open>{u'',x'} \<in> M\<close> \<open>index \<pi> u < index \<pi> u''\<close>])
+            have "u' = u''"
+              by (rule shifts_to_inj[OF u_to_u' shift_u''])
+            with \<open>index \<pi> u'' < index \<pi> u'\<close> show ?thesis
+              by simp
+          qed
       qed
     qed
   next
     case u'_unmatched
     then obtain u'' where "{u'',x'} \<in> M" by blast
     with assms \<open>index \<pi> u < index \<pi> u'\<close> \<open>{u', x'} \<notin> M\<close> show ?thesis
-      by (metis index_less_in_set ranking_matchingE ranking_matching_shifts_to_original_edges ranking_matching_shifts_to_reduced_edges shifts_to_inj shifts_to_matched_vertex_later_match)
+  proof -
+    have matching_M: "matching M"
+      using rm_G by (auto dest: ranking_matchingE maximal_matchingD)
+
+    have shift_x_x': "shifts_to G M u x x' \<pi> \<sigma>"
+      using ranking_matching_shifts_to_reduced_edges[OF rm_G \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close>
+          \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> \<open>{u,x'} \<in> M'\<close>] .
+
+    from shift_x_x' have u_in_pi: "u \<in> set \<pi>"
+      unfolding shifts_to_def by blast
+
+    have u_before_u'': "index \<pi> u < index \<pi> u''"
+      using shifts_to_matched_vertex_later_match[OF shift_x_x' \<open>{u,x} \<in> M\<close> \<open>{u'',x'} \<in> M\<close> matching_M u_in_pi] .
+
+    have shift_u_u'': "shifts_to (G \<setminus> {x}) M' x' u u'' \<sigma> \<pi>"
+      using ranking_matching_shifts_to_original_edges[OF rm_G \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close>
+          \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> \<open>{u,x'} \<in> M'\<close> \<open>{u'',x'} \<in> M\<close> u_before_u''] .
+
+    have "u' = u''"
+      using shifts_to_inj[OF u_to_u' shift_u_u''] .
+
+    with \<open>{u'',x'} \<in> M\<close> have "{u',x'} \<in> M"
+      by simp
+
+    with \<open>{u', x'} \<notin> M\<close> show ?thesis
+      by blast
+  qed
   qed
 qed
 
@@ -3507,7 +4185,20 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
 
     with \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> False
     have "\<nexists>x'. shifts_to G M u x x' \<pi> \<sigma>"
-      by (metis (full_types) insert_commute shifts_to_implies_reduced_edge)
+      proof -
+        show "\<nexists>x'. shifts_to G M u x x' \<pi> \<sigma>"
+        proof (rule ccontr)
+          assume "\<not> (\<nexists>x'. shifts_to G M u x x' \<pi> \<sigma>)"
+          then obtain x' where shift: "shifts_to G M u x x' \<pi> \<sigma>"
+            by blast
+          from shifts_to_implies_reduced_edge[OF \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> shift]
+          have "{u,x'} \<in> M'" .
+          then have "{x',u} \<in> M'"
+            by (simp add: insert_commute)
+          with False show False
+            by blast
+        qed
+      qed
 
     with x_unique_match \<open>{u,x} \<in> M\<close> matching_M have rhs: "zag G M u \<pi> \<sigma> = [u]"
       by (auto simp: zag.simps)
@@ -3572,7 +4263,18 @@ proof (induction "card G" arbitrary: G M M' \<pi> \<sigma> x rule: less_induct)
       by simp
 
     also from \<open>matching M\<close> have "\<dots> = set (edges_of_path (x # zag G M u \<pi> \<sigma>))"
-      by (smt (verit, ccfv_SIG) edges_of_path.elims hd_zag insert_commute list.inject list.sel(1) list.simps(15) list.simps(3) zag_NilE)
+    proof -
+      obtain vus where zag_eq: "zag G M u \<pi> \<sigma> = u # vus"
+        by (rule zag_hdE)
+      have "insert {u, x} (set (edges_of_path (zag G M u \<pi> \<sigma>))) =
+            insert {x, u} (set (edges_of_path (u # vus)))"
+        by (simp add: zag_eq insert_commute)
+      also have "\<dots> = set (edges_of_path (x # u # vus))"
+        by simp
+      also have "\<dots> = set (edges_of_path (x # zag G M u \<pi> \<sigma>))"
+        by (simp add: zag_eq)
+      finally show ?thesis .
+    qed
 
     also have "\<dots> = set (edges_of_path (zig G M x \<pi> \<sigma>))"
       using \<open>matching M\<close> \<open>{u,x} \<in> M\<close>
@@ -3584,8 +4286,28 @@ proof (induction "card G" arbitrary: G M M' \<pi> \<sigma> x rule: less_induct)
     then have "\<nexists>u. {u,x} \<in> M"
       by (auto dest: edges_are_Vs)
 
-    from unmatched less.prems have "M = M'"
-      by (metis ranking_matchingE ranking_matching_online_match ranking_matching_unique online_match_remove_unmatched_vertex_same)
+    have "M = M'"
+    proof -
+      from \<open>ranking_matching G M \<pi> \<sigma>\<close> have bip: "bipartite G (set \<pi>) (set \<sigma>)"
+        by (auto elim: ranking_matchingE)
+      from bip have bip': "bipartite (G \<setminus> {x}) (set \<pi>) (set \<sigma>)"
+        by (auto intro: bipartite_remove_vertices)
+      have M_eq: "M = online_match G \<pi> \<sigma>"
+        by (rule ranking_matching_unique[OF \<open>ranking_matching G M \<pi> \<sigma>\<close>
+                     ranking_matching_online_match[OF bip]])
+      from unmatched M_eq have x_notin: "x \<notin> Vs (online_match G \<pi> \<sigma>)"
+        by simp
+      have online_eq: "online_match G \<pi> \<sigma> = online_match (G \<setminus> {x}) \<pi> \<sigma>"
+        by (rule online_match_remove_unmatched_vertex_same[OF x_notin])
+      have M_eq': "M = online_match (G \<setminus> {x}) \<pi> \<sigma>"
+        by (rule trans[OF M_eq online_eq])
+      have rm_online: "ranking_matching (G \<setminus> {x}) (online_match (G \<setminus> {x}) \<pi> \<sigma>) \<pi> \<sigma>"
+        by (rule ranking_matching_online_match[OF bip'])
+      have "ranking_matching (G \<setminus> {x}) M \<pi> \<sigma>"
+        unfolding M_eq' by (rule rm_online)
+      from ranking_matching_unique[OF this \<open>ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>\<close>]
+      show "M = M'" .
+    qed
 
     with less.prems \<open>\<nexists>u. {u,x} \<in> M\<close> \<open>matching M\<close> show ?thesis
       by (auto simp: zig.simps)
@@ -3649,7 +4371,35 @@ proof -
   next
     case no_vertex
     with \<open>ranking_matching G M \<pi> \<sigma>\<close> have rm_path: "remove_vertex_path G M x \<pi> \<sigma> = [x]"      
-      by (smt (verit, ccfv_SIG) edges_are_Vs_2 ranking_matchingE remove_vertex_path_def subsetD zig.simps(1))
+    proof -
+      from \<open>ranking_matching G M \<pi> \<sigma>\<close> have subset: "M \<subseteq> G"
+        by (auto elim: ranking_matchingE)
+      have no_edge: "\<nexists>u. {u,x} \<in> M"
+      proof
+        assume "\<exists>u. {u,x} \<in> M"
+        then obtain u where "{u,x} \<in> M" by blast
+        with subset have "{u,x} \<in> G" by blast
+        then have "x \<in> Vs G" by (auto dest: edges_are_Vs_2)
+        with no_vertex show False by blast
+      qed
+      have zig_eq: "\<And>as bs. zig G M x as bs = [x]"
+      proof -
+        fix as bs
+        show "zig G M x as bs = [x]"
+        proof (cases "matching M")
+          case True
+          with no_edge show ?thesis
+            by (simp add: zig.simps)
+        next
+          case False
+          then show ?thesis
+            by (simp add: zig.simps)
+        qed
+      qed
+      show ?thesis
+        unfolding remove_vertex_path_def
+        by (simp add: zig_eq)
+    qed
 
     from no_vertex assms have "M \<oplus> M' = {}"
       by (intro symm_diff_empty ranking_matching_unique)
@@ -3750,8 +4500,23 @@ proof (cases "x \<in> Vs M")
 
     with rm_M graph_M.graph graph_M'.graph
     have doubleton_neq_edges: "\<forall>e\<in>(M \<oplus> M'). \<exists>u v. e = {u,v} \<and> u \<noteq> v" "\<forall>e\<in>M. \<exists>u v. e = {u,v} \<and> u \<noteq> v"
-      using graph_abs_edges_of_distinct_path[OF distinct_remove_vertex_path]
-      by (smt (verit, ccfv_threshold) dblton_graphE ranking_matchingE)+
+      proof (goal_cases)
+        case 1
+        have bip: "bipartite M (set \<pi>) (set \<sigma>)"
+          using rm_M by (auto elim: ranking_matchingE)
+        have "graph_invar (set (edges_of_path (remove_vertex_path G M x \<pi> \<sigma>)))"
+          using graph_abs_edges_of_distinct_path[OF distinct_remove_vertex_path[OF bip]] .
+        then have "dblton_graph (set (edges_of_path (remove_vertex_path G M x \<pi> \<sigma>)))"
+          by (rule graph_invar_dblton)
+        then show ?case
+          unfolding symm_diff_eq
+          by (simp add: dblton_graph_def)
+      next
+        case 2
+        show ?case
+          using graph_invar_dblton[OF graph_M'.graph]
+          by (simp add: dblton_graph_def)
+      qed
 
     with Berge_1[OF matchings lt_matching]
     obtain p where aug_path: "matching_augmenting_path M p" "path (?symm_diff) p" "distinct p"
@@ -3773,9 +4538,27 @@ proof (cases "x \<in> Vs M")
   qed
 next
   case False
-  with assms have "M = M'"
-    by (metis ranking_matchingE ranking_matching_online_match ranking_matching_unique
-              online_match_remove_unmatched_vertex_same)
+  have "M = M'"
+  proof -
+    from rm_M have bip: "bipartite G (set \<pi>) (set \<sigma>)"
+      by (auto elim: ranking_matchingE)
+    from bip have rm_online: "ranking_matching G (online_match G \<pi> \<sigma>) \<pi> \<sigma>"
+      by (rule ranking_matching_online_match)
+    from rm_M rm_online have M_eq: "M = online_match G \<pi> \<sigma>"
+      by (rule ranking_matching_unique)
+    from bip have bip': "bipartite (G \<setminus> {x}) (set \<pi>) (set \<sigma>)"
+      by (rule bipartite_remove_vertices)
+    from bip' have rm_online': "ranking_matching (G \<setminus> {x}) (online_match (G \<setminus> {x}) \<pi> \<sigma>) \<pi> \<sigma>"
+      by (rule ranking_matching_online_match)
+    from rm_M' rm_online' have M'_eq: "M' = online_match (G \<setminus> {x}) \<pi> \<sigma>"
+      by (rule ranking_matching_unique)
+    from False M_eq have "x \<notin> Vs (online_match G \<pi> \<sigma>)"
+      by simp
+    then have "online_match G \<pi> \<sigma> = online_match (G \<setminus> {x}) \<pi> \<sigma>"
+      by (rule online_match_remove_unmatched_vertex_same)
+    with M_eq M'_eq show "M = M'"
+      by simp
+  qed
   then show ?thesis
     by blast
 qed
@@ -3816,8 +4599,13 @@ lemma\<^marker>\<open>tag important\<close> ranking_matching_comp_ratio_perfect_
   assumes "max_card_matching G N" "max_card_matching (make_perfect_matching G N) N'"
   shows "(real (card M)) / card N \<ge> card M' / card N'"
 proof -
-  from assms have max_cards_eq: "card N = card N'"
-    by (metis make_perfect_matching.simps(2) max_card_matching_def max_card_matching_make_perfect_matching max_card_matchings_same_size ranking_matchingE)
+  have max_N: "max_card_matching (make_perfect_matching G N) N"
+    using ranking_matchingE [OF assms(1)] assms(3)
+    by (auto intro: max_card_matching_make_perfect_matching
+             dest: max_card_matchingDs)
+  from assms(4) max_N have max_cards_eq: "card N = card N'"
+    by (auto intro: max_card_matchings_same_size
+             simp: max_card_matching_def)
 
   from assms have "card M' \<le> card M"
     by (auto intro: ranking_matching_card_leq_on_perfect_matching_graph)
@@ -3848,8 +4636,28 @@ proof -
     by (meson graph_invar_no_edge_no_vertex ranking_matchingE ranking_matching_maximalE vs_member_intro)
 
   with assms have "index \<sigma> w < index \<sigma> v"
-    by (metis edges_are_Vs_2 index_eq_index_conv linorder_less_linear ranking_matching_earlier_match_onlineE)
-
+  proof -
+  have "w \<in> Vs M"
+    using \<open>{u,w} \<in> M\<close> by (auto dest: edges_are_Vs_2)
+  with \<open>v \<notin> Vs M\<close> have "w \<noteq> v" by blast
+  have "w \<in> set \<sigma>"
+    using ranking_matching_bipartite_edges[OF rm_M \<open>{u,w} \<in> M\<close> \<open>u \<in> set \<pi>\<close>] .
+  have "index \<sigma> w \<noteq> index \<sigma> v"
+    using \<open>w \<in> set \<sigma>\<close> \<open>v \<in> set \<sigma>\<close> \<open>w \<noteq> v\<close>
+    by (meson index_eq_index_conv)
+  show "index \<sigma> w < index \<sigma> v"
+  proof (rule ccontr)
+    assume "\<not> index \<sigma> w < index \<sigma> v"
+    with \<open>index \<sigma> w \<noteq> index \<sigma> v\<close> have "index \<sigma> v < index \<sigma> w"
+      by linarith
+    with rm_M \<open>{u,w} \<in> M\<close> \<open>{u,v} \<in> G\<close>
+    obtain u' where "{u',v} \<in> M" "index \<pi> u' < index \<pi> u"
+      by (auto elim: ranking_matching_earlier_match_onlineE)
+    then have "v \<in> Vs M"
+      by (auto dest: edges_are_Vs)
+    with \<open>v \<notin> Vs M\<close> show False by blast
+  qed
+  qed
   then have "index ?\<sigma>i w \<le> index \<sigma> v"
     by (auto intro: index_less_index_leq_move_to)
 
@@ -3865,8 +4673,38 @@ proof -
     with rm_M' obtain u' where "{u',w} \<in> M'"
       by (meson edge_commute graph_invar_no_edge_no_vertex ranking_matchingE)
 
-    with rm_M' \<open>{u,w} \<in> G\<close> \<open>u \<in> set \<pi>\<close> \<open>u \<notin> Vs M'\<close> have "index \<pi> u' < index \<pi> u"
-      by (metis edges_are_Vs(1) index_eq_index_conv linorder_neqE ranking_matching_earlier_match_offlineE)
+    have "index \<pi> u' < index \<pi> u"
+    proof -
+      have bipartite_G: "bipartite G (set \<pi>) (set (\<sigma>[v \<mapsto> i]))"
+        using rm_M' by (auto elim: ranking_matchingE)
+      have w_in_sigma: "w \<in> set (\<sigma>[v \<mapsto> i])"
+        using bipartite_G \<open>u \<in> set \<pi>\<close> \<open>{u,w} \<in> G\<close>
+        by (auto dest: bipartite_edgeD)
+      have u'_in_pi: "u' \<in> set \<pi>"
+        by (rule ranking_matching_bipartite_edges'[OF rm_M' \<open>{u',w} \<in> M'\<close> w_in_sigma])
+      have u_neq_u': "u \<noteq> u'"
+      proof
+        assume "u = u'"
+        with \<open>{u',w} \<in> M'\<close> have "{u,w} \<in> M'" by simp
+        then have "u \<in> Vs M'" by (rule edges_are_Vs(1))
+        with \<open>u \<notin> Vs M'\<close> show False ..
+      qed
+      have not_less: "\<not> index \<pi> u < index \<pi> u'"
+      proof
+        assume "index \<pi> u < index \<pi> u'"
+        with rm_M' \<open>{u',w} \<in> M'\<close> \<open>{u,w} \<in> G\<close> obtain v' where "{u,v'} \<in> M'"
+          by (auto elim: ranking_matching_earlier_match_offlineE)
+        then have "u \<in> Vs M'" by (rule edges_are_Vs(1))
+        with \<open>u \<notin> Vs M'\<close> show False ..
+      qed
+      have idx_neq: "index \<pi> u \<noteq> index \<pi> u'"
+        using \<open>u \<in> set \<pi>\<close> u'_in_pi u_neq_u'
+        by (meson index_eq_index_conv)
+      have "index \<pi> u < index \<pi> u' \<or> index \<pi> u' < index \<pi> u"
+        using idx_neq by (simp add: nat_neq_iff)
+      with not_less show ?thesis
+        by blast
+    qed
 
     with \<open>{u,w} \<in> M\<close> \<open>{u',w} \<in> M'\<close> show False
     proof (induction u' \<pi> arbitrary: w u rule: index_less_induct)
@@ -3876,7 +4714,21 @@ proof -
         by (auto elim: ranking_matching_earlier_match_offlineE)
 
       with \<open>{u,w} \<in> M\<close> \<open>v \<notin> Vs M\<close> have "index ?\<sigma>i w' < index ?\<sigma>i w"
-        by (metis edges_are_Vs_2 move_to_others_less)
+      proof -
+        have "w \<in> Vs M"
+          using \<open>{u,w} \<in> M\<close> by (auto dest: edges_are_Vs_2)
+        with \<open>v \<notin> Vs M\<close> have "w \<noteq> v"
+          by blast
+        have "w' \<in> Vs M"
+          using \<open>{u',w'} \<in> M\<close> by (auto dest: edges_are_Vs_2)
+        with \<open>v \<notin> Vs M\<close> have "w' \<noteq> v"
+          by blast
+        have "v \<noteq> w'" using \<open>w' \<noteq> v\<close> by (rule not_sym)
+        moreover have "v \<noteq> w" using \<open>w \<noteq> v\<close> by (rule not_sym)
+        moreover note \<open>index \<sigma> w' < index \<sigma> w\<close>
+        ultimately show ?thesis
+          by (rule move_to_others_less[THEN iffD1])
+      qed
 
       with ranking_matchingE[OF rm_M] rm_M' \<open>{u',w'} \<in> M\<close> \<open>{u',w} \<in> M'\<close>
       obtain u'' where "{u'',w'} \<in> M'" "index \<pi> u'' < index \<pi> u'"
@@ -3911,7 +4763,23 @@ proof -
         by (auto elim: ranking_matching_earlier_match_offlineE)
 
       with \<open>{u,w} \<in> M\<close> \<open>v \<notin> Vs M\<close> have "index ?\<sigma>i w'' < index ?\<sigma>i w"
-        by (metis edges_are_Vs_2 move_to_others_less)
+        proof -
+          from \<open>{u,w} \<in> M\<close> have "w \<in> Vs M"
+            by (rule edges_are_Vs_2)
+          with \<open>v \<notin> Vs M\<close> have "v \<noteq> w"
+            by blast
+
+          from \<open>{u',w''} \<in> M\<close> have "w'' \<in> Vs M"
+            by (rule edges_are_Vs_2)
+          with \<open>v \<notin> Vs M\<close> have "v \<noteq> w''"
+            by blast
+
+          from \<open>v \<noteq> w''\<close> \<open>v \<noteq> w\<close> have
+            "(index \<sigma> w'' < index \<sigma> w) = (index ?\<sigma>i w'' < index ?\<sigma>i w)"
+            by (rule move_to_others_less)
+          with \<open>index \<sigma> w'' < index \<sigma> w\<close> show "index ?\<sigma>i w'' < index ?\<sigma>i w"
+            by simp
+        qed
 
       with ranking_matchingE[OF rm_M] rm_M' \<open>{u',w''} \<in> M\<close> \<open>{u',w} \<in> M'\<close>
       obtain u'' where "{u'',w''} \<in> M'" "index \<pi> u'' < index \<pi> u'"
@@ -3946,7 +4814,46 @@ proof -
     by (auto elim: ranking_matchingE dest: bipartite_edgeD)
 
   from \<open>\<sigma> \<noteq> []\<close> have index_gt: "\<And>v'. ?v \<noteq> v' \<Longrightarrow> index \<sigma> ?v < index \<sigma> v'"
-    by (metis gr0I index_conv_size_if_notin index_first length_greater_0_conv nth_index)
+proof -
+  fix v'
+  assume "?v \<noteq> v'"
+  have sigma_eq: "\<sigma> = hd \<sigma> # tl \<sigma>"
+    using \<open>\<sigma> \<noteq> []\<close> by (simp add: hd_Cons_tl)
+  have hd_eq: "hd \<sigma> = \<sigma> ! 0"
+    using \<open>\<sigma> \<noteq> []\<close> by (simp add: hd_conv_nth)
+  have index_v0: "index \<sigma> (\<sigma> ! 0) = 0"
+  proof -
+    have "index \<sigma> (\<sigma> ! 0) = index (hd \<sigma> # tl \<sigma>) (\<sigma> ! 0)"
+      using sigma_eq by simp
+    also have "\<dots> = index (hd \<sigma> # tl \<sigma>) (hd \<sigma>)"
+      using hd_eq by simp
+    also have "\<dots> = 0"
+      by simp
+    finally show ?thesis .
+  qed
+  have index_v'_gt: "0 < index \<sigma> v'"
+  proof (cases "v' \<in> set \<sigma>")
+    case True
+    show ?thesis
+    proof (rule ccontr)
+      assume "\<not> 0 < index \<sigma> v'"
+      then have "index \<sigma> v' = 0" by simp
+      have "\<sigma> ! index \<sigma> v' = v'"
+        using True by (rule nth_index)
+      with \<open>index \<sigma> v' = 0\<close> have "\<sigma> ! 0 = v'" by simp
+      with \<open>?v \<noteq> v'\<close> show False by simp
+    qed
+  next
+    case False
+    then have "index \<sigma> v' = length \<sigma>"
+      by (simp add: index_conv_size_if_notin)
+    moreover from \<open>\<sigma> \<noteq> []\<close> have "0 < length \<sigma>"
+      by (simp add: length_greater_0_conv)
+    ultimately show ?thesis by simp
+  qed
+  from index_v0 index_v'_gt show "index \<sigma> ?v < index \<sigma> v'"
+    by simp
+qed
 
   consider (matched) "?v \<in> Vs M" | (unmatched) "?v \<notin> Vs M" by blast
   then show ?thesis
