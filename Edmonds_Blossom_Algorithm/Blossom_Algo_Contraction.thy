@@ -132,9 +132,18 @@ proof-
   moreover have "set cyc = insert (last cyc) (set (butlast cyc))"
   proof-
     have "cyc = (butlast cyc) @ [last cyc]"
-      by (metis \<open>length (butlast cyc) = card (set (butlast cyc))\<close> append_butlast_last_id butlast.simps(1) calculation le_zero_eq list.size(3) zero_neq_numeral)
+    proof -
+      have cyc_nempty: "cyc \<noteq> []"
+        using match_blossomD(3)[OF \<open>match_blossom M stem cyc\<close>]
+        by (rule odd_cycle_nempty)
+      show ?thesis
+        using cyc_nempty
+        by (simp add: append_butlast_last_id)
+    qed
+    then have "set cyc = set (butlast cyc @ [last cyc])"
+      by (rule arg_cong)
     then show ?thesis
-      by (metis list.simps(15) rotate1.simps(2) set_rotate1)
+      by simp
   qed
   ultimately show ?thesis
     using card_insert_le order.trans by fastforce
@@ -147,9 +156,10 @@ assumes
   "path E (stem @ cyc)"
 shows "((Vs E) - set cyc) \<subset> (Vs E)" (is "?s \<subset> _")
 proof-  
-  have "set cyc \<subseteq> Vs E"
-    using path_suff subset_path_Vs assms
-    by metis
+  have "path E cyc"
+    using path_suff[OF assms(3)] .
+  then have "set cyc \<subseteq> Vs E"
+    using subset_path_Vs by blast
   then have "Vs E - ?s = set cyc"
     by auto
   moreover have "?s \<subseteq> Vs E"
@@ -181,8 +191,13 @@ proof(induction "find_aug_path_meas E" arbitrary: E M rule: nat_less_induct)
     proof(cases "\<exists>p. blos_comp = Path p")
       case T2: True
       then show ?thesis
-        using find_aug_path.domintros blos_comp
-        by (metis match_blossom_res.distinct(1) option.inject)
+      proof -
+        from T2 obtain p where p: "blos_comp = Path p"
+          by blast
+        show ?thesis
+          using blos_comp p
+          by (auto intro: find_aug_path.domintros)
+      qed
     next
       let ?u = "(create_vert (Vs E))"
       case F2: False
@@ -195,7 +210,7 @@ proof(induction "find_aug_path_meas E" arbitrary: E M rule: nat_less_induct)
         by auto
       then have "set cyc \<subseteq> Vs E"
         using path_suff subset_path_Vs
-        by metis
+        using path_suff subset_path_Vs by blast
       then have "Vs E - ?s = set cyc"
         by auto
       moreover have "?s \<subseteq> Vs E"
@@ -210,8 +225,8 @@ proof(induction "find_aug_path_meas E" arbitrary: E M rule: nat_less_induct)
 
       moreover have "finite (quot.quotG ?s ?u E)"
         using "1.prems"
-        by (metis (no_types, lifting) Diff_empty Vs_def Vs_quot_graph_finite finite_Diff_insert
-                  finite_UnionD)
+        using quot_graph_finite'[OF graph_invar_finite_Vs[OF "1.prems"(3)]]
+        by auto
       moreover have "((Vs E) - set cyc) \<subset> (Vs E)"
         using blossom_diff[OF \<open>graph_invar E\<close> \<open>match_blossom M stem cyc\<close> \<open>path E (stem@cyc)\<close>].  
       hence "dblton_graph (quot.quotG ?s ?u E)"
@@ -260,7 +275,13 @@ proof-
       case T1: True
       then show ?thesis
         using 1 bloss_algo_complete
-        by (metis (no_types, lifting) option.distinct(1))
+      proof -
+        obtain blos_comp where "blos_search G M = Some blos_comp"
+          using bloss_algo_complete[OF "1.prems"(4,2,3)] "1.prems"(1)
+          by blast
+        then show ?thesis
+          using T1 by simp
+      qed
     next
       case F1: False
       then obtain blos_comp where blos_comp: "(blos_search G M) = Some blos_comp"
@@ -280,10 +301,22 @@ proof-
         define s where "s = (Vs G - (set cyc))"
         have blos: "blossom G M stem cyc"
           using bloss_algo_sound(2) blos_comp stem_cyc 1
-          by metis
+        proof -
+          have blos_search_eq: "blos_search G M = Some (Blossom stem cyc)"
+            using blos_comp stem_cyc by simp
+          show "blossom G M stem cyc"
+            using bloss_algo_sound(2)[OF \<open>graph_invar G\<close> \<open>matching M\<close> \<open>M \<subseteq> G\<close> blos_search_eq] .
+        qed
         then have "set cyc \<subseteq> Vs G"
           using path_suff subset_path_Vs
-          by metis
+        proof -
+          have "path G (stem @ cyc)"
+            using blossomD(1)[OF blos] .
+          then have "path G cyc"
+            using path_suff by blast
+          then show ?thesis
+            using subset_path_Vs by blast
+        qed
         then have "Vs G - s = set cyc"
           unfolding s_def
           by auto
@@ -340,7 +373,43 @@ proof-
     by auto
   then have "distinct (tl (butlast cyc))" "hd cyc \<notin> set (tl (butlast cyc))"
     using distinct_tl
-    by (metis \<open>distinct (butlast cyc)\<close> append_butlast_last_id assms distinct.simps(2) empty_iff hd_append2 list.collapse list.sel(2) list.set(1) match_blossomD(3) odd_cycle_nempty)+
+  proof -
+    have cyc_nempty: "cyc \<noteq> []"
+      using match_blossomD(3)[OF assms] odd_cycle_nempty by blast
+    have len_butlast: "length (butlast cyc) \<ge> 2"
+    proof -
+      have "length (butlast cyc) = length cyc - 1"
+        using length_butlast by blast
+      then show ?thesis
+        using odd_cycleD(1)[OF match_blossomD(3)[OF assms]] by auto
+    qed
+    have butlast_nempty: "butlast cyc \<noteq> []"
+    proof
+      assume "butlast cyc = []"
+      then have "length (butlast cyc) = 0" by simp
+      with len_butlast show False by simp
+    qed
+    have cyc_eq: "cyc = butlast cyc @ [last cyc]"
+      using append_butlast_last_id[OF cyc_nempty] by simp
+    have hd_eq: "hd cyc = hd (butlast cyc)"
+    proof -
+      have "hd cyc = hd (butlast cyc @ [last cyc])"
+        by (rule arg_cong[OF cyc_eq])
+      also have "\<dots> = hd (butlast cyc)"
+        by (rule hd_append2[OF butlast_nempty])
+      finally show ?thesis .
+    qed
+    have distinct_consed: "distinct (hd (butlast cyc) # tl (butlast cyc))"
+      using \<open>distinct (butlast cyc)\<close> list.collapse[OF butlast_nempty] by simp
+    have hd_notin: "hd (butlast cyc) \<notin> set (tl (butlast cyc))"
+      using distinct_consed by simp
+    have distinct_tl_butlast: "distinct (tl (butlast cyc))"
+      using distinct_consed by simp
+    show "distinct (tl (butlast cyc))"
+      using distinct_tl_butlast .
+    show "hd cyc \<notin> set (tl (butlast cyc))"
+      using hd_eq hd_notin by simp
+  qed
   then have "distinct ((tl (butlast cyc)) @ [last cyc])"
     using \<open>hd cyc = last cyc\<close>
     by auto
@@ -364,7 +433,74 @@ qed
 lemma cycle_set_tl_eq_butlast:
   assumes "match_blossom M stem cyc"
   shows "set (tl cyc) = set (butlast cyc)"
-  by (metis append_butlast_last_id assms match_blossomD(3) butlast.simps(2) last_tl list.exhaust_sel odd_cycleD(3) odd_cycle_nempty rotate1.simps(2) set_rotate1)
+proof -
+  have oc: "odd_cycle cyc"
+    using match_blossomD(3)[OF assms] .
+  have nempty: "cyc \<noteq> []"
+    using odd_cycle_nempty[OF oc] .
+  have len_ge3: "3 \<le> length cyc"
+    using odd_cycleD(1)[OF oc] .
+  have hd_eq_last: "hd cyc = last cyc"
+    using odd_cycleD(3)[OF oc] .
+  have tl_nempty: "tl cyc \<noteq> []"
+    using len_ge3 nempty by (cases cyc) auto
+  have bl_nempty: "butlast cyc \<noteq> []"
+    using len_ge3 nempty by (cases cyc) auto
+  have but_eq: "cyc = butlast cyc @ [last cyc]"
+    using nempty by (simp add: append_butlast_last_id)
+  have rot: "rotate1 cyc = tl cyc @ [hd cyc]"
+  proof (cases cyc)
+    case Nil
+    then show ?thesis using nempty by simp
+  next
+    case (Cons x xs)
+    then show ?thesis by (simp add: rotate1.simps(2))
+  qed
+  have set_eq1: "set cyc = set (tl cyc) \<union> {hd cyc}"
+  proof -
+    have "set cyc = set (rotate1 cyc)"
+      by (simp add: set_rotate1)
+    also have "\<dots> = set (tl cyc @ [hd cyc])"
+      by (simp add: rot)
+    also have "\<dots> = set (tl cyc) \<union> {hd cyc}"
+      by simp
+    finally show ?thesis .
+  qed
+  have set_eq2: "set cyc = set (butlast cyc) \<union> {last cyc}"
+    using arg_cong[OF but_eq, of set] by simp
+  have combined: "set (tl cyc) \<union> {hd cyc} = set (butlast cyc) \<union> {hd cyc}"
+    using set_eq1 set_eq2 hd_eq_last by simp
+  have x_in_tl: "hd cyc \<in> set (tl cyc)"
+  proof -
+    have "last (tl cyc) = last cyc"
+      using nempty tl_nempty by (auto simp: last_tl)
+    also have "\<dots> = hd cyc"
+      using hd_eq_last by simp
+    finally have last_tl_eq: "last (tl cyc) = hd cyc" .
+    have "last (tl cyc) \<in> set (tl cyc)"
+      using tl_nempty by (simp add: last_in_set)
+    then show ?thesis
+      using last_tl_eq by simp
+  qed
+  have x_in_bl: "hd cyc \<in> set (butlast cyc)"
+  proof -
+    obtain y ys where y_ys: "butlast cyc = y # ys"
+      using bl_nempty by (cases "butlast cyc") auto
+    then have "cyc = y # (ys @ [last cyc])"
+      using but_eq by simp
+    then have "hd cyc = y"
+      by (cases cyc) auto
+    then show ?thesis
+      using y_ys by simp
+  qed
+  have "set (tl cyc) = set (tl cyc) \<union> {hd cyc}"
+    using x_in_tl by auto
+  also have "\<dots> = set (butlast cyc) \<union> {hd cyc}"
+    using combined by simp
+  also have "\<dots> = set (butlast cyc)"
+    using x_in_bl by auto
+  finally show ?thesis .
+qed
 
 context find_aug_path
 begin
@@ -411,7 +547,7 @@ proof-
           by auto
         (*then have "set cyc \<subseteq> Vs G"
           using path_suff subset_path_Vs
-          by metis
+          using cons1(1) by fastforce
         then have "Vs G - s = set cyc"
           unfolding s_def
           by auto
@@ -566,7 +702,7 @@ next
     then show ?thesis
       using cons1
       apply (auto simp add: Let_def split: if_splits prod.splits option.splits)
-      by (metis option.simps(3))+
+      by (drule sym [where s = "longest_disj_pfx (a1' # l1') l2"], drule cons1.IH, simp)+
   qed
 qed
 
@@ -584,11 +720,51 @@ next
       using cons1
       by (auto simp add: Let_def)
   next
-    case (Cons a1' l1')
+    case cons2: (Cons a1' l1')
+    from cons1 cons2 have prem:
+      "(Some pfx1, l2_pfx) = longest_disj_pfx (a1' # l1') (a2 # l2)"
+      by simp
     then show ?thesis
-      using cons1
-      apply (auto simp add: Let_def split: if_splits prod.splits option.splits)
-      by (metis option.simps(3))+
+    proof (cases "last (find_pfx ((=) a2) (a1' # l1')) = a2")
+      case True
+      then have "longest_disj_pfx (a1' # l1') (a2 # l2) =
+                   (Some (find_pfx ((=) a2) (a1' # l1')), Some [a2])"
+        by (simp add: Let_def del: find_pfx.simps(2))
+      with prem have "l2_pfx = Some [a2]"
+        by simp
+      then show ?thesis by simp
+    next
+      case False
+      obtain l1_pfx' l2_pfx' where split_eq:
+        "longest_disj_pfx (a1' # l1') l2 = (l1_pfx', l2_pfx')"
+        by (cases "longest_disj_pfx (a1' # l1') l2") auto
+      have unfold_eq: "longest_disj_pfx (a1' # l1') (a2 # l2) =
+                          (case l2_pfx' of
+                             Some pfx2 \<Rightarrow> (l1_pfx', Some (a2 # pfx2))
+                           | None \<Rightarrow> (l1_pfx', l2_pfx'))"
+        using False split_eq
+        by (simp add: Let_def)
+      show ?thesis
+      proof (cases l2_pfx')
+        case (Some pfx2)
+        then have "longest_disj_pfx (a1' # l1') (a2 # l2) = (l1_pfx', Some (a2 # pfx2))"
+          using unfold_eq by simp
+        with prem have "l2_pfx = Some (a2 # pfx2)"
+          by simp
+        then show ?thesis by simp
+      next
+        case None
+        then have "longest_disj_pfx (a1' # l1') (a2 # l2) = (l1_pfx', None)"
+          using unfold_eq by simp
+        with prem have pfx1_eq: "Some pfx1 = l1_pfx' \<and> l2_pfx = None"
+          by simp
+        have final_eq: "(Some pfx1, None) = longest_disj_pfx (a1' # l1') l2"
+          using split_eq pfx1_eq None by simp
+        have "\<exists>pfx2. (None :: 'a list option) = Some pfx2"
+          using cons1 final_eq by blast
+        then show ?thesis by simp
+      qed
+    qed
   qed
 qed
 
@@ -607,10 +783,62 @@ next
       by (auto simp add: Let_def)
   next
     case (Cons a1' l1')
-    then show ?thesis
-      using cons1
-      apply (auto simp add: Let_def split: if_splits prod.splits option.splits)
-      by metis+
+    obtain l1_pfx' l2_pfx' where rec: "longest_disj_pfx l1 l2 = (l1_pfx', l2_pfx')"
+      by (cases "longest_disj_pfx l1 l2") auto
+    have unfold: "longest_disj_pfx l1 (a2 # l2) =
+        (if last (find_pfx ((=) a2) (a1' # l1')) = a2
+         then (Some (find_pfx ((=) a2) (a1' # l1')), Some [a2])
+         else (case l2_pfx' of Some pfx2 \<Rightarrow> (l1_pfx', Some (a2 # pfx2)) | None \<Rightarrow> (l1_pfx', l2_pfx')))"
+      using Cons rec
+      by (simp add: Let_def)
+    show ?thesis
+    proof(cases "last (find_pfx ((=) a2) (a1' # l1')) = a2")
+      case True
+      then have "longest_disj_pfx l1 (a2 # l2) = (Some (find_pfx ((=) a2) (a1' # l1')), Some [a2])"
+        using unfold
+        by simp
+      then have "pfx1 = find_pfx ((=) a2) (a1' # l1')"
+        using cons1.prems
+        by simp
+      then show ?thesis
+        by simp
+    next
+      case False
+      then have unfold': "longest_disj_pfx l1 (a2 # l2) =
+          (case l2_pfx' of Some pfx2 \<Rightarrow> (l1_pfx', Some (a2 # pfx2)) | None \<Rightarrow> (l1_pfx', l2_pfx'))"
+        using unfold
+        by simp
+      show ?thesis
+      proof(cases l2_pfx')
+        case (Some pfx2)
+        then have "longest_disj_pfx l1 (a2 # l2) = (l1_pfx', Some (a2 # pfx2))"
+          using unfold'
+          by simp
+        then have "Some pfx1 = l1_pfx'"
+          using cons1.prems
+          by simp
+        then have "(Some pfx1, Some pfx2) = longest_disj_pfx l1 l2"
+          using rec Some
+          by simp
+        then show ?thesis
+          using cons1.IH
+          by blast
+      next
+        case None
+        then have "longest_disj_pfx l1 (a2 # l2) = (l1_pfx', None)"
+          using unfold'
+          by simp
+        then have "Some pfx1 = l1_pfx'"
+          using cons1.prems
+          by simp
+        then have "(Some pfx1, None) = longest_disj_pfx l1 l2"
+          using rec None
+          by simp
+        then show ?thesis
+          using cons1.IH
+          by blast
+      qed
+    qed
   qed
 qed
 
@@ -653,10 +881,32 @@ next
     then show ?thesis
       using cons1 
       apply (clarsimp simp add: Let_def split: if_splits prod.splits option.splits)
-      subgoal by metis
-      subgoal by (metis option.sel snd_pfx_nempty)
-      subgoal by (metis option.sel)
-      subgoal by (metis option.sel snd_pfx_nempty)
+      subgoal by (rule cons1.IH[of _ None "a1'#l1'"], simp)
+      subgoal premises prems for x2a
+      proof -
+        have rec: "(Some pfx1, Some x2a) = longest_disj_pfx (a1' # l1') l2"
+          using prems by simp
+        hence ne: "x2a \<noteq> []"
+          using snd_pfx_nempty by blast
+        have l: "last pfx1 = last (the (Some x2a))"
+          using prems rec by blast
+        then have l': "last pfx1 = last x2a" by simp
+        then show "(x2a = [] \<longrightarrow> last pfx1 = a2) \<and> (x2a \<noteq> [] \<longrightarrow> last pfx1 = last x2a)"
+          using ne by blast
+      qed
+      subgoal by (rule cons1.IH[of _ None "a1'#l1'"], simp)
+      subgoal premises prems for x2a
+      proof -
+        have rec: "(Some pfx1, Some x2a) = longest_disj_pfx (a1' # l1') l2"
+          using prems by simp
+        hence ne: "x2a \<noteq> []"
+          using snd_pfx_nempty by blast
+        have "last pfx1 = last (the (Some x2a))"
+          using cons1.IH[of pfx1 "Some x2a" "a1'#l1'"] rec by simp
+        then have l': "last pfx1 = last x2a" by simp
+        then show "(x2a = [] \<longrightarrow> last pfx1 = a2) \<and> (x2a \<noteq> [] \<longrightarrow> last pfx1 = last x2a)"
+          using ne by simp
+      qed
       done
   qed
 qed
@@ -709,8 +959,40 @@ next
     case (Cons a1' l1')
     then show ?thesis
       using cons1
-      apply (auto simp add: Let_def split: if_splits prod.splits option.splits)
-      by metis+
+      proof(cases "last (find_pfx ((=) a2) (a1' # l1')) = a2")
+        case True
+        then have "pfx2 = [a2]"
+          using cons1.prems Cons
+          by (auto simp add: Let_def)
+        then show ?thesis
+          by (intro exI[where x = l2]) simp
+      next
+        case False
+        obtain l1_pfx'' l2_pfx'' where rec: "longest_disj_pfx (a1' # l1') l2 = (l1_pfx'', l2_pfx'')"
+          by (rule prod.exhaust)
+        show ?thesis
+        proof(cases l2_pfx'')
+          case None
+          then have "Some pfx2 = None"
+            using cons1.prems Cons False rec
+            by (auto simp add: Let_def)
+          then show ?thesis
+            by simp
+        next
+          case (Some pfx2'')
+          then have pfx2_eq: "pfx2 = a2 # pfx2''"
+            using cons1.prems Cons False rec
+            by (auto simp add: Let_def)
+          have eq2: "(l1_pfx'', Some pfx2'') = longest_disj_pfx (a1' # l1') l2"
+            using rec Some by simp
+          then obtain l2' where "l2 = pfx2'' @ l2'"
+            using cons1.IH by blast
+          then have "a2 # l2 = pfx2 @ l2'"
+            by (simp add: pfx2_eq)
+          then show ?thesis
+            by blast
+        qed
+      qed
   qed
 qed
 
@@ -735,9 +1017,93 @@ next
       using cons1(1,2)
       apply (clarsimp simp add: Let_def split: if_splits prod.splits option.splits)
       subgoal using cons1.prems by fastforce
-      subgoal by (metis append_eq_Cons_conv append_is_Nil_conv disj_pref_append1 empty_iff empty_set find_pfx_empty option.sel set_ConsD)
-      subgoal by metis
-      subgoal by (metis (mono_tags, opaque_lifting) Un_iff disj_pref_append1 find_pfx_works_1 option.sel set_ConsD set_append) 
+      subgoal premises prems for x2a
+      proof -
+        have "l1' = []"
+          using find_pfx_empty prems by blast
+        moreover have eq: "(Some pfx1, Some x2a) = longest_disj_pfx (a1' # l1') l2"
+          using prems by simp
+        moreover obtain t where t: "a1' # l1' = pfx1 @ t"
+          using disj_pref_append1 eq by blast
+        have "a2 \<notin> set pfx1"
+        proof
+          assume "a2 \<in> set pfx1"
+          then have "a2 \<in> set (pfx1 @ t)"
+            by simp
+          then have "a2 \<in> set (a1' # l1')"
+            using t by simp
+          then have "a2 = a1'"
+            using \<open>l1' = []\<close> by simp
+          then show False
+            using prems by auto
+        qed
+        moreover have "set pfx1 \<inter> set (butlast x2a) = {}"
+        proof -
+          have "set pfx1 \<inter> set (butlast (the (Some x2a))) = {}"
+            using eq prems by blast
+          then show ?thesis
+            by simp
+        qed
+        ultimately show ?thesis
+          by blast
+      qed
+      subgoal premises prems
+      proof -
+        have eq: "(Some pfx1, None) = longest_disj_pfx (a1' # l1') l2"
+          using prems by simp
+        then show ?thesis
+          using cons1(1) by blast
+      qed
+      subgoal premises prems for pfx2'
+      proof -
+        have rec: "longest_disj_pfx (a1' # l1') l2 = (Some pfx1, Some pfx2')"
+          using prems by simp
+        have not_last: "last (find_pfx ((=) a2) (a1' # l1')) \<noteq> a2"
+          using prems by simp
+        have pfx2'_nempty: "pfx2' \<noteq> []"
+          using snd_pfx_nempty[of "Some pfx1" pfx2' "a1' # l1'" l2] rec
+          by simp
+        have a2_notin_l1: "a2 \<notin> set (a1' # l1')"
+        proof (rule notI)
+          assume "a2 \<in> set (a1' # l1')"
+          then have em: "a2 = a1' \<or> a2 \<in> set l1'" by simp
+          then show False
+          proof (cases "a2 = a1'")
+            case True
+            then show False
+              using not_last by simp
+          next
+            case False
+            then have fp: "find_pfx ((=) a2) (a1' # l1') = a1' # find_pfx ((=) a2) l1'"
+              by simp
+            from em have in_l1: "a2 \<in> set l1'"
+              using False by simp
+            have ne: "find_pfx ((=) a2) l1' \<noteq> []"
+              using Graph_Quotient.find_pfx_nempty [OF in_l1, of "(=) a2"] by simp
+            have las: "last (find_pfx ((=) a2) l1') = a2"
+              using find_pfx_works_1 [OF in_l1, of "(=) a2"] by simp
+            have "last (find_pfx ((=) a2) (a1' # l1')) = a2"
+              using fp ne las by simp
+            then show False
+              using not_last by simp
+          qed
+        qed
+        obtain l1'' where pfx1_pfx: "a1' # l1' = pfx1 @ l1''"
+          using disj_pref_append1[of pfx1 "Some pfx2'" "a1' # l1'" l2] rec
+          by fastforce
+        have a2_notin_pfx1: "a2 \<notin> set pfx1"
+          using a2_notin_l1 pfx1_pfx
+          by auto
+        have ih: "set pfx1 \<inter> set (butlast pfx2') = {}"
+          using cons1.IH[of pfx1 "Some pfx2'" "a1' # l1'"] rec
+          by simp
+        have "butlast (a2 # pfx2') = a2 # butlast pfx2'"
+          using pfx2'_nempty
+          by simp
+        then show ?thesis
+          using a2_notin_pfx1 ih prems
+          by auto
+      qed
       done
   qed
 qed
@@ -787,8 +1153,61 @@ next
       using cons1(1,2)
       apply (clarsimp simp add: Let_def split: if_splits prod.splits option.splits)
       subgoal using find_pfx_butlast_2 by fastforce
-      subgoal by (metis butlast.simps(2) disj_pref_append1 empty_iff empty_set find_pfx_empty in_set_butlast_appendI)
-      subgoal by (metis butlast.simps(2) cons1.prems disj_pfx_are_disj_1 disjoint_iff_not_equal in_set_butlastD list.set_intros(1) option.sel snd_pfx_nempty)
+      subgoal premises prems for x2a
+      proof -
+        have rec: "longest_disj_pfx (a1' # l1') l2 = (Some pfx1, Some x2a)"
+          using prems by simp
+        have ih: "set (butlast pfx1) \<inter> set x2a = {}"
+          using prems(2)[of pfx1 x2a "a1' # l1'"] rec by simp
+        have a2_notin_l1: "a2 \<notin> set (a1' # l1')"
+        proof (rule notI)
+          assume "a2 \<in> set (a1' # l1')"
+          then have em: "a2 = a1' \<or> a2 \<in> set l1'" by simp
+          then show False
+          proof (cases "a2 = a1'")
+            case True
+            then show False using prems by auto
+          next
+            case False
+            then have in_l1: "a2 \<in> set l1'" using em by simp
+            have las: "last (find_pfx ((=) a2) l1') = a2"
+              using find_pfx_works_1[OF in_l1, of "(=) a2"] by simp
+            have ne: "find_pfx ((=) a2) l1' \<noteq> []"
+              using Graph_Quotient.find_pfx_nempty[OF in_l1, of "(=) a2"] by simp
+            then show False
+              using prems las by auto
+          qed
+        qed
+        obtain l1'' where pfx1_pfx: "a1' # l1' = pfx1 @ l1''"
+          using disj_pref_append1[of pfx1 "Some x2a" "a1' # l1'" l2] rec
+          by fastforce
+        have a2_notin_pfx1: "a2 \<notin> set pfx1"
+          using a2_notin_l1 pfx1_pfx
+          by auto
+        have "a2 \<notin> set (butlast pfx1)"
+          using a2_notin_pfx1 by (blast dest: in_set_butlastD)
+        then show ?thesis
+          using ih by auto
+      qed
+      subgoal premises prems for x2
+      proof -
+        have ih: "set (butlast pfx1) \<inter> set x2 = {}"
+          using prems(2)[of pfx1 x2 "a1' # l1'"] prems(6) by simp
+        have x2_nempty: "x2 \<noteq> []"
+          using snd_pfx_nempty[OF prems(6)[symmetric]] .
+        have a2_in_butlast: "a2 \<in> set (butlast pfx2)"
+          using prems(7) x2_nempty by simp
+        have eq: "(Some pfx1, Some pfx2) = longest_disj_pfx (a1' # l1') (a2 # l2)"
+          using prems(1) cons1.prems by simp
+        have disj1: "set pfx1 \<inter> set (butlast pfx2) = {}"
+          using disj_pfx_are_disj_1[OF eq] by simp
+        have a2_notin_pfx1: "a2 \<notin> set pfx1"
+          using disj1 a2_in_butlast disjoint_iff_not_equal by blast
+        show ?thesis
+          using a2_notin_pfx1 ih
+          by (auto simp: disjoint_iff_not_equal dest: in_set_butlastD)
+      qed
+
       done
   qed
 qed
@@ -797,7 +1216,12 @@ lemma disj_pfx_are_disj_3:
   assumes "(Some pfx1, l2_pfx) = (longest_disj_pfx l1 l2)"
   shows "set (butlast pfx1) \<inter> set (butlast (the l2_pfx)) = {}"
   using assms disj_pfx_are_disj_1
-  by (metis IntI Int_emptyI empty_iff in_set_butlastD)
+proof -
+  have "set pfx1 \<inter> set (butlast (the l2_pfx)) = {}"
+    using disj_pfx_are_disj_1[OF assms] .
+  then show ?thesis
+    using in_set_butlastD by fastforce
+qed
 
 lemma disj_pfx_is_complete:
   assumes "(None, l2_pfx) = (longest_disj_pfx l1 l2)"
@@ -819,10 +1243,65 @@ next
     then show ?thesis
       using cons1(1,2)
       apply (clarsimp simp add: Let_def split: if_splits prod.splits option.splits)
-      subgoal by (metis IntI Int_commute Int_empty_right distinct.simps(2) distinct_singleton empty_set find_pfx_empty list.set_intros(1))
-      subgoal by (metis IntI empty_iff empty_set find_pfx_empty inf_right_idem list.set_intros(1))
-      subgoal by (metis (full_types) find_pfx_works_1 insert_disjoint(1) list.simps(15))
-      subgoal by (metis (full_types) find_pfx_works_1 insert_disjoint(2) list.simps(15))
+      subgoal premises pre
+      proof -
+        from pre have "l1' = []" by (auto dest: find_pfx_empty)
+        then have a2n: "a2 \<notin> set l1'" by simp
+        from pre(5) have iheq: "(None, None) = longest_disj_pfx (a1' # l1') l2"
+          by (rule sym)
+        have ihdisj: "set (a1' # l1') \<inter> set l2 = {}"
+          using pre iheq by blast
+        from a2n ihdisj show "a2 \<notin> set l1' \<and> a1' \<notin> set l2 \<and> set l1' \<inter> set l2 = {}"
+          by auto
+      qed
+      subgoal premises prems
+      proof -
+        from prems have l1e: "l1' = []" using find_pfx_empty by blast
+        have "set (a1' # l1') \<inter> set l2 = {}"
+          using prems by presburger
+        with l1e show ?thesis by auto
+      qed
+      subgoal premises prems
+      proof -
+        from prems have ne: "last (find_pfx ((=) a2) l1') \<noteq> a2" by blast
+        have "a2 \<notin> set l1'"
+        proof
+          assume "a2 \<in> set l1'"
+          then have "a2 = last (find_pfx ((=) a2) l1')"
+            by (auto intro: find_pfx_works_1)
+          with ne show False by simp
+        qed
+        moreover have "set (a1' # l1') \<inter> set l2 = {}"
+        proof -
+          from prems have "(None, None) = longest_disj_pfx (a1' # l1') l2" by simp
+          with prems show "set (a1' # l1') \<inter> set l2 = {}" by blast
+        qed
+        ultimately show "a2 \<notin> set l1' \<and> a1' \<notin> set l2 \<and> set l1' \<inter> set l2 = {}"
+          by auto
+      qed
+      subgoal premises prems
+      proof -
+        from prems have ne: "last (find_pfx ((=) a2) l1') \<noteq> a2" by blast
+        have a2n: "a2 \<notin> set l1'"
+        proof
+          assume "a2 \<in> set l1'"
+          then have "a2 = last (find_pfx ((=) a2) l1')"
+            by (auto intro: find_pfx_works_1)
+          with ne show False by simp
+        qed
+        moreover have ihdisj: "set (a1' # l1') \<inter> set l2 = {}"
+        proof -
+          from prems have "longest_disj_pfx (a1' # l1') l2
+              = (None, snd (longest_disj_pfx (a1' # l1') l2))"
+            by (cases "longest_disj_pfx (a1' # l1') l2") auto
+          then have iheq: "(None, snd (longest_disj_pfx (a1' # l1') l2))
+              = longest_disj_pfx (a1' # l1') l2"
+            by (rule sym)
+          with prems show "set (a1' # l1') \<inter> set l2 = {}" by blast
+        qed
+        ultimately show "a2 \<notin> set l1' \<and> a1' \<notin> set l2 \<and> set l1' \<inter> set l2 = {}"
+          by auto
+      qed
       done
   qed
 qed
@@ -851,7 +1330,18 @@ proof-
       using disj_pref_append1 first_pfx_nempty pfxs_are_pfxs by fastforce
     then have eqop_append: "edges_of_path (rev p1 @ pfx2) = edges_of_path (rev p1) @ edges_of_path (hd p1 # pfx2)"
       using edges_of_path_append_2 edges_of_path_rev
-      by (metis (no_types, lifting) rev.simps(2) rev_append rev_rev_ident)
+  proof -
+    have p1_nempty: "p1 \<noteq> []"
+      using disj_pref_append1 first_pfx_nempty pfxs_are_pfxs by fastforce
+    hence rev_p1_nempty: "rev p1 \<noteq> []"
+      by simp
+    hence "edges_of_path (rev p1 @ pfx2) = edges_of_path (rev p1) @ edges_of_path (last (rev p1) # pfx2)"
+      using edges_of_path_append_3[OF rev_p1_nempty, of pfx2] by simp
+    moreover have "last (rev p1) = hd p1"
+      using p1_nempty by (simp add: last_rev)
+    ultimately show ?thesis
+      by simp
+  qed
     case (Cons a' pfx2')
     then have "hd (edges_of_path p1) \<in> M" if "edges_of_path (rev p1) \<noteq> []"
       using alt_paths(1) that[unfolded edges_of_path_rev[symmetric]] \<open>p1 \<noteq> []\<close>
@@ -890,7 +1380,8 @@ proof-
       by (fastforce simp: eqop_append alt_list_empty intro!: alt_list_append_3)+
   qed
   ultimately show ?thesis
-    by (metis append.assoc)
+    using \<open>alt_path M (rev p1 @ pfx2)\<close> \<open>rev (drop (length pfx1) p1) @ rev pfx1 = rev p1\<close>
+    by (simp only: append.assoc[symmetric])
 qed
 
 lemma pfxs_path:
@@ -927,7 +1418,7 @@ proof-
       by (simp add: last_rev edges_of_path_rev[symmetric])+
   qed
   ultimately show ?thesis
-    by (metis append.assoc)
+    by (simp add: append.assoc[symmetric])
 qed
 
 lemma pfxs_distinct:
@@ -941,12 +1432,51 @@ proof-
     using assms(1) disj_pref_append1 by fastforce
   moreover have "butlast (rev pfx1 @ pfx2) = (rev pfx1 @ (butlast pfx2))"
     using assms
-    by (metis butlast_append snd_pfx_nempty)
+    by (simp add: butlast_append snd_pfx_nempty[OF pfxs_are_pfxs])
   moreover have "distinct ((rev p1) @ (butlast pfx2))"
-    apply(simp add: )
-    by (smt Un_iff append_butlast_last_id butlast.simps(1) disj_pfx_are_disj_1 disjoint_iff_not_equal distinct(1) distinct(2) distinct(3) distinct(4) distinct_append option.sel pfxs_are_pfxs set_append)
+  proof -
+    have dist_split: "distinct pfx2 \<and> distinct p' \<and> set pfx2 \<inter> set p' = {}"
+    proof -
+      have "distinct (pfx2 @ p')"
+        using distinct(2) distinct(4) by simp
+      then show ?thesis
+        using distinct_append by blast
+    qed
+    have pfx2_distinct: "distinct pfx2"
+      using dist_split by simp
+    have pfx2_p'_disj: "set pfx2 \<inter> set p' = {}"
+      using dist_split by simp
+    have pfx2_nempty: "pfx2 \<noteq> []"
+      using snd_pfx_nempty pfxs_are_pfxs by auto
+    have butlast_pfx2_distinct: "distinct (butlast pfx2)"
+    proof -
+      show ?thesis
+        using pfx2_distinct distinct_butlast by blast
+    qed
+    have p'_disj: "set p' \<inter> set (butlast pfx2) = {}"
+      using pfx2_p'_disj
+      by (auto dest: in_set_butlastD)
+    have pfx1_disj: "set pfx1 \<inter> set (butlast pfx2) = {}"
+      using disj_pfx_are_disj_1[OF pfxs_are_pfxs] by simp
+    have "set p1 \<inter> set (butlast pfx2) = {}"
+      using pfx1_disj p'_disj distinct(3) by auto
+    then have rev_disj: "set (rev p1) \<inter> set (butlast pfx2) = {}"
+      by simp
+    have rev_p1_distinct: "distinct (rev p1)"
+      using distinct(1) by simp
+    show ?thesis
+      using rev_p1_distinct butlast_pfx2_distinct rev_disj distinct_append by blast
+  qed
   ultimately show ?thesis
-    by (metis append.assoc)
+  proof -
+    have "rev (drop (length pfx1) p1) @ butlast (rev pfx1 @ pfx2)
+        = (rev (drop (length pfx1) p1) @ rev pfx1) @ butlast pfx2"
+      using \<open>butlast (rev pfx1 @ pfx2) = (rev pfx1 @ (butlast pfx2))\<close> by simp
+    also have "... = rev p1 @ butlast pfx2"
+      using \<open>(rev (drop (length pfx1) p1)) @ rev pfx1 = rev p1\<close> by (rule arg_cong)
+    finally show ?thesis
+      using \<open>distinct ((rev p1) @ (butlast pfx2))\<close> by simp
+  qed
 qed
 
 lemma pfxs_odd_cycle':
@@ -991,7 +1521,7 @@ proof-
       using snd_pfx_nempty pfxs_are_pfxs by auto
     moreover have "hd (rev pfx1) = last pfx2" 
       using hd_rev pfx_common_end pfxs_are_pfxs
-      by (metis option.sel)
+      by (simp add: hd_rev pfx_common_end [of pfx1 "Some pfx2" p1 p2] pfxs_are_pfxs)
     ultimately show ?thesis
       by auto
   qed
@@ -1004,7 +1534,24 @@ proof-
       using T1
       by simp
     then show ?thesis
-      by (metis Nil_is_append_conv T1 edges_of_path_length' even_add odd_one)
+    proof -
+      have pfx1_nempty: "pfx1 \<noteq> []"
+        using first_pfx_nempty[OF pfxs_are_pfxs] .
+      then have nempty: "(rev pfx1) @ pfx2 \<noteq> []"
+        by simp
+      then obtain k where k_def: "length ((rev pfx1) @ pfx2) = Suc k"
+        by (cases "(rev pfx1) @ pfx2") auto
+      have len_eq: "length (edges_of_path ((rev pfx1) @ pfx2)) = k"
+        using edges_of_path_length'[OF nempty] k_def by simp
+      have "even (length pfx1 + length pfx2)"
+        using T1 by simp
+      then have "even (length ((rev pfx1) @ pfx2))"
+        by simp
+      with k_def have "odd k"
+        by simp
+      with len_eq show ?thesis
+        by simp
+    qed
   next
     case F1: False
     moreover{
@@ -1022,8 +1569,46 @@ proof-
         by auto
     }
     ultimately show ?thesis
-      by (metis Nil_is_append_conv edges_of_path_length' even_add from_tree(1) from_tree(2) hds_neq
-                length_append length_rev odd_one rev_is_Nil_conv)
+      proof -
+  assume dis: "\<not> (odd (length pfx1) \<and> odd (length pfx2))"
+  assume f1: "even (length pfx1) \<Longrightarrow> odd (length pfx2) \<Longrightarrow> False"
+  assume f2: "odd (length pfx1) \<Longrightarrow> even (length pfx2) \<Longrightarrow> False"
+  have pfx1_nempty: "pfx1 \<noteq> []"
+    using first_pfx_nempty pfxs_are_pfxs by blast
+  have pfx2_nempty: "pfx2 \<noteq> []"
+    using snd_pfx_nempty pfxs_are_pfxs by blast
+  have even1: "even (length pfx1)"
+  proof (rule ccontr)
+    assume "\<not> even (length pfx1)"
+    then have odd1: "odd (length pfx1)"
+      by simp
+    with F1 have "even (length pfx2)"
+      by auto
+    with odd1 show False
+      using f2 by blast
+  qed
+  have even2: "even (length pfx2)"
+  proof (rule ccontr)
+    assume "\<not> even (length pfx2)"
+    then have odd2: "odd (length pfx2)"
+      by simp
+    with even1 show False
+      using f1 by blast
+  qed
+  have len_nempty: "rev pfx1 @ pfx2 \<noteq> []"
+    using pfx1_nempty by simp
+  have edges_len: "length (edges_of_path (rev pfx1 @ pfx2)) = length (rev pfx1 @ pfx2) - 1"
+    using edges_of_path_length'[OF len_nempty] by simp
+  have even_sum: "even (length (rev pfx1 @ pfx2))"
+    using even1 even2
+    by (simp add: length_append length_rev even_add)
+  have nonzero: "length (rev pfx1 @ pfx2) \<noteq> 0"
+    using len_nempty
+    by simp
+  show ?thesis
+    using edges_len even_sum nonzero
+    by presburger
+qed
   qed
   ultimately show ?thesis
     unfolding odd_cycle_def
@@ -1058,9 +1643,29 @@ proof-
   have last_pfxs_neq: "last (butlast pfx2) \<noteq> last (butlast pfx1)"
                       if "length pfx1 \<ge> 2" "length pfx2 \<ge> 2" "set (butlast pfx1) \<inter> set pfx2 = {}"
                       for pfx1 pfx2
-    using that
-    by (metis Suc_1 diff_is_0_eq disjoint_iff in_set_butlastD last_in_set length_butlast list.size(3)
-              not_less_eq_eq)
+  proof (rule notI)
+    assume eq: "last (butlast pfx2) = last (butlast pfx1)"
+    have "0 < length (butlast pfx1)"
+      using that(1) length_butlast[of pfx1] by linarith
+    then have "butlast pfx1 \<noteq> []"
+      by (simp add: length_greater_0_conv del: length_butlast)
+    then have last1_in: "last (butlast pfx1) \<in> set (butlast pfx1)"
+      by (rule last_in_set)
+    have "0 < length (butlast pfx2)"
+      using that(2) length_butlast[of pfx2] by linarith
+    then have "butlast pfx2 \<noteq> []"
+      by (simp add: length_greater_0_conv del: length_butlast)
+    then have "last (butlast pfx2) \<in> set (butlast pfx2)"
+      by (rule last_in_set)
+    then have last2_in: "last (butlast pfx2) \<in> set pfx2"
+      by (rule in_set_butlastD)
+    from eq last1_in have "last (butlast pfx2) \<in> set (butlast pfx1)"
+      by simp
+    with last2_in have "last (butlast pfx2) \<in> set (butlast pfx1) \<inter> set pfx2"
+      by simp
+    with that(3) show False
+      by simp
+  qed
 
   {
     fix p1 pfx1 p2 pfx2::"'a list"
@@ -1086,9 +1691,21 @@ proof-
       have "alt_path M ((rev p) @ [last pfx1, last (butlast pfx1)])"
       proof-
         have "last (edges_of_path ((last pfx1) # p)) = last (edges_of_path p1)"
-          apply( simp add: from_tree(1) edges_of_path_append_2[OF \<open>p \<noteq> []\<close>])
-          using \<open>pfx1 \<noteq> []\<close> \<open>p \<noteq> []\<close>
-          by (metis edges_of_path.simps(3) edges_of_path_append_2 edges_of_path_append_3 last_appendR neq_Nil_conv)
+        proof -
+          have pfx1_eq: "butlast pfx1 @ [last pfx1] = pfx1"
+            using \<open>pfx1 \<noteq> []\<close> by (rule append_butlast_last_id)
+          have consp_nempty: "last pfx1 # p \<noteq> []"
+            by simp
+          have p1_split: "p1 = butlast pfx1 @ (last pfx1 # p)"
+            using from_tree(1) pfx1_eq by simp
+          have edges_split: "edges_of_path p1 = edges_of_path pfx1 @ edges_of_path (last pfx1 # p)"
+            using p1_split pfx1_eq edges_of_path_append_2[OF consp_nempty]
+            by simp
+          have tail_nempty: "edges_of_path (last pfx1 # p) \<noteq> []"
+            using \<open>p \<noteq> []\<close> by (cases p) auto
+          show ?thesis
+            using edges_split tail_nempty by (simp add: last_appendR)
+        qed
         moreover have "last (edges_of_path p1) \<notin> M"
         proof-
           have "(edges_of_path p1) \<noteq> []"
@@ -1122,13 +1739,21 @@ proof-
             by fastforce
         qed
         then obtain pfx1' where "rev pfx1 = ([last pfx1, last (butlast pfx1)]) @ pfx1'"
-          by metis
+          by blast
         then have revp1_eq: "rev p1 = (rev p @ [last pfx1, last (butlast pfx1)]) @pfx1'"
           using from_tree(1)
           by auto
         have eop_cat: "edges_of_path ((rev p @ [last pfx1, last (butlast pfx1)]) @ pfx1') = (edges_of_path (rev p @ [last pfx1, last (butlast pfx1)]) @ (edges_of_path ((last (butlast pfx1)) # pfx1')))"
           using edges_of_path_append_2
-          by (smt (verit, best) append_is_Nil_conv edges_of_path_append_3 last.simps last_append list.discI)
+        proof -
+          have nonempty: "rev p @ [last pfx1, last (butlast pfx1)] \<noteq> []"
+            by simp
+          have last_eq: "last (rev p @ [last pfx1, last (butlast pfx1)]) = last (butlast pfx1)"
+            by (simp add: last_append)
+          show ?thesis
+            using edges_of_path_append_3[OF nonempty, of pfx1'] last_eq
+            by simp
+        qed
         show ?thesis
           apply(rule conjunct1[OF alt_list_append_1])
           using revp1_alt
@@ -1143,19 +1768,75 @@ proof-
       by simp
     have "alt_path M (rev p @ [last pfx1])"
       using alt_path_pfx1
-      by (metis alt_list_append_1 edges_of_path_append_2 list.sel(1) list.simps(3))
-    moreover assume odd_length: "odd (length (edges_of_path ((last pfx1) # p)))"
+proof -
+  have edges_eq: "edges_of_path (rev p @ [last pfx1, last (butlast pfx1)])
+                = edges_of_path (rev p @ [last pfx1]) @ [{last pfx1, last (butlast pfx1)}]"
+    by (rule edges_of_path_snoc_2)
+  show "alt_path M (rev p @ [last pfx1])"
+    using alt_list_append_1[OF alt_path_pfx1[unfolded edges_eq]]
+    by simp
+qed    moreover assume odd_length: "odd (length (edges_of_path ((last pfx1) # p)))"
     ultimately have "last (edges_of_path ((rev p) @ [last pfx1])) \<notin> M"
       using alternating_list_gt_last[OF alternating_gt_odd]
-      by (metis One_nat_def edges_of_path_rev even_Suc length_rev list.size(3) odd_one rev.simps(2))
+    proof -
+      have eq1: "rev p @ [last pfx1] = rev (last pfx1 # p)"
+        by simp
+      have len_odd: "odd (length (edges_of_path (rev p @ [last pfx1])))"
+        using odd_length by (simp only: eq1 length_edges_of_path_rev odd_length)
+      have nempty: "edges_of_path (rev p @ [last pfx1]) \<noteq> []"
+        using len_odd odd_pos length_greater_0_conv by blast
+      show ?thesis
+        using \<open>alt_path M (rev p @ [last pfx1])\<close> len_odd nempty alternating_list_odd_last
+        by blast
+    qed
     have "even (length (edges_of_path ((rev p) @ [last pfx1, last (butlast pfx1)])))"
       using odd_length
-      by (metis One_nat_def append.assoc append_Cons append_Nil edges_of_path.simps(3) edges_of_path_rev length_rev list.size(4) odd_even_add odd_one rev.simps(2))
+    proof -
+      have e1: "length ((last pfx1) # p) = length (edges_of_path ((last pfx1) # p)) + 1"
+        by (intro edges_of_path_length') simp
+      have e2: "length (rev p @ [last pfx1, last (butlast pfx1)])
+                = length (edges_of_path (rev p @ [last pfx1, last (butlast pfx1)])) + 1"
+        by (intro edges_of_path_length') simp
+      have len1: "length (edges_of_path ((last pfx1) # p)) = length p"
+        using e1 by simp
+      have len2: "length (edges_of_path (rev p @ [last pfx1, last (butlast pfx1)])) = length p + 1"
+        using e2 by simp
+      have "odd (length p)"
+        using odd_length len1 by simp
+      then have "even (length p + 1)"
+        by simp
+      then show ?thesis
+        by (simp add: len2)
+    qed
     then have "last (edges_of_path ((rev p) @ [last pfx1, last (butlast pfx1)])) \<in> M"
       using alt_path_pfx1
-      by (metis Nil_is_append_conv \<open>p \<noteq> []\<close> alternating_list_even_last edges_of_path.simps(3) edges_of_path_append_3 list.simps(3) rev_is_Nil_conv)
+      proof -
+        have "2 \<le> length (rev p @ [last pfx1, last (butlast pfx1)])"
+          by simp
+        then have "edges_of_path (rev p @ [last pfx1, last (butlast pfx1)]) \<noteq> []"
+          by (simp add: edges_of_path_nempty)
+        then show ?thesis
+          using alt_path_pfx1
+                \<open>even (length (edges_of_path (rev p @ [last pfx1, last (butlast pfx1)])))\<close>
+                alternating_list_even_last
+          by blast
+      qed
     then have last_pfx1_matched: "{last pfx1, last (butlast pfx1)} \<in> M"
-      by (metis edges_of_path.simps(2) edges_of_path.simps(3) edges_of_path_append last_snoc)
+      proof -
+        assume prev: "last (edges_of_path (rev p @ [last pfx1, last (butlast pfx1)])) \<in> M"
+        have "edges_of_path ((rev p @ [last pfx1]) @ [last (butlast pfx1)]) =
+              edges_of_path (rev p @ [last pfx1]) @ edges_of_path (last (rev p @ [last pfx1]) # [last (butlast pfx1)])"
+          using edges_of_path_append_3[of "rev p @ [last pfx1]" "[last (butlast pfx1)]"]
+          by simp
+        moreover have "edges_of_path (last (rev p @ [last pfx1]) # [last (butlast pfx1)]) =
+                       [{last pfx1, last (butlast pfx1)}]"
+          by (simp add: edges_of_path.simps(2) edges_of_path.simps(3) last_snoc)
+        ultimately have "last (edges_of_path (rev p @ [last pfx1, last (butlast pfx1)])) =
+                         {last pfx1, last (butlast pfx1)}"
+          by (simp add: last_snoc)
+        with prev show ?thesis
+          by simp
+      qed
     have False
     proof(cases "length pfx2 > 1")
       case gt_1: True
@@ -1172,7 +1853,20 @@ proof-
           by (auto simp add: doubleton_eq_iff)
         then show ?thesis 
           using matching last_pfx1_matched last_pfx2_matched \<open>last pfx1 = last pfx2\<close>
-          by (metis edges_are_Vs insertI1 matching_def2)
+          proof -
+            have inM1: "last pfx1 \<in> Vs M"
+              using last_pfx1_matched by (blast intro: edges_are_Vs)
+            have mem1: "last pfx1 \<in> {last pfx1, last (butlast pfx1)}"
+              by (rule insertI1)
+            have mem2: "last pfx1 \<in> {last pfx2, last (butlast pfx2)}"
+              using \<open>last pfx1 = last pfx2\<close> by simp
+            have uniq: "\<exists>!e. e \<in> M \<and> last pfx1 \<in> e"
+              using matching inM1 by (auto simp: matching_def2)
+            show False
+              using uniq last_pfx1_matched last_pfx2_matched mem1 mem2
+                    \<open>{last pfx2, last (butlast pfx2)} \<noteq> {last pfx1, last (butlast pfx1)}\<close>
+              by blast
+          qed
       next
         have "last p2 \<notin> Vs M"
           using from_tree alt_paths(3) 
@@ -1182,9 +1876,28 @@ proof-
           by simp
         moreover have "even (length (edges_of_path (rev p @ [last pfx2, last (butlast pfx2)])))"
           using odd_length \<open>last pfx1 = last pfx2\<close>
-          by (metis One_nat_def append.assoc append_Cons append_Nil edges_of_path.simps(3) edges_of_path_rev length_rev list.size(4) odd_even_add odd_one rev.simps(2))
+          proof -
+            have e1: "length ((last pfx1) # p) = length (edges_of_path ((last pfx1) # p)) + 1"
+              by (intro edges_of_path_length') simp
+            have e2: "length (rev p @ [last pfx2, last (butlast pfx2)])
+                      = length (edges_of_path (rev p @ [last pfx2, last (butlast pfx2)])) + 1"
+              by (intro edges_of_path_length') simp
+            have len1: "length (edges_of_path ((last pfx1) # p)) = length p"
+              using e1 by simp
+            have len2: "length (edges_of_path (rev p @ [last pfx2, last (butlast pfx2)])) = length p + 1"
+              using e2 by simp
+            from odd_length len1 len2 show ?thesis by presburger
+          qed
         moreover have "last (edges_of_path (rev p @ [last pfx2, last (butlast pfx2)])) = {last pfx2, last (butlast pfx2)}"
-          by (metis edges_of_path.simps(2) edges_of_path.simps(3) edges_of_path_append last_snoc)
+          proof -
+            have ne: "[last pfx2, last (butlast pfx2)] \<noteq> []"
+              by simp
+            have step: "edges_of_path (rev p @ [last pfx2, last (butlast pfx2)]) =
+                        edges_of_path (rev p @ [last pfx2]) @ [{last pfx2, last (butlast pfx2)}]"
+              by (simp add: edges_of_path_append_2[OF ne])
+            then show ?thesis
+              by simp
+          qed
         ultimately have "{last pfx2, last (butlast pfx2)} \<in> M"
           using alternating_list_even_last edges_of_path_nempty by fastforce
         moreover case last_pfx2_unmatched: False
@@ -1204,7 +1917,22 @@ proof-
         using alt_paths'(3) from_tree(1) from_tree(2) pfx1_nempty pfx2_nempty
         by auto
       moreover have "{last pfx2, hd p} \<notin> M"
-        by (metis (no_types, lifting) Nil_is_rev_conv \<open>last (edges_of_path (rev p @ [last pfx1])) \<notin> M\<close> \<open>p \<noteq> []\<close> edges_of_path_snoc insert_commute last_pfx1_eq last_rev snoc_eq_iff_butlast)
+        proof -
+          have rev_p_nonempty: "rev p \<noteq> []"
+            using \<open>p \<noteq> []\<close> by (simp add: Nil_is_rev_conv)
+          have last_rev_p: "last (rev p) = hd p"
+            using \<open>p \<noteq> []\<close> by (simp add: last_rev)
+          have edge_eq: "last (edges_of_path (rev p @ [last pfx1])) = {last (rev p), last pfx1}"
+            using edges_of_path_snoc[OF rev_p_nonempty, of "last pfx1", symmetric] by simp
+          have nbr: "{last (rev p), last pfx1} \<notin> M"
+            using edge_eq \<open>last (edges_of_path (rev p @ [last pfx1])) \<notin> M\<close> by simp
+          then have "{hd p, last pfx1} \<notin> M"
+            using last_rev_p by simp
+          then have "{last pfx1, hd p} \<notin> M"
+            by (simp add: insert_commute)
+          then show "{last pfx2, hd p} \<notin> M"
+            by (simp add: last_pfx1_eq)
+        qed
       ultimately show ?thesis
         using alt_paths(2) \<open>length pfx1 \<ge> 2\<close> \<open>length pfx2 = 1\<close> \<open>p \<noteq> []\<close>
         by(auto simp add: from_tree numeral_2_eq_2 Suc_le_length_iff length_Suc_conv neq_Nil_conv alt_list_step alt_list_empty)
@@ -1225,7 +1953,24 @@ proof-
         by (simp add: disj_pfx_are_disj_2 pfxs_are_pfxs)
       show ?thesis
         using p_nempty_even[OF p_nempty len_pf1_ge_2 pfx2_nempty from_tree odd_lens \<open>last pfx1 = last pfx2\<close> hds_neq \<open>set (butlast pfx1) \<inter> set pfx2 = {}\<close> distinct(1) alt_paths(1,2,3)]
-        by (metis \<open>drop (length pfx1) p1 = p\<close> calculation edges_of_path_rev hd_rev length_rev pfx1_nempty rev.simps(2))
+        proof -
+          assume key: "odd (length (edges_of_path (last pfx1 # p))) \<Longrightarrow> False"
+          have not_odd: "even (length (edges_of_path (last pfx1 # p)))"
+            using key by blast
+          have hd_eq: "hd (rev pfx1 @ pfx2) = last pfx1"
+          proof -
+            have "hd (rev pfx1 @ pfx2) = hd (rev pfx1)"
+              using \<open>hd (rev pfx1 @ pfx2) = hd (rev pfx1)\<close> .
+            also have "... = last pfx1"
+              using pfx1_nempty by (simp add: hd_rev)
+            finally show ?thesis .
+          qed
+          have rev_eq: "rev (drop (length pfx1) p1) @ [hd (rev pfx1 @ pfx2)] = rev (last pfx1 # p)"
+            using \<open>drop (length pfx1) p1 = p\<close> hd_eq by simp
+          show ?thesis
+            using rev_eq not_odd
+            by (simp add: edges_of_path_rev del: rev.simps(2))
+        qed
     next
       case False
       then have len_pf1_le_1: "length pfx1 \<le> 1"
@@ -1243,13 +1988,64 @@ proof-
           by (simp add: last_pfx1_eq)
         show ?thesis
           using p_nempty_even[OF p_nempty len_pf2_ge_2 pfx1_nempty from_tree(2,1) odd_lens(2,1) \<open>last pfx2 = last pfx1\<close> hds_neq[symmetric] \<open>set (butlast pfx2) \<inter> set pfx1 = {}\<close> distinct(2) alt_paths(2,1) \<open>last p2 \<notin> Vs M\<close>]
-          by (metis \<open>drop (length pfx1) p1 = p\<close> calculation edges_of_path_rev hd_rev last_pfx1_eq length_rev pfx1_nempty rev.simps(2))
+        proof -
+          note hd_rev_pfx1 = \<open>hd (rev pfx1 @ pfx2) = hd (rev pfx1)\<close>
+          note drop_p1_eq = \<open>drop (length pfx1) p1 = p\<close>
+          have not_odd: "even (length (edges_of_path (last pfx2 # p)))"
+          proof (rule ccontr)
+            assume "\<not> even (length (edges_of_path (last pfx2 # p)))"
+            then have odd_len: "odd (length (edges_of_path (last pfx2 # p)))"
+              by simp
+            show False
+              using p_nempty_even[OF p_nempty len_pf2_ge_2 pfx1_nempty from_tree(2,1) odd_lens(2,1)
+                                      \<open>last pfx2 = last pfx1\<close> hds_neq[symmetric]
+                                      \<open>set (butlast pfx2) \<inter> set pfx1 = {}\<close> distinct(2) alt_paths(2,1)
+                                      \<open>last p2 \<notin> Vs M\<close>]
+                      odd_len
+              by blast
+          qed
+          have hd_eq: "hd (rev pfx1 @ pfx2) = last pfx2"
+          proof -
+            have "hd (rev pfx1 @ pfx2) = hd (rev pfx1)" by (rule hd_rev_pfx1)
+            also have "\<dots> = last pfx1" by (rule hd_rev)
+            also have "\<dots> = last pfx2" by (rule last_pfx1_eq)
+            finally show ?thesis .
+          qed
+          have list_eq: "rev (drop (length pfx1) p1) @ [hd (rev pfx1 @ pfx2)] = rev (last pfx2 # p)"
+            using drop_p1_eq hd_eq by simp
+          have "edges_of_path (rev (drop (length pfx1) p1) @ [hd (rev pfx1 @ pfx2)])
+              = rev (edges_of_path (last pfx2 # p))"
+            using list_eq by (simp add: edges_of_path_rev)
+          then have "length (edges_of_path (rev (drop (length pfx1) p1) @ [hd (rev pfx1 @ pfx2)]))
+                   = length (edges_of_path (last pfx2 # p))"
+            by simp
+          with not_odd show ?thesis
+            by simp
+        qed
       next
         case len_pf2_le_1: False
+        have len_pfx1_eq1: "length pfx1 = 1"
+          using pfx1_nempty len_pf1_le_1 by (cases pfx1) auto
+        obtain a where pfx1_eq: "pfx1 = [a]"
+          using len_pfx1_eq1 by (cases pfx1) auto
+        have len_pf2_le_1': "length pfx2 \<le> 1"
+          using len_pf2_le_1 by linarith
+        have len_pfx2_eq1: "length pfx2 = 1"
+          using pfx2_nempty len_pf2_le_1' by (cases pfx2) auto
+        obtain b where pfx2_eq: "pfx2 = [b]"
+          using len_pfx2_eq1 by (cases pfx2) auto
+        have "a = b"
+          using last_pfx1_eq pfx1_eq pfx2_eq by simp
+        moreover have "hd p1 = a"
+          using from_tree(1) pfx1_eq by simp
+        moreover have "hd p2 = b"
+          using from_tree(2) pfx2_eq by simp
+        ultimately have "hd p1 = hd p2"
+          by simp
+        with hds_neq have False
+          by simp
         then show ?thesis
-          by (metis One_nat_def Suc_1 append_Nil drop0 drop_all from_tree(1) from_tree(2) hds_neq
-                    impossible_Cons last_pfx1_eq len_pf1_le_1 list.exhaust_sel not_less_eq_eq
-                    order_antisym pfx1_nempty pfx2_nempty snoc_eq_iff_butlast)
+          by simp
       qed
     qed
   qed
@@ -1300,9 +2096,21 @@ lemma construct_aug_path:
   shows "matching_augmenting_path M ((rev p1) @ p2)"
 proof-
   have "length p1 \<ge> 2"
-    using alt_paths(3,5) nempty
-    apply (auto simp add: Vs_def numeral_2_eq_2 Suc_le_length_iff)
-    by (metis edges_of_path.cases insertI1 last.simps list.sel(1))
+  proof (rule ccontr)
+    assume "\<not> length p1 \<ge> 2"
+    then have nz: "length p1 \<noteq> 0"
+      using nempty(1) by (cases p1) simp_all
+    then have len1: "length p1 = 1"
+      using \<open>\<not> length p1 \<ge> 2\<close> by linarith
+    then have p1_eq: "p1 = [hd p1]"
+      by (cases p1) auto
+    have hd_eq_last: "hd p1 = last p1"
+      by (subst p1_eq) simp
+    have "hd p1 \<in> Vs M"
+      using alt_paths(5) unfolding Vs_def by blast
+    then show False
+      using alt_paths(3) hd_eq_last by simp
+  qed
   then have "last (edges_of_path p1) \<notin> M"
     using alt_paths
     by (meson last_edge_in_last_vert_in)
@@ -1311,12 +2119,43 @@ proof-
     by (simp add: \<open>2 \<le> length p1\<close> even_alt_path_rev even_lens(1))
   moreover have "last (edges_of_path (rev p1)) \<notin> M"
     apply(simp add: edges_of_path_rev[symmetric])
-    by (metis \<open>last (edges_of_path p1) \<notin> M\<close> alt_list_step assms(4) last_rev list.exhaust_sel rev.simps(1))
+    proof (cases "edges_of_path p1")
+      case Nil
+      then show "last (rev (edges_of_path p1)) \<notin> M"
+        using \<open>last (edges_of_path p1) \<notin> M\<close> by simp
+    next
+      case (Cons e es)
+      then show "last (rev (edges_of_path p1)) \<notin> M"
+        using assms(4) by (simp add: alt_list_step last_rev)
+    qed
   moreover have "alt_path (-M) (hd p1 # p2)"
     using alt_paths(2,5)
     by(cases p2; auto simp add: alt_list_step alt_list_empty)
   moreover have "edges_of_path ((rev p1) @ p2) = (edges_of_path (rev p1)) @ (edges_of_path (hd p1 # p2))"
-    by (metis (no_types, lifting) edges_of_path_append_2 edges_of_path_rev nempty(1) rev.simps(2) rev_append rev_rev_ident)
+  proof -
+    have p1_eq: "p1 = hd p1 # tl p1"
+    proof (cases p1)
+      case Nil
+      then show ?thesis using nempty(1) by simp
+    next
+      case (Cons a as)
+      then show ?thesis by simp
+    qed
+    have rev_p1_eq: "rev p1 = rev (tl p1) @ [hd p1]"
+    proof (cases p1)
+      case Nil
+      then show ?thesis using nempty(1) by simp
+    next
+      case (Cons a as)
+      then show ?thesis by simp
+    qed
+    have split: "edges_of_path (rev (tl p1) @ (hd p1 # p2))
+      = edges_of_path (rev (tl p1) @ [hd p1]) @ edges_of_path (hd p1 # p2)"
+      using edges_of_path_append_2[where p="rev (tl p1)" and p'="hd p1 # p2"] by simp
+    show ?thesis
+      unfolding rev_p1_eq
+      using split by simp
+  qed
   ultimately have "alt_path M ((rev p1) @ p2)"
     apply simp
     apply(intro alt_list_append_2)
@@ -1357,10 +2196,28 @@ proof(cases "length p1 \<ge> 2")
     by (simp add: edges_of_path_nempty)
   ultimately have "last (edges_of_path (rev p1)) \<in> M"
     using \<open>alt_path (-M) p1\<close>
-    apply(simp add: edges_of_path_rev[symmetric] last_rev)
-    by (metis alt_list_step list.exhaust_sel)  
+  proof -
+    obtain e es where e_es: "edges_of_path p1 = e # es"
+      using \<open>edges_of_path p1 \<noteq> []\<close> list.exhaust_sel by blast
+    have alt: "alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) (e # es)"
+      using \<open>alt_path (-M) p1\<close> e_es by simp
+    have "e \<in> M"
+      using alt[unfolded alt_list_step] by auto
+    then have "hd (edges_of_path p1) \<in> M"
+      by (simp add: e_es)
+    thus "last (edges_of_path (rev p1)) \<in> M"
+      by (simp add: edges_of_path_rev[symmetric] last_rev e_es)
+  qed
   moreover have "edges_of_path ((rev p1) @ p2) = (edges_of_path (rev p1)) @ (edges_of_path (hd p1 # p2))"
-    by (metis (no_types, lifting) edges_of_path_append_2 edges_of_path_rev nempty(1) rev.simps(2) rev_append rev_rev_ident)
+  proof -
+  have "rev p1 \<noteq> []"
+    using nempty(1) by simp
+  then have "edges_of_path (rev p1 @ p2) = edges_of_path (rev p1) @ edges_of_path (last (rev p1) # p2)"
+    using edges_of_path_append_3 by blast
+  also have "last (rev p1) = hd p1"
+    using nempty(1) by (simp add: last_rev)
+  finally show ?thesis .
+  qed
   moreover have "alt_path M (rev p1)"
     using alt_paths(1) alt_list_rev \<open>alt_path (-M) p1\<close>
     by (simp add: True odd_alt_path_rev odd_lens(1))
@@ -1384,16 +2241,38 @@ next
   case False
   then have "p1 = [hd p1]"
     using odd_lens(1)
-    by (metis Suc_eq_plus1 edges_of_path_length' edges_of_path_nempty length_0_conv length_Suc_conv
-              list.sel(1) nempty(1))
+    proof -
+      have "length p1 \<noteq> 0"
+        using nempty(1) by (simp add: length_0_conv)
+      then have len1: "length p1 = 1"
+        using False by linarith
+      show "p1 = [hd p1]"
+      proof (cases p1)
+        case Nil
+        then show ?thesis using len1 by simp
+      next
+        case (Cons x xs)
+        then have "length xs = 0"
+          using len1 by simp
+        then show ?thesis using Cons by simp
+      qed
+    qed
   have "alt_path M ((rev p1) @ p2)"
     using alt_paths(2)
     apply(subst \<open>p1 = [hd p1]\<close>)
     by simp
   moreover have " 2 \<le> length (rev p1 @ p2)"
     using odd_lens(2)
-    by (metis False Nil_is_append_conv edges_of_path_length' edges_of_path_nempty even_add
-              length_append length_rev nempty(1))
+  proof -
+    have len_eq: "length (rev p1 @ p2) = length p1 + length p2"
+      by simp
+    have "length p1 = 1"
+      by (subst \<open>p1 = [hd p1]\<close>) simp
+    moreover have "length p2 \<ge> 1"
+      using nempty(2) by (cases p2) simp_all
+    ultimately show ?thesis
+      using len_eq by linarith
+  qed
   moreover have "hd (rev p1 @ p2) \<notin> Vs M"
     by (simp add: assms(6) hd_rev nempty(1))
   moreover have "last (rev p1 @ p2) \<notin> Vs M"
@@ -1407,15 +2286,36 @@ lemma odd_cycle_length_edges_ge_3:
   assumes "odd_cycle p"
   shows "length (edges_of_path p) \<ge> 3"
   using odd_cycleD[OF assms]
-  by (metis One_nat_def Suc_le_eq Suc_pred assms edges_of_path_length gt_zero linorder_neqE_nat
-            linorder_not_le odd_cycle_even_verts odd_numeral)
+proof -
+  have len_p: "length p \<ge> 3"
+    using odd_cycleD(1)[OF assms] .
+  have even_p: "even (length p)"
+    using odd_cycle_even_verts[OF assms] .
+  have len_p_ne3: "length p \<noteq> 3"
+  proof
+    assume "length p = 3"
+    with even_p show False by simp
+  qed
+  with len_p have len_p4: "length p \<ge> 4"
+    by simp
+  have edges_eq: "length (edges_of_path p) = length p - 1"
+    using edges_of_path_length by simp
+  with len_p4 show ?thesis
+    by simp
+qed
 
 lemma odd_cycle_length_verts_ge_4:
   assumes "odd_cycle p"
   shows "length p \<ge> 4"
   using odd_cycle_length_edges_ge_3[OF assms]
-  by (metis Suc_leI assms le_eq_less_or_eq numeral_3_eq_3 numeral_4_eq_4 odd_cycle_def
-            odd_cycle_even_verts odd_numeral)
+proof -
+  have p_nonempty: "p \<noteq> []"
+    using odd_cycle_nempty[OF assms] .
+  have edges_ge3: "3 \<le> length (edges_of_path p)"
+    using odd_cycle_length_edges_ge_3[OF assms] .
+  show "4 \<le> length p"
+    using edges_ge3 edges_of_path_length'[OF p_nonempty] by linarith
+qed
 
 lemma odd_cycle_set_butlast_tl:
   assumes "odd_cycle C"
