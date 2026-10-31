@@ -1420,9 +1420,33 @@ proof(induction l1 arbitrary: l P1 P2)
   moreover have "[y, x] = [y] @ [x]"
     by simp
   ultimately have "(last (find_pfx Q (rev l))) = y"
-    using Nil
-    apply simp
-    by (smt \<open>[y, x] = [y] @ [x]\<close> find_pfx_append)
+  proof -
+    have Qy: "Q y"
+      using Nil by simp
+    have l_eq: "l = x # y # l2"
+      using Nil by simp
+    have no_Q: "\<forall>a\<in>set (rev l2). \<not> Q a"
+    proof (intro ballI notI)
+      fix a
+      assume a_rev: "a \<in> set (rev l2)" and Qa: "Q a"
+      have a_l2: "a \<in> set l2"
+        using a_rev by simp
+      then have "a \<in> set l"
+        by (simp add: l_eq)
+      then have "a = x \<or> a = y"
+        using Qa Nil by blast
+      then show False
+        using a_l2 Nil by auto
+    qed
+    have last_pfx: "last (find_pfx Q (rev l2 @ [y])) = y"
+      by (rule last_find_pfx_val[OF no_Q Qy])
+    have append_eq: "find_pfx Q (rev l2 @ [y] @ [x]) = find_pfx Q (rev l2 @ [y])"
+      using Qy by (rule find_pfx_append)
+    have rev_l: "rev l = rev l2 @ [y] @ [x]"
+      by (simp add: l_eq)
+    show ?thesis
+      using rev_l append_eq last_pfx by simp
+  qed
   moreover have "(last (find_pfx Q l)) = x"
     using Nil
     by auto
@@ -1431,18 +1455,57 @@ proof(induction l1 arbitrary: l P1 P2)
     by (simp add: alt_list_step)
 next
   case (Cons a' l') 
-  then obtain l'' where "l = a' # l''"
-    by auto
-  moreover have
-    "P2 (last (find_pfx Q (l' @ x # y # l2))) \<and> P1 (last (find_pfx Q (rev (l' @ x # y # l2)))) \<or>
-          P1 (last (find_pfx Q (l' @ x # y # l2))) \<and> P2 (last (find_pfx Q (rev (l' @ x # y # l2))))"
-    apply(intro Cons)
-    using Cons
-    by (auto simp add: alt_list_step)
-  ultimately show ?case
-    using Cons
-    apply (auto simp add: alt_list_step)
-    by (metis find_pfx_nempty in_set_conv_decomp append_Cons append_Nil find_pfx_append)+
+    have l_eq: "l = a' # (l' @ x # y # l2)"
+      using Cons.prems(5) by simp
+    have a'_mem: "a' \<in> set l"
+      by (simp add: l_eq)
+    have a'_neq: "a' \<noteq> x" "a' \<noteq> y"
+      using Cons.prems(4) by auto
+    have not_Qa': "\<not> Q a'"
+      using Cons.prems(3) a'_mem a'_neq by blast
+    have notin': "x \<notin> set l' \<and> x \<notin> set l2 \<and> y \<notin> set l' \<and> y \<notin> set l2"
+      using Cons.prems(4) by simp
+    have set_sub: "\<forall>a\<in>set (l' @ x # y # l2). Q a \<longrightarrow> (a = x \<or> a = y)"
+      using Cons.prems(3) l_eq by auto
+    have "alt_list P1 P2 (a' # (l' @ x # y # l2))"
+      using Cons.prems(6) l_eq by simp
+    then have alt_tl: "alt_list P2 P1 (l' @ x # y # l2)"
+      by (simp add: alt_list_step)
+    have IH_inst:
+      "(P2 (last (find_pfx Q (l' @ x # y # l2))) \<and> P1 (last (find_pfx Q (rev (l' @ x # y # l2))))) \<or>
+       (P1 (last (find_pfx Q (l' @ x # y # l2))) \<and> P2 (last (find_pfx Q (rev (l' @ x # y # l2)))))"
+      by (rule Cons.IH[OF Cons.prems(1,2) set_sub notin' refl alt_tl])
+    have x_mem: "x \<in> set (l' @ x # y # l2)"
+      by simp
+    have pfx_nempty: "find_pfx Q (l' @ x # y # l2) \<noteq> []"
+      using x_mem Cons.prems(1) by (rule find_pfx_nempty)
+    have last_l: "last (find_pfx Q l) = last (find_pfx Q (l' @ x # y # l2))"
+      by (simp add: l_eq not_Qa' pfx_nempty)
+    have fp1: "find_pfx Q (rev l2 @ [y] @ (x # rev l' @ [a'])) = find_pfx Q (rev l2 @ [y])"
+      using Cons.prems(2) by (rule find_pfx_append)
+    have fp2: "find_pfx Q (rev l2 @ [y] @ (x # rev l')) = find_pfx Q (rev l2 @ [y])"
+      using Cons.prems(2) by (rule find_pfx_append)
+    have rev_pfx: "find_pfx Q (rev l) = find_pfx Q (rev (l' @ x # y # l2))"
+    proof -
+      have "rev l = rev l2 @ [y] @ (x # rev l' @ [a'])"
+        by (simp add: l_eq)
+      moreover have "rev (l' @ x # y # l2) = rev l2 @ [y] @ (x # rev l')"
+        by simp
+      ultimately show ?thesis
+        using fp1 fp2 by simp
+    qed
+    show ?case
+    proof (rule disjE[OF IH_inst])
+      assume "P2 (last (find_pfx Q (l' @ x # y # l2))) \<and>
+              P1 (last (find_pfx Q (rev (l' @ x # y # l2))))"
+      then show ?thesis
+        by (simp add: last_l rev_pfx)
+    next
+      assume "P1 (last (find_pfx Q (l' @ x # y # l2))) \<and>
+              P2 (last (find_pfx Q (rev (l' @ x # y # l2))))"
+      then show ?thesis
+        by (simp add: last_l rev_pfx)
+    qed
 qed
 
 lemma edges_of_path_find_pfx:
@@ -1473,7 +1536,16 @@ proof-
   obtain ep where "edges_of_path p = find_pfx ((\<in>) v) (edges_of_path p) @ ep"
     using find_pfx_append_2 by auto
   then have "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M) (find_pfx ((\<in>) v) (edges_of_path p))"
-    by (metis alt_list_append_1 cycle(2))
+  proof -
+    have eq: "edges_of_path p = find_pfx ((\<in>) v) (edges_of_path p) @ ep"
+      by fact
+    have "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M)
+            (find_pfx ((\<in>) v) (edges_of_path p) @ ep)"
+      using cycle(2) by (simp only: eq[symmetric])
+    from alt_list_append_1[OF this]
+    show ?thesis
+      by blast
+  qed
   moreover have eofp_pfx: "(edges_of_path (find_pfx ((=) v) p)) = (find_pfx ((\<in>) v) (edges_of_path p))"
     apply(intro edges_of_path_find_pfx cycle)
     using odd_cycleD(1)[OF cycle(1)] by simp
@@ -1483,7 +1555,7 @@ proof-
     apply(intro edges_of_path_find_pfx cycle)
     subgoal using odd_cycleD(1,3)[OF cycle(1)] cycle(5) by simp
     subgoal using odd_cycleD(1,3)[OF cycle(1)] cycle(5)
-      by (metis hd_rev rev.simps(1))
+      by (simp add: hd_rev odd_cycleD(3)[OF cycle(1)])
     done
   have rev_eop: "(edges_of_path (rev p)) = rev (edges_of_path p)"
     by (simp add: edges_of_path_rev)
@@ -1500,19 +1572,83 @@ proof-
       by(cases p'; auto)+
     subgoal proof-
       have "v \<notin> set p'"
-        using cycle
-        apply simp
-        by (metis disjoint_insert(1) distinct_append hd_append list.sel(1) list.sel(3) list.set_cases list.simps(15) tl_append2)
+      proof (cases p')
+        case Nil
+        then show ?thesis by simp
+      next
+        case (Cons a q)
+        have hd_p: "hd p = a"
+          by (simp add: p'p'' Cons)
+        have dist: "distinct (q @ v # p'')"
+          using cycle(3) by (simp add: p'p'' Cons)
+        have v_notin_q: "v \<notin> set q"
+          using dist by (auto simp add: distinct_append)
+        have "v \<noteq> a"
+          using cycle(5) hd_p by simp
+        then show ?thesis
+          using v_notin_q by (simp add: Cons)
+      qed
       moreover have "v \<notin> set p''"
-        using cycle
-        apply simp
-        by (metis distinct.simps(2) distinct_append hd_append list.sel(1) tl_append2)
+      proof -
+        have p'_nempty: "p' \<noteq> []"
+        proof (rule notI)
+          assume p'_empty: "p' = []"
+          have "hd p = v"
+            using p'p'' p'_empty by simp
+          then show False
+            using cycle(5) by simp
+        qed
+        have "distinct (tl p' @ v # p'')"
+          using cycle(3) p'_nempty by (simp add: tl_append2)
+        then show ?thesis
+          by (auto simp: distinct_append)
+      qed
       ultimately show ?thesis
         by (auto simp add: v_in_edge_in_path_gen)
     qed
     subgoal unfolding p'p''
-      using edges_of_path_append_2 edges_of_path_snoc
-      by (smt append.assoc append_Cons cycle(1) cycle(5) edges_of_path.simps(3) last.simps last_appendR list.distinct(1) list.sel(1) odd_cycleD(3) p'p'' self_append_conv2)
+      proof -
+        have p'_nempty: "p' \<noteq> []"
+        proof
+          assume "p' = []"
+          then have "hd p = v"
+            using p'p'' by simp
+          then show False
+            using cycle(5) by simp
+        qed
+        have p''_nempty: "p'' \<noteq> []"
+        proof
+          assume p''_eq: "p'' = []"
+          have "hd p = last p"
+            by (rule odd_cycleD(3)[OF cycle(1)])
+          also have "last p = v"
+            using p'p'' p''_eq by simp
+          finally have "hd p = v" .
+          then show False
+            using cycle(5) by simp
+        qed
+        have split1: "edges_of_path (p' @ v # p'') = edges_of_path (p' @ [v]) @ edges_of_path (v # p'')"
+        proof -
+          have "edges_of_path (p' @ v # p'') = edges_of_path (p' @ [hd (v # p'')]) @ edges_of_path (v # p'')"
+            by (rule edges_of_path_append_2) simp
+          then show ?thesis
+            by simp
+        qed
+        have split2: "edges_of_path (p' @ [v]) = edges_of_path p' @ [{last p', v}]"
+          by (simp add: edges_of_path_snoc p'_nempty)
+        have split3: "edges_of_path (v # p'') = {v, hd p''} # edges_of_path p''"
+        proof (cases p'')
+          case Nil
+          then show ?thesis
+            using p''_nempty by simp
+        next
+          case (Cons a r)
+          then show ?thesis
+            by simp
+        qed
+        show "edges_of_path (p' @ v # p'') = edges_of_path p' @ {last p', v} # {v, hd p''} # edges_of_path p''"
+          by (simp add: split1 split2 split3)
+      qed
     done
 qed
 
@@ -1591,9 +1727,23 @@ shows "(choose_con_vert (set C) (last p1)) \<in> set C \<and> {last p1, (choose_
 proof-
   have *: "\<exists>w. {last p1, w} \<in> E \<and> w \<notin> s"
     apply(rule edge_in_quotG_2'_doubleton[where M = E])
-    subgoal using quot_aug_path path_adj_verts_edge
-      apply(auto simp add: neq_Nil_conv_2)
-      by (smt Diff_subset insert_commute path_adj_verts_edge subsetCE)
+    subgoal
+    proof -
+      have "p1 = butlast p1 @ [last p1]"
+        using quot_aug_path(4) by simp
+      then obtain l' x where p1_eq: "p1 = l' @ [x]"
+        by blast
+      have p'_eq: "p' = l' @ x # u # p2"
+        using quot_aug_path(1) p1_eq by simp
+      have "path (quotG E) (l' @ x # u # p2)"
+        using quot_aug_path(3) p'_eq by simp
+      then have xu: "{x, u} \<in> quotG E"
+        by (rule path_adj_verts_edge)
+      have "{u, last p1} = {x, u}"
+        using p1_eq by (simp add: insert_commute)
+      then show ?thesis
+        using xu by simp
+    qed
     subgoal using \<open>{u, last p1} \<in> quot_graph P E - {{u}}\<close> edge_in_quot_in_graph_2'' by auto    
     subgoal using graph by blast
     done
@@ -1629,7 +1779,22 @@ let find_pfx' = (\<lambda>C. find_pfx ((=) (choose_con_vert (set C) v)) C) in
 
 lemma find_pfx_subset:
   "set (find_pfx Q l) \<subseteq> set l"
-  by (metis Un_iff find_pfx_append_2 set_append subsetI)
+proof (induction l)
+  case Nil
+  show ?case by simp
+next
+  case (Cons a l)
+  show ?case
+  proof (cases "Q a")
+    case True
+    then have "find_pfx Q (a # l) = [a]" by simp
+    then show ?thesis by simp
+  next
+    case False
+    then have "find_pfx Q (a # l) = a # find_pfx Q l" by simp
+    then show ?thesis using Cons.IH by auto
+  qed
+qed
 
 lemma stem2vert_path_subset:
   "set (stem2vert_path C M v) \<subseteq> (set C)"
@@ -1639,13 +1804,55 @@ lemma stem2vert_path_subset:
 
 lemma hd_stem2vert_path:
   "C \<noteq> [] \<Longrightarrow> (hd (stem2vert_path C M a2') = hd C \<or> hd (stem2vert_path C M a2') = last C)"
-  apply(simp add: stem2vert_path_def Let_def)
-  by (smt find_pfx.elims hd_rev list.sel(1))
+proof -
+  assume C_nempty: "C \<noteq> []"
+  have hd_find_pfx: "hd (find_pfx Q l) = hd l" if "l \<noteq> []" for Q :: "'a \<Rightarrow> bool" and l :: "'a list"
+    using that by (cases l) auto
+  have rev_nempty: "rev C \<noteq> []"
+    using C_nempty by simp
+  have hd_C: "hd (find_pfx Q C) = hd C" for Q :: "'a \<Rightarrow> bool"
+    by (rule hd_find_pfx[OF C_nempty])
+  have hd_rev_C: "hd (find_pfx Q (rev C)) = last C" for Q :: "'a \<Rightarrow> bool"
+    using hd_find_pfx[OF rev_nempty] C_nempty by (simp add: hd_rev)
+  show "hd (stem2vert_path C M a2') = hd C \<or> hd (stem2vert_path C M a2') = last C"
+  proof (cases "last (edges_of_path (find_pfx ((=) (choose_con_vert (set C) a2')) C)) \<in> M")
+    case True
+    have "stem2vert_path C M a2' = find_pfx ((=) (choose_con_vert (set C) a2')) C"
+      using True by (simp add: stem2vert_path_def Let_def)
+    then have "hd (stem2vert_path C M a2') = hd C"
+      by (simp add: hd_C)
+    then show ?thesis by blast
+  next
+    case False
+    have "stem2vert_path C M a2' = find_pfx ((=) (choose_con_vert (set (rev C)) a2')) (rev C)"
+      using False by (simp add: stem2vert_path_def Let_def)
+    then have "hd (stem2vert_path C M a2') = last C"
+      by (simp add: hd_rev_C)
+    then show ?thesis by blast
+  qed
+qed
 
 lemma hd_stem2vert_nempty:
   "C \<noteq> [] \<Longrightarrow> ((stem2vert_path C M a2') \<noteq> [])"
-  apply(simp add: stem2vert_path_def Let_def)
-  by (metis find_pfx.elims list.distinct(1) rev_is_Nil_conv)
+proof -
+  assume C_nempty: "C \<noteq> []"
+  then have rev_nempty: "rev C \<noteq> []"
+    by simp
+  have 1: "find_pfx ((=) (choose_con_vert (set C) a2')) C \<noteq> []"
+    using C_nempty by (cases C) auto
+  have 2: "find_pfx ((=) (choose_con_vert (set (rev C)) a2')) (rev C) \<noteq> []"
+    using rev_nempty by (cases "rev C") auto
+  show "stem2vert_path C M a2' \<noteq> []"
+  proof (cases "last (edges_of_path (find_pfx ((=) (choose_con_vert (set C) a2')) C)) \<in> M")
+    case True
+    then show ?thesis
+      using 1 by (simp add: stem2vert_path_def Let_def)
+  next
+    case False
+    then show ?thesis
+      using 2 by (simp add: stem2vert_path_def Let_def)
+  qed
+qed
 
 subsubsection \<open>Lifting the Path\<close>
 
@@ -1748,8 +1955,13 @@ qed
 lemma neq_u_notin_quot_graph:
   assumes "v \<notin> s" "v \<noteq> u"
   shows "v \<notin> Vs (quot_graph P E)"
-  using assms
-  by (metis in_quot_graph_neq_u)
+proof (rule notI)
+  assume "v \<in> Vs (quot_graph P E)"
+  from in_quot_graph_neq_u[OF this assms(2)]
+  have "v \<in> s" .
+  with assms(1) show False
+    by simp
+qed
 
 lemma neq_u_notin_quotG:
   assumes "v \<notin> s" "v \<noteq> u"
@@ -1814,8 +2026,14 @@ lemma inBetinM:
   shows "{last p1, hd (stem2vert_path C M (hd p2))} \<in> M"
 proof-
   have "dblton_graph M"
-    using graph subsetD[OF matching(2)]
-    by (metis dblton_graph_def)
+    proof(rule dblton_graphI)
+      fix e
+      assume "e \<in> M"
+      then have "e \<in> E"
+        using matching(2) by blast
+      with dblton_E show "\<exists>u v. e = {u, v} \<and> u \<noteq> v"
+        unfolding dblton_graph_def by blast
+    qed
 
   show "{last p1, hd (stem2vert_path C  M (hd p2))} \<in> M"
   proof-
@@ -1842,14 +2060,22 @@ proof-
         by auto
       obtain e where e: "e \<in> set (edges_of_path C)" "vC \<in> e" "e \<in> M"
         using alt_path_vert_is_matched[OF cycle(2) vCinC \<open>vC \<noteq> hd C\<close> ass(1) \<open>C \<noteq> []\<close>]
-        by metis
+        by blast
       moreover have "e \<noteq> {last p1, vC}"
         using p1_subset_s quot(1) e(1) v_in_edge_in_path \<open>last p1 \<in> s\<close>
         by fastforce
       ultimately show False
         using vC(1) matching(1) edges_are_Vs
         unfolding matching_def2
-        by (metis insert_commute insert_iff)
+      proof -
+        have vC_in_Vs: "vC \<in> Vs M"
+          using e(2) e(3) by (auto simp: Vs_def)
+        have "e = {last p1, vC}"
+          using matching(1)[unfolded matching_def2] vC_in_Vs e(2) e(3) vC(1)
+          by blast
+        then show False
+          using \<open>e \<noteq> {last p1, vC}\<close> by simp
+      qed
     qed
     moreover have "hd (stem2vert_path C  M (hd p2)) = last C"
       using hd_stem2vert_path[OF odd_cycle_nempty[OF cycle(1)]] odd_cycleD[OF cycle(1)]
@@ -1875,7 +2101,22 @@ lemma rw4:
         using p2_nempty 
         by simp
       ultimately show ?thesis
-        by (metis append_Cons append_eq_append_conv2 append_self_conv edges_of_path.simps(3) edges_of_path_append_2 list.distinct(1) list.sel(1))
+        proof -
+        have split_at_u: "edges_of_path (p1 @ u # p2) = edges_of_path (p1 @ [u]) @ edges_of_path (u # p2)"
+          by (rule rw3)
+        have snoc_p1: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+          by (simp add: edges_of_path_snoc p1_nempty)
+        have cons_p2: "edges_of_path (u # p2) = {u, hd p2} # edges_of_path p2"
+        proof (cases p2)
+          case Nil
+          then show ?thesis using p2_nempty by simp
+        next
+          case (Cons a p2')
+          then show ?thesis by simp
+        qed
+        show ?thesis
+          unfolding split_at_u snoc_p1 cons_p2 by simp
+      qed
     qed
 
 lemma rw5:
@@ -1892,12 +2133,42 @@ proof-
       using that by simp
     have butlast_nempty: "butlast p1 \<noteq> []"
       using len_ge_2
-      by (metis One_nat_def Suc_1 Suc_le_eq butlast length_append_singleton list.size(3) not_less_eq_eq not_less_iff_gr_or_eq)
-    show ?thesis
-      unfolding rw3[of p1 p2] edges_of_path_snoc[OF p1_nempty, symmetric]
-      using edges_of_path_snoc[OF butlast_nempty, symmetric]
-        butlast[OF p1_nempty] butlast[OF butlast_nempty]
-      by (metis append.assoc append_Cons append_Nil)
+    proof -
+      have len_bl: "length (butlast p1) = length p1 - 1"
+        by (rule length_butlast)
+      have "1 \<le> length p1 - 1"
+        using len_ge_2 by simp
+      then show ?thesis
+        using len_bl len_ge_2
+        by (cases p1 rule: rev_cases) auto
+    qed
+    have p1_eq: "p1 = butlast p1 @ [last p1]"
+      by (rule append_butlast_last_id[OF p1_nempty, symmetric])
+    have snoc_p1: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+      by (simp add: edges_of_path_snoc[OF p1_nempty])
+    have snoc_bl: "edges_of_path (butlast p1 @ [last p1]) =
+                     edges_of_path (butlast p1) @ [{last (butlast p1), last p1}]"
+      by (simp add: edges_of_path_snoc[OF butlast_nempty])
+    have eop_p1: "edges_of_path p1 =
+                    edges_of_path (butlast p1) @ [{last (butlast p1), last p1}]"
+    proof -
+      have "edges_of_path p1 = edges_of_path (butlast p1 @ [last p1])"
+        by (simp only: p1_eq[symmetric])
+      also have "\<dots> = edges_of_path (butlast p1) @ [{last (butlast p1), last p1}]"
+        by (rule snoc_bl)
+      finally show ?thesis .
+    qed
+    have "edges_of_path (p1 @ u # p2) = edges_of_path (p1 @ [u]) @ edges_of_path (u # p2)"
+      by (rule rw3)
+    also have "\<dots> = (edges_of_path p1 @ [{last p1, u}]) @ edges_of_path (u # p2)"
+      by (simp only: snoc_p1)
+    also have "\<dots> = ((edges_of_path (butlast p1) @ [{last (butlast p1), last p1}])
+                        @ [{last p1, u}]) @ edges_of_path (u # p2)"
+      by (simp only: eop_p1)
+    also have "\<dots> = edges_of_path (butlast p1) @ {last (butlast p1), last p1} #
+                       {last p1, u} # edges_of_path (u # p2)"
+      by simp
+    finally show ?thesis .
   qed
 qed
 
@@ -1966,9 +2237,20 @@ proof-
       by (simp add: hd_append)
     define chv where "chv = (choose_con_vert (set C) a2')"
     have choose_vert_works: "chv \<in> set C" "{a2', chv} \<in> E"
-      unfolding chv_def
-      using choose_vert_works_1[OF cycle(3) _ _ _  _ quot] Cons quot_aug_path(1,2,3)
-      by (metis (no_types, lifting) \<open>p2 \<noteq> []\<close> a2'_def append_self_conv2)+
+      proof -
+      have p2_eq: "u # p2 = [] @ u # p2"
+        by simp
+      have works: "choose_con_vert (set C) (hd p2) \<in> set C \<and>
+                   {hd p2, choose_con_vert (set C) (hd p2)} \<in> E"
+        by (rule choose_vert_works_1[OF cycle(3) p2_eq quot_aug_path(2) quot_aug_path(3)
+                                        \<open>p2 \<noteq> []\<close> quot])
+      show "chv \<in> set C"
+        using conjunct1[OF works]
+        by (simp add: chv_def a2'_def)
+      show "{a2', chv} \<in> E"
+        using conjunct2[OF works]
+        by (simp add: chv_def a2'_def)
+      qed
     have "last (stem2vert_path C M a2') = chv"
       using choose_vert_works(1)
       unfolding stem2vert_path_def
@@ -1978,19 +2260,53 @@ proof-
       done
     then obtain chp where chp: "(stem2vert_path C M a2') = chp @ [chv]"
       unfolding stem2vert_path_def
-      by (smt append_butlast_last_id cycle(1) len_find_pfx list.size(3) not_one_le_zero odd_cycle_nempty rev_is_Nil_conv)
+    proof -
+      have C_nempty: "C \<noteq> []"
+        by (rule odd_cycle_nempty[OF cycle(1)])
+      have sv_nempty: "stem2vert_path C M a2' \<noteq> []"
+        by (rule hd_stem2vert_nempty[OF C_nempty])
+      have "butlast (stem2vert_path C M a2') @ [last (stem2vert_path C M a2')]
+              = stem2vert_path C M a2'"
+        by (rule append_butlast_last_id[OF sv_nempty])
+      then have "stem2vert_path C M a2' = butlast (stem2vert_path C M a2') @ [chv]"
+        using \<open>last (stem2vert_path C M a2') = chv\<close>
+        by simp
+      then show thesis
+        by (rule that)
+    qed
     {
       fix chp
       assume ass: "(last (edges_of_path (chp @ [chv])) \<in> M \<and> chp \<noteq> []) \<or> chv = last C" "set (chp @ [chv]) \<subseteq> set C"
       have chva2': "{chv, a2'} \<notin> M"
       proof(cases "chv = last C")
         case T2: True
-        then show ?thesis
-          using quot_aug_path Cons edge_in_quot_in_graph_2'_doubleton
-          apply (simp add: alt_list_step)
-          by (smt Diff_disjoint choose_vert_works contra_subsetD good_quot_map(1) 
-                  image_empty image_insert insert_Diff insert_disjoint(2) list.set_intros(1)
-                  mem_Collect_eq p2_subset_s quot quot_graph_def)
+        show ?thesis
+        proof
+          assume inM: "{chv, a2'} \<in> M"
+          have a2'_in_s: "a2' \<in> s"
+            using p2_subset_s Cons by auto
+          have chv_nin_s: "chv \<notin> s"
+            using choose_vert_works(1) quot by auto
+          have a2'_neq_u: "a2' \<noteq> u"
+            using a2'_in_s good_quot_map(1) by auto
+          have P_eq: "P ` {chv, a2'} = {u, a2'}"
+            using a2'_in_s chv_nin_s by simp
+          have "P ` {chv, a2'} \<in> quot_graph P M"
+            by (rule edge_in_graph_in_quot[OF inM])
+          then have in_quot_graph: "{u, a2'} \<in> quot_graph P M"
+            using P_eq by simp
+          have "{u, a2'} \<noteq> {u}"
+          proof
+            assume "{u, a2'} = {u}"
+            then have "a2' = u" by blast
+            with a2'_neq_u show False by simp
+          qed
+          then have in_quotG: "{u, a2'} \<in> quotG M"
+            using in_quot_graph by simp
+          have "{u, a2'} \<notin> quotG M"
+            using quot_aug_path(1) Cons by (simp add: alt_list_step)
+          with in_quotG show False by simp
+        qed
       next
         case F2: False
         then have True: "last (edges_of_path (chp @ [chv])) \<in> M"
@@ -1999,10 +2315,28 @@ proof-
         proof(rule ccontr; simp)
           assume "a2' \<in> last (edges_of_path (chp @ [chv]))"
           then have "a2' \<in> set (chp @ [chv])"
-            using ass F2
-            by (metis Nil_is_append_conv edges_of_path_snoc last_in_set list.distinct(1) v_in_edge_in_path_gen)
+          proof -
+            have chp_ne: "chp \<noteq> []"
+              using ass(1) F2 by auto
+            have eop: "edges_of_path (chp @ [chv]) = edges_of_path chp @ [{last chp, chv}]"
+              using edges_of_path_snoc[OF chp_ne] by simp
+            have last_eq: "last (edges_of_path (chp @ [chv])) = {last chp, chv}"
+              using eop by simp
+            have "a2' = last chp \<or> a2' = chv"
+              using \<open>a2' \<in> last (edges_of_path (chp @ [chv]))\<close> last_eq by simp
+            then show "a2' \<in> set (chp @ [chv])"
+            proof
+              assume "a2' = last chp"
+              then show ?thesis
+                using last_in_set[OF chp_ne] by simp
+            next
+              assume "a2' = chv"
+              then show ?thesis by simp
+            qed
+          qed
           then show False
-            by (metis Diff_iff ass(2) contra_subsetD list.set_intros(1) local.Cons p2_subset_s quot)
+            using ass(2) p2_subset_s quot local.Cons
+            by auto
         qed
         then have "last (edges_of_path (chp @ [chv])) \<noteq> {chv, a2'}"
           by auto
@@ -2017,8 +2351,29 @@ proof-
           using matching(1)
           unfolding matching_def2
           apply auto
-          subgoal by (metis True \<open>last (edges_of_path (chp @ [chv])) \<noteq> {chv, a2'}\<close> edges_are_Vs insertI1)
-          subgoal by (metis True \<open>last (edges_of_path (chp @ [chv])) \<noteq> {chv, a2'}\<close> edges_are_Vs insertI1)
+          subgoal premises prems
+          proof -
+            have last_in_last_e: "last (chp @ [chv]) \<in> last (edges_of_path (chp @ [chv]))"
+              by (rule last_v_in_last_e) (use F2 ass(1) not_less_eq_eq in auto)
+            have chv_in_last: "chv \<in> last (edges_of_path (chp @ [chv]))"
+              using last_in_last_e by simp
+            have not_in: "{chv, a2'} \<notin> M"
+            proof
+              assume in_M: "{chv, a2'} \<in> M"
+              have chv_Vs: "chv \<in> Vs M"
+                using in_M by (auto simp: Vs_def)
+              show False
+                using matching(1) in_M True chv_in_last chv_Vs
+                      \<open>last (edges_of_path (chp @ [chv])) \<noteq> {chv, a2'}\<close>
+                using matching(1)[unfolded matching_def2] by blast
+            qed
+            show ?thesis
+              using not_in prems True chv_in_last matching(1)
+                    \<open>last (edges_of_path (chp @ [chv])) \<noteq> {chv, a2'}\<close>
+              by (auto simp: matching_def2 Vs_def insert_commute)
+          qed
+
+                    subgoal using True by (blast dest: edges_are_Vs)
           done
       qed
       then have alt_list_p2: "alt_path M (chv # a2' # p2')"
@@ -2044,13 +2399,18 @@ proof-
         done
     }note alt_list_p2 = this
     have e_of_p_chp: "(edges_of_path (chp @ [chv, a2'])) = edges_of_path(chp @ [chv]) @ edges_of_path ([chv, a2'])"
-      using edges_of_path_append_2
-      by (metis list.distinct(1) list.sel(1))
+      proof -
+        have "edges_of_path (chp @ [chv, a2']) =
+                edges_of_path (chp @ [hd [chv, a2']]) @ edges_of_path [chv, a2']"
+          by (rule edges_of_path_append_2) simp
+        then show ?thesis
+          by simp
+      qed
     assume True: "last (edges_of_path (find_pfx ((=) (choose_con_vert (set C) a2')) C)) \<in> M \<or>
                   (choose_con_vert (set C) a2') = last C"
     then obtain Ctail where Ctail: "C = (stem2vert_path C M a2') @ Ctail"
       using stem2vert_path_append_1 stem2vert_path_append_2[OF _ cycle(1)]
-      by metis
+      by blast
     then have "edges_of_path C = edges_of_path(chp @ [chv]) @ edges_of_path (chv # Ctail)"
       using edges_of_path_append_2 chp
       by fastforce
@@ -2070,14 +2430,68 @@ proof-
       ultimately have "last (edges_of_path (chp @ [chv])) \<in> M \<and> chp \<noteq> [] \<or> chv = hd C"
         by auto
       moreover have "set (chp @ [chv]) \<subseteq> set C"
-        by (metis chp stem2vert_path_subset) 
+      proof -
+        have "set (chp @ [chv]) = set (stem2vert_path C M a2')"
+          using chp by simp
+        also have "\<dots> \<subseteq> set C"
+          by (rule stem2vert_path_subset)
+        finally show ?thesis .
+      qed
       ultimately have "alt_path M (chv # a2' # p2')"
         using alt_list_p2[where ?chpa7 = chp] odd_cycleD(3)[OF cycle(1)]
         by simp
       moreover have "alt_path M (chp @ [chv])"
         using alt_list_chp_chv .
       moreover have "edges_of_path (chp @ [chv]) \<noteq> [] \<longrightarrow> last (edges_of_path (chp @ [chv])) \<in> M"
-        by (metis (mono_tags, lifting) \<open>C \<noteq> []\<close> \<open>hd C = hd (rev C)\<close> \<open>last (edges_of_path (chp @ [chv])) \<in> M \<and> chp \<noteq> [] \<or> chv = hd C\<close> chp chv_def edges_of_path.simps(2) find_pfx.simps(2) list.exhaust_sel rev_is_Nil_conv set_rev stem2vert_path_def)
+        proof (intro impI)
+          assume ne: "edges_of_path (chp @ [chv]) \<noteq> []"
+          have chp_empty: "chp = []" if hd_eq: "chv = hd C"
+          proof -
+            obtain c cs where C_eq: "C = c # cs"
+              using \<open>C \<noteq> []\<close> by (cases C) auto
+            have c_eq: "c = chv"
+              using hd_eq C_eq by simp
+            have pfx1: "find_pfx ((=) chv) C = [chv]"
+              using C_eq c_eq by simp
+            have rev_ne: "rev C \<noteq> []"
+              using \<open>C \<noteq> []\<close> by simp
+            then obtain d ds where rC_eq: "rev C = d # ds"
+              by (cases "rev C") auto
+            have d_eq: "d = chv"
+            proof -
+              have "d = hd (rev C)"
+                using rC_eq by simp
+              also have "\<dots> = hd C"
+                using \<open>hd C = hd (rev C)\<close> by simp
+              finally show ?thesis
+                using hd_eq by simp
+            qed
+            have pfx2: "find_pfx ((=) chv) (rev C) = [chv]"
+              using rC_eq d_eq by simp
+            have sv: "stem2vert_path C M a2' =
+                        (if last (edges_of_path (find_pfx ((=) chv) C)) \<in> M
+                         then find_pfx ((=) chv) C
+                         else find_pfx ((=) chv) (rev C))"
+              unfolding stem2vert_path_def Let_def chv_def by (simp add: set_rev)
+            have "stem2vert_path C M a2' = [chv]"
+              using sv pfx1 pfx2 by simp
+            then have "chp @ [chv] = [chv]"
+              using chp by simp
+            then show "chp = []"
+              by simp
+          qed
+          from \<open>last (edges_of_path (chp @ [chv])) \<in> M \<and> chp \<noteq> [] \<or> chv = hd C\<close>
+          show "last (edges_of_path (chp @ [chv])) \<in> M"
+          proof (elim disjE)
+            assume "last (edges_of_path (chp @ [chv])) \<in> M \<and> chp \<noteq> []"
+            then show ?thesis by simp
+          next
+            assume hdC: "chv = hd C"
+            have "edges_of_path (chp @ [chv]) = []"
+              using chp_empty[OF hdC] by simp
+            with ne show ?thesis by simp
+          qed
+        qed
       moreover have "\<forall>x\<in>set (edges_of_path (chp @ [chv])). (x \<notin> M) = (x \<notin> M)"
         by auto
       ultimately have "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M) (edges_of_path ((chp @ [chv])) @ edges_of_path (chv # a2' # p2'))"
@@ -2086,7 +2500,22 @@ proof-
         by auto
       moreover have "(edges_of_path (chp @ [chv]) @ edges_of_path (chv # a2' # p2')) =
                            (edges_of_path ((chp @ [chv] @ [a2']) @ p2'))"
-        by (metis append_Cons append_Nil append_assoc edges_of_path_append_2 list.sel(1) list.simps(3))
+      proof -
+        have gen: "edges_of_path (xs @ y # z # zs) =
+                     edges_of_path (xs @ [y]) @ edges_of_path (y # z # zs)"
+          for xs zs :: "'a list" and y z :: 'a
+        proof -
+          have ne: "y # z # zs \<noteq> []"
+            by simp
+          have "edges_of_path (xs @ y # z # zs) =
+                  edges_of_path (xs @ [hd (y # z # zs)]) @ edges_of_path (y # z # zs)"
+            by (rule edges_of_path_append_2[OF ne])
+          then show ?thesis
+            by simp
+        qed
+        show ?thesis
+          by (simp only: append_assoc append_Cons append_Nil gen)
+      qed
       ultimately show ?thesis
         by simp
     qed
@@ -2101,27 +2530,68 @@ proof-
   then have "set p2 \<subseteq> Vs (quotG E)"
     using quot
     using  tl_path_is_path
-    by (metis list.sel(3) subset_path_Vs)
+  proof -
+    have "path (quotG E) p'"
+      using quot_aug_path(2) graph_augmenting_path_feats by blast
+    then have "set p' \<subseteq> Vs (quotG E)"
+      by (rule subset_path_Vs)
+    then show ?thesis
+      using quot_aug_path(1) by auto
+  qed
 
   moreover have u_nin_p2: "u \<notin> set p2"
     using quot_aug_path
     by auto
   ultimately have p2_subset_s: "set p2 \<subseteq> s"
     using quot good_quot_map
-    by (smt (verit) Vs_quotG_subset_Vs_quot_graph in_mono in_quot_graph_neq_u subsetI)
+    proof -
+      have in_s: "x \<in> s" if x_mem: "x \<in> set p2" for x
+      proof -
+        have x_quotG: "x \<in> Vs (quotG E)"
+          using x_mem \<open>set p2 \<subseteq> Vs (quotG E)\<close> by blast
+        have x_quot_graph: "x \<in> Vs (quot_graph P E)"
+          using x_quotG Vs_quotG_subset_Vs_quot_graph by blast
+        have x_neq_u: "x \<noteq> u"
+          using x_mem u_nin_p2 by blast
+        show "x \<in> s"
+          by (rule in_quot_graph_neq_u[OF x_quot_graph x_neq_u])
+      qed
+      show ?thesis
+        using in_s by blast
+    qed
 
   have "path (quotG E) (p1 @ [u])"
     using quot_aug_path
     by (auto simp: path_pref)
   then have "set p1 \<subseteq> Vs (quotG E)"
     using quot
-    by (metis path_pref subset_path_Vs)
+    proof -
+      have "path (quotG E) p1"
+        using \<open>path (quotG E) (p1 @ [u])\<close>
+        by (rule path_pref)
+      then show ?thesis
+        by (rule subset_path_Vs)
+    qed
   moreover have u_nin_p1: "u \<notin> set (rev p1)"
     using quot_aug_path
     by auto
   ultimately have p1_subset_s: "set (rev p1) \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types, lifting) in_quotG_neq_u set_rev subset_eq)
+    proof -
+      have in_s: "v \<in> s" if v_mem: "v \<in> set (rev p1)" for v
+      proof -
+        have v_p1: "v \<in> set p1"
+          using v_mem by simp
+        have v_quot: "v \<in> Vs (quotG E)"
+          using v_p1 \<open>set p1 \<subseteq> Vs (quotG E)\<close> by blast
+        have v_neq_u: "v \<noteq> u"
+          using v_mem \<open>u \<notin> set (rev p1)\<close> by blast
+        show "v \<in> s"
+          by (rule in_quotG_neq_u[OF v_quot v_neq_u])
+      qed
+      show ?thesis
+        using in_s by blast
+    qed
 
 
   note inBetinM = 
@@ -2159,7 +2629,18 @@ proof-
           then have "chp = ((hd chp) # (tl chp))"
             by auto
           then show ?thesis
-            by (metis Nil_is_append_conv \<open>chp \<noteq> []\<close> edges_of_path_append_2 hd_append2)
+          proof -
+            have chp_p2_nempty: "chp @ p2 \<noteq> []"
+              using \<open>chp \<noteq> []\<close> by simp
+            have hd_chp_p2: "hd (chp @ p2) = hd chp"
+              using \<open>chp \<noteq> []\<close> by simp
+            have "edges_of_path (p1 @ chp @ p2)
+                    = edges_of_path (p1 @ [hd (chp @ p2)]) @ edges_of_path (chp @ p2)"
+              by (rule edges_of_path_append_2[OF chp_p2_nempty])
+            also have "\<dots> = edges_of_path (p1 @ [hd chp]) @ edges_of_path (chp @ p2)"
+              by (simp only: hd_chp_p2)
+            finally show ?thesis .
+          qed
         qed
         have "alt_path M (p1 @ chp @ p2)"
           unfolding rw
@@ -2169,7 +2650,20 @@ proof-
               unfolding chp_def
               by (simp add: edges_of_path_snoc p1_nempty)
             have rw2:"(edges_of_path (p1 @ l)) = (edges_of_path p1  @ (edges_of_path (last p1 # l)))" for l
-              by (smt append_Cons append_assoc append_butlast_last_id append_self_conv2 edges_of_path_append_2 list.sel(1) list.simps(3) p1_nempty)
+              proof -
+                obtain q z where p1_eq: "p1 = q @ [z]"
+                  using append_butlast_last_id[OF p1_nempty, symmetric] by blast
+                have split: "edges_of_path (q @ (z # l)) =
+                               edges_of_path (q @ [hd (z # l)]) @ edges_of_path (z # l)"
+                  by (rule edges_of_path_append_2) simp
+                have "edges_of_path (p1 @ l) = edges_of_path (q @ (z # l))"
+                  by (simp add: p1_eq)
+                also have "\<dots> = edges_of_path (q @ [z]) @ edges_of_path (z # l)"
+                  using split by simp
+                also have "\<dots> = edges_of_path p1 @ edges_of_path (last p1 # l)"
+                  by (simp add: p1_eq)
+                finally show ?thesis .
+              qed
             show ?thesis
               unfolding rw
               apply(rule alt_list_append_2)
@@ -2178,13 +2672,48 @@ proof-
               subgoal using i by(simp add: alt_list_step alt_list_empty)
               subgoal proof-
                 have rw6: "last (edges_of_path p1) = {last(butlast p1), last p1}"
-                  using len_ge_2
-                  by (metis Suc_1 diff_is_0_eq edges_of_path_snoc length_butlast list.size(3) not_less_eq_eq p1_nempty snoc_eq_iff_butlast)
+                proof (cases p1 rule: rev_cases)
+                case Nil
+                then have False
+                  using len_ge_2 by simp
+                then show ?thesis by simp
+              next
+                case (snoc ys y)
+                have ys_nempty: "ys \<noteq> []"
+                  using len_ge_2 snoc by auto
+                have "edges_of_path p1 = edges_of_path ys @ [{last ys, y}]"
+                  using snoc ys_nempty by (simp add: edges_of_path_snoc)
                 then show ?thesis
-                  using alt_list_append_1''''[OF matching_augmenting_path_feats(2)[OF quot_aug_path, unfolded rw5[OF len_ge_2]] _ inM]
-                  using p1_subset_s inM 
-                  apply auto
-                  by (metis (no_types, lifting) \<open>\<forall>x\<in>{{last (butlast p1), last p1}, {last p1, u}}. (x \<notin> quot_graph P M - {{u}}) = (x \<notin> quot_graph P M - {{u}}) \<Longrightarrow> {last (butlast p1), last p1} \<notin> quot_graph P M - {{u}}\<close> \<open>alt_path M p1\<close> alternating_list_even_last edge_of_path_in_graph_iff_in_quot edges_of_path_nempty last_in_set len_ge_2 matching(2))
+                  using snoc ys_nempty by simp
+              qed
+                have p1_ne: "p1 \<noteq> []"
+                  using len_ge_2 by auto
+                have eop_split: "edges_of_path (p1 @ u # p2) =
+                                   edges_of_path (p1 @ [u]) @ edges_of_path (u # p2)"
+                  by (rule rw3)
+                have alt_full: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                                  (edges_of_path (p1 @ u # p2))"
+                  by (rule matching_augmenting_path_feats(2)[OF quot_aug_path])
+                have alt_pref: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                                  (edges_of_path (p1 @ [u]))"
+                  using alt_list_append_1[OF alt_full[unfolded eop_split]]
+                  by blast
+                have eop_snoc: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+                  by (simp add: edges_of_path_snoc p1_ne)
+                have last_pref: "last (edges_of_path (p1 @ [u])) = {last p1, u}"
+                  by (simp add: eop_snoc)
+                have even_pref: "even (length (edges_of_path (p1 @ [u])))"
+                proof (rule ccontr)
+                  assume "\<not> even (length (edges_of_path (p1 @ [u])))"
+                  then have odd_len: "odd (length (edges_of_path (p1 @ [u])))"
+                    by simp
+                  have "last (edges_of_path (p1 @ [u])) \<notin> quotG M"
+                    by (rule alternating_list_odd_last[OF alt_pref odd_len])
+                  then show False
+                    using inM last_pref by simp
+                qed
+                show ?thesis
+                  using even_pref by (simp add: eop_snoc)
               qed
               done
           qed
@@ -2192,7 +2721,32 @@ proof-
             unfolding chp_def
             by auto
           subgoal using i
-            by (metis \<open>alt_path M (p1 @ [hd chp])\<close> alternating_list_odd_last edges_of_path_snoc last_snoc p1_nempty)
+            proof -
+              have eop_split: "edges_of_path (p1 @ u # p2) =
+                                 edges_of_path (p1 @ [u]) @ edges_of_path (u # p2)"
+                by (rule rw3)
+              have alt_full: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                                  (edges_of_path (p1 @ u # p2))"
+                by (rule matching_augmenting_path_feats(2)[OF quot_aug_path])
+              have alt_p1u:
+                "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M) (edges_of_path (p1 @ [u]))"
+                using alt_list_append_1[OF alt_full[unfolded eop_split]]
+                by blast
+              have eop_p1u: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+                by (simp add: edges_of_path_snoc p1_nempty)
+              have last_p1u: "last (edges_of_path (p1 @ [u])) = {last p1, u}"
+                by (simp add: eop_p1u)
+              have even_p1u: "even (length (edges_of_path (p1 @ [u])))"
+              proof (rule ccontr)
+                assume odd_len: "\<not> even (length (edges_of_path (p1 @ [u])))"
+                from alternating_list_odd_last[OF alt_p1u odd_len]
+                show False
+                  using last_p1u inM by simp
+              qed
+              show ?thesis
+                using even_p1u by (simp add: edges_of_path_length)
+            qed
+
           done
         then show ?thesis
           unfolding chp_def
@@ -2263,7 +2817,7 @@ proof-
               show ?thesis
                 using alt_list_app[OF i]
                 unfolding replace_cycle_def
-                by (metis set_rev stem2vert_path_def)
+                by (simp add: stem2vert_path_def Let_def split: if_split_asm)
             qed
             done
           subgoal using p2_nempty by simp
@@ -2306,16 +2860,36 @@ proof-
       next
         case False
         have choose_vert_works: "chv \<in> set C"
-          unfolding chv_def
-          using choose_vert_works_1[OF cycle(3) _ _ _ _ quot(1)] quot_aug_path p1_nempty rev_p1_nempty
-          by (metis (no_types, lifting) append_self_conv2 hd_rev)
+          proof -
+          have p'_eq: "u # rev p1 = [] @ u # rev p1"
+            by simp
+          have works: "choose_con_vert (set C) (hd (rev p1)) \<in> set C \<and>
+                       {hd (rev p1), choose_con_vert (set C) (hd (rev p1))} \<in> E"
+            by (rule choose_vert_works_1[OF cycle(3) p'_eq quot_aug_path(2) quot_aug_path(3)
+                                            rev_p1_nempty quot(1)])
+          have hd_eq: "hd (rev p1) = last p1"
+            by (simp add: hd_rev)
+          from works hd_eq have "choose_con_vert (set C) (last p1) \<in> set C"
+            by simp
+          then show ?thesis
+            by (simp add: chv_def)
+          qed
         moreover have "chv \<noteq> hd C"
           using odd_cycleD(3)[OF cycle(1)] False
           by auto
         ultimately have i: "last (edges_of_path (find_pfx ((=) chv) (rev C))) \<in> M"
-          using F1 find_pfx_edges_of_path_alt_list(2)[OF cycle]
-          using chv_def hd_rev p1_nempty
-          by metis
+          proof -
+          have hd_rev_p1: "hd (rev p1) = last p1"
+            using p1_nempty by (simp add: hd_rev)
+          have chv_alt: "choose_con_vert (set C) (hd (rev p1)) = chv"
+            by (simp add: chv_def hd_rev_p1)
+          have notin: "last (edges_of_path (find_pfx ((=) chv) C)) \<notin> M"
+            using F1 by (simp add: chv_alt)
+          note disj = find_pfx_edges_of_path_alt_list(2)
+                        [OF cycle(1) cycle(2) cycle(3) choose_vert_works \<open>chv \<noteq> hd C\<close>]
+          show ?thesis
+            using disj notin by blast
+        qed
         have ii: "distinct (tl (rev C))"
           using cycle(3) odd_cycleD(3)[OF cycle(1)] tl_distinct_rev
           by auto
@@ -2335,7 +2909,7 @@ proof-
               using alt_list_rev[OF i]
               unfolding replace_cycle_def
               using p1_nempty
-              by (metis set_rev stem2vert_path_def)
+              by (auto simp add: stem2vert_path_def Let_def F1 hd_rev)
           qed
           done
         ultimately show ?thesis
@@ -2384,7 +2958,22 @@ proof-
           have rw: "edges_of_path p' = (edges_of_path (p1 @ [u])) @ edges_of_path (u # p2)"
             using edges_of_path_append_2 quot_aug_path(1) by fastforce
           have eop_nempty: "edges_of_path (p1 @ [u]) \<noteq> []"
-            by (metis Nil_is_append_conv edges_of_path_snoc list.distinct(1) p1_nempty)
+          proof -
+            obtain q qs where p1_eq: "p1 = q # qs"
+              using p1_nempty by (cases p1) auto
+            show ?thesis
+            proof (cases qs)
+              case Nil
+              then have "edges_of_path (p1 @ [u]) = [{q, u}]"
+                by (simp add: p1_eq)
+              then show ?thesis by simp
+            next
+              case (Cons r rs)
+              then have "edges_of_path (p1 @ [u]) = {q, r} # edges_of_path (r # rs @ [u])"
+                by (simp add: p1_eq)
+              then show ?thesis by simp
+            qed
+          qed
           have "alt_path (quotG M) (rev (p1 @ [u]))"
             unfolding edges_of_path_rev[symmetric]
             apply(intro alt_list_rev)
@@ -2436,9 +3025,16 @@ proof-
         next
           case False                                                                                                    
           then have "length p1 = 1"
-            by (metis One_nat_def Suc_1 Suc_leI eq_iff length_greater_0_conv not_less_eq_eq p1_nempty)
+          proof -
+            have "0 < length p1"
+              using p1_nempty by simp
+            moreover have "length p1 < 2"
+              using False by linarith
+            ultimately show "length p1 = 1"
+              by linarith
+          qed
           then obtain a where "p1 = [a]"
-            by (metis One_nat_def add.commute add.right_neutral length_0_conv length_tl list.collapse list.sel(3) list.size(4))
+            by (auto simp: length_Suc_conv One_nat_def)
           then have False
             using quot_aug_path(1) p'_feats up2_nin_M p2_nempty
             by(auto simp add: alt_list_step neq_Nil_conv)
@@ -2453,7 +3049,19 @@ proof-
         have rw: "edges_of_path p' = (edges_of_path (p1 @ [u])) @ edges_of_path (u # p2)"
           using edges_of_path_append_2 quot_aug_path(1) by fastforce
         have eop_nempty: "edges_of_path (p1 @ [u]) \<noteq> []"
-          by (metis Nil_is_append_conv edges_of_path_snoc list.distinct(1) p1_nempty)
+          proof -
+          have "length (edges_of_path (p1 @ [u])) = length (p1 @ [u]) - 1"
+            by (rule edges_of_path_length)
+          also have "\<dots> = length p1"
+            by simp
+          finally have len_eq: "length (edges_of_path (p1 @ [u])) = length p1" .
+          have "0 < length p1"
+            using p1_nempty by simp
+          with len_eq have "0 < length (edges_of_path (p1 @ [u]))"
+            by simp
+          then show ?thesis
+            by simp
+          qed
         show ?p1 ?p2
           using alt_list_append_1'[OF p'_feats(2)[unfolded rw] eop_nempty] p2_nalt
           by blast+
@@ -2461,17 +3069,26 @@ proof-
       have up2_nin_M: "{last p1 , u} \<notin> quotG M"
       proof-
         have "last (edges_of_path (p1 @ [u])) = {last p1, u}"
-          using p1_nempty
-          by (metis edges_of_path_snoc last_snoc)
+        proof -
+          have snoc: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+            by (simp add: edges_of_path_snoc p1_nempty)
+          show ?thesis
+            by (simp add: snoc)
+        qed
         then show ?thesis 
           using last_p1_nin by auto
       qed
       have rev_p1_nempty: "rev p1 \<noteq> []" using p1_nempty by auto
       have up2_in_M: "{u, hd p2} \<in> quotG M" if "p2 \<noteq> []"
-        using p'_feats
-        unfolding rw4[OF p1_nempty that] quot_aug_path(1)
-        using alt_list_append_1'' p2_nalt up2_nin_M
-        by (metis (no_types, lifting))
+      proof -
+        have alt: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                     (edges_of_path p1 @ {last p1, u} # {u, hd p2} # edges_of_path p2)"
+          using p'_feats(2)[unfolded quot_aug_path(1) rw4[OF p1_nempty that]] .
+        have "{last p1, u} \<in> quotG M \<or> {u, hd p2} \<in> quotG M"
+          using alt_list_append_1''[OF alt] by blast
+        then show ?thesis
+          using up2_nin_M by blast
+      qed
       show ?thesis
       proof(cases "length p2 \<ge> 2")
         case len_p2_ge_2: True
@@ -2512,9 +3129,26 @@ proof-
             by fastforce
         qed
         show "alt_path M (replace_cycle C M p1 p2)"
-          using replace_cycle_cases_p1[OF p1_subset_s _ p1_nempty quot_aug_path_p1 app_works] up2_in_M
-          using hd_rev p1_nempty
-          by (metis (no_types, lifting)) 
+          proof -
+            have disj: "{u, hd p2} \<in> quotG M \<or> p2 = []"
+            proof (cases "p2 = []")
+              case True
+              then show ?thesis by simp
+            next
+              case False
+              then have "{u, hd p2} \<in> quotG M"
+                by (rule up2_in_M)
+              then show ?thesis
+                by (rule disjI1)
+            qed
+            have hd_rev_p1: "hd (rev p1) = last p1"
+              using p1_nempty by (simp add: hd_rev)
+            have app_works': "alt_path M (rev p2 @ stem2vert_path C M (last p1) @ rev p1)"
+              if "alt_path M (stem2vert_path C M (hd (rev p1)) @ rev p1)"
+              using app_works[OF that[unfolded hd_rev_p1]] .
+            show ?thesis
+              by (rule replace_cycle_cases_p1[OF p1_subset_s disj p1_nempty quot_aug_path_p1 app_works'])
+          qed
       next
         case len_p2_nge_2: False
         show ?thesis
@@ -2527,13 +3161,33 @@ proof-
           case p2_nempty: False
           then have "length p2 = 1"
             using len_p2_nge_2
-            by (metis One_nat_def Suc_1 Suc_leI eq_iff length_greater_0_conv not_less_eq_eq p2_nempty)
+            proof -
+            have "0 < length p2"
+              using p2_nempty by simp
+            moreover have "length p2 < 2"
+              using len_p2_nge_2 by simp
+            ultimately show ?thesis
+              by linarith
+            qed
           then obtain a where "p2 = [a]"
-            by (metis One_nat_def add.commute add.right_neutral length_0_conv length_tl list.collapse list.sel(3) list.size(4))
+            by (auto simp: length_Suc_conv One_nat_def)
           then have False
             using quot_aug_path(1) p'_feats up2_nin_M p2_nempty
-            by (metis (no_types, lifting) insert_iff last.simps last_appendR list.distinct(1)
-                                          list.sel(1) up2_in_M vs_member)
+            proof -
+              have ua_in_M: "{u, a} \<in> quotG M"
+                using up2_in_M[OF p2_nempty] \<open>p2 = [a]\<close>
+                by simp
+              have a_in_Vs: "a \<in> Vs (quotG M)"
+                using ua_in_M
+                unfolding Vs_def
+                by blast
+              have last_p': "last p' = a"
+                using quot_aug_path(1) \<open>p2 = [a]\<close>
+                by (simp add: last_append)
+              show False
+                using p'_feats(4) last_p' a_in_Vs
+                by simp
+            qed
           then show ?thesis by simp
         qed
       qed
@@ -2545,8 +3199,14 @@ end
 lemma path_find_pref:
   assumes "path E C"
   shows "path E (find_pfx Q C)"
-  using assms
-  by (metis find_pfx_append_2 path_pref)
+proof -
+  obtain l2 where l2: "C = find_pfx Q C @ l2"
+    using find_pfx_append_2 by blast
+  have "path E (find_pfx Q C @ l2)"
+    using assms by (simp only: l2[symmetric])
+  then show ?thesis
+    by (rule path_pref)
+qed
 
 context quot
 begin
@@ -2642,7 +3302,18 @@ proof-
             using path_is_quot_path'[OF _ p1_subset_s] quot by blast
           subgoal using that . 
           subgoal using i matching(2)
-            by (metis contra_subsetD cycle(1) hd_append2 hd_stem2vert_nempty odd_cycle_nempty)
+            proof -
+              have C_nempty: "C \<noteq> []"
+                by (rule odd_cycle_nempty[OF cycle(1)])
+              have sv_nempty: "stem2vert_path C M (hd p2) \<noteq> []"
+                by (rule hd_stem2vert_nempty[OF C_nempty])
+              have hd_eq: "hd (stem2vert_path C M (hd p2) @ p2) = hd (stem2vert_path C M (hd p2))"
+                by (rule hd_append2[OF sv_nempty])
+              have "{last p1, hd (stem2vert_path C M (hd p2))} \<in> E"
+                using i matching(2) by blast
+              then show ?thesis
+                by (simp add: hd_eq)
+            qed
           done
       qed
     qed
@@ -2715,7 +3386,7 @@ proof-
               show ?thesis
                 using alt_list_app[OF i]
                 unfolding replace_cycle_def
-                by (metis set_rev stem2vert_path_def)
+                by (simp add: stem2vert_path_def Let_def split: if_splits)
             qed
             done
         ultimately show ?thesis
@@ -2762,15 +3433,46 @@ proof-
       next
         case False
         have choose_vert_works: "chv \<in> set C"
-          unfolding chv_def
-          using choose_vert_works_1[OF cycle(3) _ _ _ _ quot(1)] quot_aug_path p1_nempty rev_p1_nempty
-          by (metis (no_types,lifting) append_Nil hd_rev)
+proof -
+          have dist_C: "distinct (tl C)"
+            using cycle by blast
+          have quot_s: "s = Vs E - set C"
+            using quot by blast
+          have dist_u_p1: "distinct (u # rev p1)"
+            using quot_aug_path by blast
+          have path_u_p1: "path (quotG E) (u # rev p1)"
+            using quot_aug_path by blast
+          have rev_ne: "rev p1 \<noteq> []"
+            using p1_nempty by simp
+          have app: "u # rev p1 = [] @ u # rev p1"
+            by simp
+          have main: "choose_con_vert (set C) (hd (rev p1)) \<in> set C \<and>
+                      {hd (rev p1), choose_con_vert (set C) (hd (rev p1))} \<in> E"
+            by (rule choose_vert_works_1[OF dist_C app dist_u_p1 path_u_p1 rev_ne quot_s])
+          have hd_rev_p1: "hd (rev p1) = last p1"
+            using p1_nempty by (simp add: hd_rev)
+          have "choose_con_vert (set C) (last p1) \<in> set C"
+            using main hd_rev_p1 by simp
+          then show ?thesis
+            by (simp add: chv_def)
+        qed
         moreover have "chv \<noteq> hd C"
           using odd_cycleD(3)[OF cycle(1)] False
           by auto
         ultimately have i: "last (edges_of_path (find_pfx ((=) chv) (rev C))) \<in> M"
           using F1 find_pfx_edges_of_path_alt_list(2)[OF cycle(1,2,3)]
-          using chv_def hd_rev p1_nempty by metis
+        proof -
+          have chv_eq: "chv = choose_con_vert (set C) (hd (rev p1))"
+            by (simp add: chv_def hd_rev p1_nempty)
+          have chv_hd: "chv \<noteq> hd C"
+            using odd_cycleD(3)[OF cycle(1)] False by auto
+          have notin: "last (edges_of_path (find_pfx ((=) chv) C)) \<notin> M"
+            using F1 by (auto simp: chv_def hd_rev p1_nempty)
+          note disj = find_pfx_edges_of_path_alt_list(2)
+                        [OF cycle(1) cycle(2) cycle(3) choose_vert_works chv_hd]
+          from disj notin show ?thesis
+            by blast
+        qed
         have ii: "distinct (tl (rev C))"
           using cycle(3) odd_cycleD(3)[OF cycle(1)] tl_distinct_rev
           by auto
@@ -2793,7 +3495,7 @@ proof-
               using alt_list_rev[OF i]
               unfolding replace_cycle_def
               using p1_nempty
-              by (metis set_rev stem2vert_path_def)
+              by (simp add: F1 chv_def hd_rev stem2vert_path_def Let_def split: if_splits)
           qed
           done
         ultimately show ?thesis
@@ -2815,13 +3517,33 @@ proof-
   then have "set p2 \<subseteq> Vs (quotG E)"
     using quot
     using split_list_first tl_path_is_path
-    by (metis list.sel(3) subset_path_Vs)
+    proof -
+      have p2_path: "path (quotG E) p2"
+        using tl_path_is_path[OF \<open>path (quotG E) (u # p2)\<close>] by simp
+      show ?thesis
+        by (rule subset_path_Vs[OF p2_path])
+    qed
   moreover have u_nin_p2: "u \<notin> set p2"
     using quot_aug_path
     by auto
   ultimately have p2_subset_s[simp]: "set p2 \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types, lifting) neq_u_notin_quotG set_rev_mp subsetI)
+  proof -
+    have "x \<in> s" if x_mem: "x \<in> set p2" for x
+    proof (rule ccontr)
+      assume x_nin_s: "x \<notin> s"
+      have x_neq_u: "x \<noteq> u"
+        using u_nin_p2 x_mem by blast
+      have "x \<notin> Vs (quotG E)"
+        by (rule neq_u_notin_quotG[OF x_nin_s x_neq_u])
+      moreover have "x \<in> Vs (quotG E)"
+        using x_mem \<open>set p2 \<subseteq> Vs (quotG E)\<close> by blast
+      ultimately show False
+        by simp
+    qed
+    then show ?thesis
+      by blast
+  qed
 
   have "path (quotG E) (p1 @ [u])"
     using quot_aug_path(1) quot_aug_path(2)
@@ -2829,13 +3551,32 @@ proof-
   then have "set p1 \<subseteq> Vs (quotG E)"
     using quot
     using split_list_first tl_path_is_path
-    by (metis path_pref subset_path_Vs)
+  proof -
+    have "path (quotG E) p1"
+      by (rule path_pref[OF \<open>path (quotG E) (p1 @ [u])\<close>])
+    then show "set p1 \<subseteq> Vs (quotG E)"
+      by (rule subset_path_Vs)
+  qed
   moreover have u_nin_p1: "u \<notin> set (rev p1)"
     using quot_aug_path
     by auto
   ultimately have p1_subset_s: "set (rev p1) \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types,lifting)  in_quotG_neq_u set_rev subset_code(1))
+  proof -
+    have "x \<in> s" if "x \<in> set (rev p1)" for x
+    proof -
+      have "x \<in> set p1"
+        using that by (simp add: set_rev)
+      then have "x \<in> Vs (quotG E)"
+        using \<open>set p1 \<subseteq> Vs (quotG E)\<close> by blast
+      moreover have "x \<noteq> u"
+        using u_nin_p1 that by blast
+      ultimately show "x \<in> s"
+        by (rule in_quotG_neq_u)
+    qed
+    then show ?thesis
+      by (rule subsetI)
+  qed
 
   have [simp]: "matching_augmenting_path (quotG M) p'" "path (quotG E) p'"
     using quot_aug_path(2) by simp+
@@ -2872,7 +3613,12 @@ proof-
           have rw: "edges_of_path p' = (edges_of_path (p1 @ [u])) @ edges_of_path (u # p2)"
             using edges_of_path_append_2 quot_aug_path(1) by fastforce
           have eop_nempty: "edges_of_path (p1 @ [u]) \<noteq> []"
-            by (metis Nil_is_append_conv edges_of_path_snoc list.distinct(1) p1_nempty)
+          proof -
+            have "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+              using edges_of_path_snoc[OF p1_nempty] by simp
+            then show ?thesis
+              by simp
+          qed
           have "alt_path (quotG M) (rev (p1 @ [u]))"
             unfolding edges_of_path_rev[symmetric]
             apply(intro alt_list_rev)
@@ -2925,9 +3671,16 @@ proof-
         next
           case False                                                                                                    
           then have "length p1 = 1"
-            by (metis One_nat_def Suc_1 Suc_leI eq_iff length_greater_0_conv not_less_eq_eq p1_nempty)
+            proof -
+              have len_pos: "0 < length p1"
+                using p1_nempty by simp
+              have len_lt: "length p1 < 2"
+                using \<open>\<not> 2 \<le> length p1\<close> by linarith
+              from len_pos len_lt show "length p1 = 1"
+                by linarith
+            qed
           then obtain a where "p1 = [a]"
-            by (metis One_nat_def add.commute add.right_neutral length_0_conv length_tl list.collapse list.sel(3) list.size(4))
+            by (auto simp: One_nat_def length_Suc_conv)
           then have False
             using quot_aug_path(1) matching_augmenting_path_feats(2)[OF \<open>matching_augmenting_path (quotG M) p'\<close>] up2_nin_M p2_nempty
             by(auto simp add: alt_list_step neq_Nil_conv)
@@ -2942,7 +3695,24 @@ proof-
         have rw: "edges_of_path p' = (edges_of_path (p1 @ [u])) @ edges_of_path (u # p2)"
           using edges_of_path_append_2 quot_aug_path(1) by fastforce
         have eop_nempty: "edges_of_path (p1 @ [u]) \<noteq> []"
-          by (metis Nil_is_append_conv edges_of_path_snoc list.distinct(1) p1_nempty)
+          proof -
+            obtain a q where p1_eq: "p1 = a # q"
+              using p1_nempty by (cases p1) auto
+            show ?thesis
+            proof (cases q)
+              case Nil
+              then have "p1 @ [u] = [a, u]"
+                using p1_eq by simp
+              then show ?thesis
+                by simp
+            next
+              case (Cons b bs)
+              then have "p1 @ [u] = a # b # (bs @ [u])"
+                using p1_eq by simp
+              then show ?thesis
+                by simp
+            qed
+          qed
         show ?p1 ?p2
           using alt_list_append_1'[OF matching_augmenting_path_feats(2)[OF \<open>matching_augmenting_path (quotG M) p'\<close>, unfolded rw] eop_nempty] p2_nalt
           by blast+
@@ -2951,16 +3721,34 @@ proof-
       proof-
         have "last (edges_of_path (p1 @ [u])) = {last p1, u}"
           using p1_nempty
-          by (metis edges_of_path_snoc last_snoc)
+          by (simp add: edges_of_path_snoc[OF p1_nempty, symmetric])
         then show ?thesis 
           using last_p1_nin by auto
       qed
       have rev_p1_nempty: "rev p1 \<noteq> []" using p1_nempty by auto
       have up2_in_M: "{u, hd p2} \<in> quotG M" if "p2 \<noteq> []"
-        using  matching_augmenting_path_feats(2)[OF \<open>matching_augmenting_path (quotG M) p'\<close>]
-        unfolding rw4[OF p1_nempty that] quot_aug_path(1)
-        using alt_list_append_1'' p2_nalt up2_nin_M
-        by (metis (no_types,lifting)) 
+        proof -
+          have alt_p': "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M) (edges_of_path p')"
+            by (rule matching_augmenting_path_feats(2)[OF \<open>matching_augmenting_path (quotG M) p'\<close>])
+          have eop: "edges_of_path p' =
+                       edges_of_path p1 @ {last p1, u} # {u, hd p2} # edges_of_path p2"
+            unfolding quot_aug_path(1)
+            by (rule rw4[OF p1_nempty that])
+          have alt_app: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                           (edges_of_path p1 @ {last p1, u} # {u, hd p2} # edges_of_path p2)"
+            using alt_p' by (simp only: eop)
+          from alt_list_append_1[OF alt_app]
+          have "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                   ({last p1, u} # {u, hd p2} # edges_of_path p2) \<or>
+                alt_list (\<lambda>e. e \<in> quotG M) (\<lambda>e. e \<notin> quotG M)
+                   ({last p1, u} # {u, hd p2} # edges_of_path p2)"
+            by blast
+          then have "({last p1, u} \<notin> quotG M \<and> {u, hd p2} \<in> quotG M) \<or>
+                     ({last p1, u} \<in> quotG M \<and> {u, hd p2} \<notin> quotG M)"
+            by (auto simp: alt_list_step)
+          then show "{u, hd p2} \<in> quotG M"
+            using up2_nin_M by blast
+        qed
       show ?thesis
       proof(cases "length p2 \<ge> 2")
         case len_p2_ge_2[simp]: True
@@ -2984,10 +3772,27 @@ proof-
         have quot_aug_path_p1: "alt_path (quotG M) (u # rev p1)" (is ?p1) "distinct (u # rev p1)" (is ?p2) "path (quotG E) (u # rev p1)" (is ?p3)
         proof-
           have "alt_path (quotG M) (rev (p1 @ [u]))"
-            unfolding edges_of_path_rev[symmetric]
-            apply(intro alt_list_rev)
-            using last_p1_nin
-            by (metis(no_types,lifting) alternating_list_even_last edges_of_path_snoc last_p1_nin(1) last_p1_nin(2) p1_nempty snoc_eq_iff_butlast)+
+          proof -
+            have snoc_p1u: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+              by (simp add: edges_of_path_snoc[OF p1_nempty])
+            have eop_p1u_nempty: "edges_of_path (p1 @ [u]) \<noteq> []"
+              by (simp add: snoc_p1u)
+            have odd_len_p1u: "odd (length (edges_of_path (p1 @ [u])))"
+            proof (rule ccontr)
+              assume "\<not> odd (length (edges_of_path (p1 @ [u])))"
+              then have even_len: "even (length (edges_of_path (p1 @ [u])))"
+                by simp
+              note alternating_list_even_last[OF last_p1_nin(1) even_len eop_p1u_nempty]
+              then show False
+                using last_p1_nin(2) by simp
+            qed
+            have rev_alt: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                             (rev (edges_of_path (p1 @ [u])))"
+              by (rule alt_list_rev[OF last_p1_nin(1) odd_len_p1u])
+            show ?thesis
+              unfolding edges_of_path_rev[symmetric]
+              by (rule rev_alt)
+          qed
           then show ?p1
             by simp
           show ?p2
@@ -2998,8 +3803,15 @@ proof-
             by fastforce
         qed
         show "path E (replace_cycle C M p1 p2)"
-          using replace_cycle_cases_p1[OF p1_subset_s _ p1_nempty quot_aug_path_p1 app_works] up2_in_M
-          using hd_rev p1_nempty by (metis(no_types,lifting))
+        proof -
+          have p2_nempty: "p2 \<noteq> []"
+            using len_p2_ge_2 by (cases p2) simp_all
+          have disj: "{u, hd p2} \<in> quotG M \<or> p2 = []"
+            using up2_in_M[OF p2_nempty] by blast
+          show ?thesis
+            by (rule replace_cycle_cases_p1[unfolded hd_rev,
+                                    OF p1_subset_s disj p1_nempty quot_aug_path_p1 app_works])
+        qed
       next
         case len_p2_nge_2: False
         show ?thesis
@@ -3013,12 +3825,34 @@ proof-
           case p2_nempty: False
           then have "length p2 = 1"
             using len_p2_nge_2
-            by (metis One_nat_def Suc_1 Suc_leI eq_iff length_greater_0_conv not_less_eq_eq p2_nempty)
+          proof -
+            have "0 < length p2"
+              using p2_nempty by simp
+            moreover have "length p2 < 2"
+              using len_p2_nge_2 by simp
+            ultimately show ?thesis
+              by linarith
+          qed
           then obtain a where "p2 = [a]"
-            by (metis One_nat_def add.commute add.right_neutral length_0_conv length_tl list.collapse list.sel(3) list.size(4))
+            by (auto simp: One_nat_def length_Suc_conv)
           then have False
             using quot_aug_path(1) matching_augmenting_path_feats(2)[OF \<open>matching_augmenting_path (quotG M) p'\<close>] up2_nin_M p2_nempty
-            by (metis matching_augmenting_path_last_edge_nin edges_of_path.simps(2) edges_of_path.simps(3) edges_of_path_append last_snoc list.sel(1) quot_aug_path(2) up2_in_M)
+            proof -
+            have p2_ne: "p2 \<noteq> []"
+              using \<open>p2 = [a]\<close> by simp
+            have ua: "{u, a} \<in> quotG M"
+              using up2_in_M[OF p2_ne] \<open>p2 = [a]\<close> by simp
+            have a_in: "a \<in> Vs (quotG M)"
+              using ua by (auto simp: Vs_def)
+            have last_p': "last p' = a"
+              using quot_aug_path(1) \<open>p2 = [a]\<close> by simp
+            have "last p' \<notin> Vs (quotG M)"
+              by (rule matching_augmenting_path_feats(4)[OF \<open>matching_augmenting_path (quotG M) p'\<close>])
+            then have "a \<notin> Vs (quotG M)"
+              using last_p' by simp
+            with a_in show False
+              by simp
+          qed
           then show ?thesis by simp
         qed
       qed
@@ -3057,28 +3891,123 @@ lemma stem2vert_path_pref_or_suc:
       by (simp add: last_rev)
     moreover have ii: "w \<in> set (rev C)"
       using assms(4) by auto
+    obtain suf where suf_eq: "find_pfx ((=) w) (rev C) @ suf = butlast (rev C)"
+      using find_pfx_butlast[where Q = "((=) w)", OF i ii] by auto
+    have tlC: "rev suf @ rev (find_pfx ((=) w) (rev C)) = tl C"
+    proof -
+      have "rev (find_pfx ((=) w) (rev C) @ suf) = rev (butlast (rev C))"
+        using suf_eq by (rule arg_cong)
+      moreover have "rev (butlast (rev C)) = tl C"
+        by (cases C) simp_all
+      ultimately show ?thesis
+        by simp
+    qed
+    have key: "\<exists>pref. pref @ rev (find_pfx ((=) w) (rev C)) = tl C"
+      using tlC by blast
     show ?thesis
-      using find_pfx_butlast[where Q = "((=) w)", OF i ii] assms(5)
-      by (metis append_Cons append_Nil butlast_snoc list.exhaust_sel rev_append rev_rev_ident rev_singleton_conv)
+      using key by (auto simp: assms(5)[symmetric])
   qed
   done
 
 lemma stem2vert_path_distinct_neq_lastC:
   assumes "odd_cycle C" "alt_path M C" "w \<noteq> last C" "w \<in> set C" "w = choose_con_vert (set C) v" "distinct (tl C)"
   shows "distinct (stem2vert_path C M v)"
-  using stem2vert_path_pref_or_suc[OF assms(1-4)] 
-  using distinct_tl_then_butlast[OF assms(6)  odd_cycleD(3)[OF assms(1)] odd_cycle_nempty[OF assms(1)]]
-  by (metis assms(5) assms(6) distinct_append distinct_rev)
+proof -
+  have pref_or_suf:
+    "(\<exists>pref. pref @ rev (stem2vert_path C M v) = tl C) \<or>
+     (\<exists>suf. stem2vert_path C M v @ suf = butlast C)"
+    by (rule stem2vert_path_pref_or_suc[OF assms(1-5)])
+  have dist_butlast: "distinct (butlast C)"
+    by (rule distinct_tl_then_butlast[OF assms(6) odd_cycleD(3)[OF assms(1)]
+                                                  odd_cycle_nempty[OF assms(1)]])
+  show ?thesis
+  proof (cases "\<exists>pref. pref @ rev (stem2vert_path C M v) = tl C")
+    case True
+    then obtain pref where pref: "pref @ rev (stem2vert_path C M v) = tl C"
+      by blast
+    have "distinct (pref @ rev (stem2vert_path C M v))"
+      using pref assms(6) by simp
+    then have "distinct (rev (stem2vert_path C M v))"
+      by (simp add: distinct_append)
+    then show ?thesis
+      by simp
+  next
+    case False
+    then have "\<exists>suf. stem2vert_path C M v @ suf = butlast C"
+      using pref_or_suf by blast
+    then obtain suf where suf: "stem2vert_path C M v @ suf = butlast C"
+      by blast
+    have "distinct (stem2vert_path C M v @ suf)"
+      using suf dist_butlast by simp
+    then show ?thesis
+      by (simp add: distinct_append)
+  qed
+qed
 
 lemma stem2vert_path_distinct:
   assumes "odd_cycle C" "alt_path M C" "w \<in> set C" "w = choose_con_vert (set C) v" "distinct (tl C)"
   shows "distinct (stem2vert_path C M v)"
 proof(cases "w = last C")
   case True
-  then show ?thesis
-    using assms
-    unfolding stem2vert_path_def
-    by (smt distinct.simps(1) distinct.simps(2) empty_iff empty_set find_pfx.simps(2) hd_rev list.exhaust_sel odd_cycleD(3) set_rev)
+  have C_nempty: "C \<noteq> []"
+    by (rule odd_cycle_nempty[OF assms(1)])
+  obtain c cs where C_eq: "C = c # cs"
+    using C_nempty by (cases C) auto
+  have hd_last: "hd C = last C"
+    by (rule odd_cycleD(3)[OF assms(1)])
+  have w_c: "w = c"
+  proof -
+    have "w = last C" by (rule True)
+    also have "\<dots> = hd C" by (rule hd_last[symmetric])
+    also have "\<dots> = c" by (simp add: C_eq)
+    finally show ?thesis .
+  qed
+  have c_last: "c = last C"
+  proof -
+    have "c = w" by (rule w_c[symmetric])
+    also have "\<dots> = last C" by (rule True)
+    finally show ?thesis .
+  qed
+  have chv_c: "choose_con_vert (set C) v = c"
+  proof -
+    have "choose_con_vert (set C) v = w" by (rule assms(4)[symmetric])
+    also have "\<dots> = c" by (rule w_c)
+    finally show ?thesis .
+  qed
+  have pfx_C: "find_pfx ((=) (choose_con_vert (set C) v)) C = [c]"
+  proof -
+    have "find_pfx ((=) (choose_con_vert (set C) v)) C = find_pfx ((=) c) C"
+      by (simp only: chv_c)
+    also have "\<dots> = [c]"
+      by (simp add: C_eq)
+    finally show ?thesis .
+  qed
+  have C_snoc: "butlast C @ [last C] = C"
+    by (rule append_butlast_last_id[OF C_nempty])
+  have rev_C_eq: "rev C = c # rev (butlast C)"
+  proof -
+    have "rev C = rev (butlast C @ [last C])"
+      by (simp only: C_snoc)
+    also have "\<dots> = last C # rev (butlast C)"
+      by simp
+    also have "\<dots> = c # rev (butlast C)"
+      by (simp only: c_last[symmetric])
+    finally show ?thesis .
+  qed
+  have pfx_rev: "find_pfx ((=) (choose_con_vert (set C) v)) (rev C) = [c]"
+  proof -
+    have "find_pfx ((=) (choose_con_vert (set C) v)) (rev C) = find_pfx ((=) c) (rev C)"
+      by (simp only: chv_c)
+    also have "\<dots> = [c]"
+      by (simp add: rev_C_eq)
+    finally show ?thesis .
+  qed
+  have pfx_rev': "find_pfx ((=) (choose_con_vert (set (rev C)) v)) (rev C) = [c]"
+    using pfx_rev by simp
+  have sv: "stem2vert_path C M v = [c]"
+    by (simp add: stem2vert_path_def Let_def set_rev pfx_C pfx_rev pfx_rev')
+  show ?thesis
+    by (simp add: sv)
 next
   case False
   then show ?thesis
@@ -3112,10 +4041,20 @@ proof-
       by (simp add: hd_append)
     define chv where "chv = (choose_con_vert (set C) a2')"
     have choose_vert_works: "chv \<in> set C" "{a2', chv} \<in> E"
-      unfolding chv_def
-      using choose_vert_works_1[OF cycle(3) _ _ _  _ quot] quot_aug_path
-      by (metis (no_types,lifting)\<open>(p2::'a::type list) \<noteq> []\<close> a2'_def append_Nil)+
-    have "distinct (stem2vert_path C M (hd p2) @ p2)"
+    proof -
+      have u_p2_split: "u # p2 = [] @ u # p2"
+        by simp
+      have cvw: "choose_con_vert (set C) (hd p2) \<in> set C \<and>
+                 {hd p2, choose_con_vert (set C) (hd p2)} \<in> E"
+        by (rule choose_vert_works_1[OF \<open>distinct (tl C)\<close> u_p2_split
+                                        \<open>distinct (u # p2)\<close> \<open>path (quotG E) (u # p2)\<close>
+                                        \<open>p2 \<noteq> []\<close> \<open>s = Vs E - set C\<close>])
+      show "chv \<in> set C"
+        using cvw by (simp add: chv_def a2'_def)
+      show "{a2', chv} \<in> E"
+        using cvw by (simp add: chv_def a2'_def)
+    qed
+     have "distinct (stem2vert_path C M (hd p2) @ p2)"
       unfolding distinct_append
       apply(intro conjI)
       subgoal apply(intro stem2vert_path_distinct[OF cycle(1,2) choose_vert_works(1)] cycle(3))
@@ -3184,9 +4123,23 @@ proof-
       next
         case F2: False
         have choose_vert_works: "chv \<in> set C"
-          unfolding chv_def
-          using choose_vert_works_1[OF cycle(3) _ _ _ _ quot(1)] quot_aug_path  p2_nempty
-          by (metis (no_types,lifting) append_Nil)
+        proof -
+          have p_eq: "u # p2 = [] @ u # p2"
+            by simp
+          have dist: "distinct (u # p2)"
+            using quot_aug_path by blast
+          have pth: "path (quotG E) (u # p2)"
+            using quot_aug_path by blast
+          have ne: "p2 \<noteq> []"
+            using p2_nempty by blast
+          have "choose_con_vert (set C) (hd p2) \<in> set C \<and>
+                {hd p2, choose_con_vert (set C) (hd p2)} \<in> E"
+            by (rule choose_vert_works_1[OF cycle(3) p_eq dist pth ne quot(1)])
+          then have chv_mem: "choose_con_vert (set C) (hd p2) \<in> set C"
+            by (rule conjunct1)
+          show "chv \<in> set C"
+            unfolding chv_def by (rule chv_mem)
+        qed
         moreover have "chv \<noteq> hd C"
           using odd_cycleD(3)[OF cycle(1)] F2
           by auto
@@ -3240,16 +4193,42 @@ proof-
       next
         case False
         have choose_vert_works: "chv \<in> set C"
-          unfolding chv_def
-          using choose_vert_works_1[OF cycle(3) _ _ _ _ quot(1)] quot_aug_path p1_nempty rev_p1_nempty
-          by (metis (no_types,lifting) append_Nil hd_rev)
+proof -
+          have hd_rev_p1: "hd (rev p1) = last p1"
+            using p1_nempty by (simp add: hd_rev)
+          have rev_ne: "rev p1 \<noteq> []"
+            using p1_nempty by simp
+          have decomp: "u # rev p1 = [] @ u # rev p1"
+            by simp
+          have dist: "distinct (u # rev p1)"
+            using quot_aug_path by blast
+          have pth: "path (quotG E) (u # rev p1)"
+            using quot_aug_path by blast
+          have works: "choose_con_vert (set C) (hd (rev p1)) \<in> set C \<and>
+                       {hd (rev p1), choose_con_vert (set C) (hd (rev p1))} \<in> E"
+            by (rule choose_vert_works_1[OF cycle(3) decomp dist pth rev_ne quot(1)])
+          from works have "choose_con_vert (set C) (hd (rev p1)) \<in> set C"
+            by simp
+          then show ?thesis
+            by (simp add: chv_def hd_rev_p1)
+        qed
         moreover have "chv \<noteq> hd C"
           using odd_cycleD(3)[OF cycle(1)] False
           by auto
         ultimately have i: "last (edges_of_path (find_pfx ((=) chv) (rev C))) \<in> M"
           using F1 find_pfx_edges_of_path_alt_list(2)[OF cycle(1-3)]
           using chv_def hd_rev p1_nempty
-          by metis
+          proof -
+            have chv_nhd: "chv \<noteq> hd C"
+              using odd_cycleD(3)[OF cycle(1)] False
+              by auto
+            have pfx_nin: "last (edges_of_path (find_pfx ((=) chv) C)) \<notin> M"
+              using F1
+              by (simp add: chv_def hd_rev)
+            show ?thesis
+              using find_pfx_edges_of_path_alt_list(2)[OF cycle(1,2,3) choose_vert_works chv_nhd] pfx_nin
+              by blast
+          qed
         have ii: "distinct (tl (rev C))"
           using cycle(3) odd_cycleD(3)[OF cycle(1)] tl_distinct_rev
           by auto
@@ -3278,27 +4257,60 @@ proof-
   then have "set p2 \<subseteq> Vs (quotG E)"
     using quot
     using split_list_first tl_path_is_path
-    by (metis list.sel(3) subset_path_Vs)
+proof -
+  have "path (quotG E) p2"
+    using tl_path_is_path[OF \<open>path (quotG E) (u # p2)\<close>] by simp
+  then show ?thesis
+    by (rule subset_path_Vs)
+qed
   moreover have u_nin_p2: "u \<notin> set p2"
     using quot_aug_path
     by auto
   ultimately have p2_subset_s: "set p2 \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types,lifting) neq_u_notin_quotG set_rev_mp subsetI)
+  proof -
+  have "x \<in> s" if "x \<in> set p2" for x
+  proof (rule in_quotG_neq_u)
+    show "x \<in> Vs (quotG E)"
+      using that \<open>set p2 \<subseteq> Vs (quotG E)\<close> by blast
+    show "x \<noteq> u"
+      using that u_nin_p2 by blast
+  qed
+  then show "set p2 \<subseteq> s"
+    by blast
+  qed
 
   have "path (quotG E) (p1 @ [u])"
     using quot_aug_path
     by (auto simp: path_pref)
   then have "set p1 \<subseteq> Vs (quotG E)"
-    using quot
-    using split_list_first tl_path_is_path
-    by (metis (no_types,lifting) path_pref subset_path_Vs)
+  proof -
+    have "path (quotG E) p1"
+      using \<open>path (quotG E) (p1 @ [u])\<close>
+      by (rule path_pref)
+    then show ?thesis
+      by (rule subset_path_Vs)
+  qed
   moreover have u_nin_p1: "u \<notin> set (rev p1)"
     using quot_aug_path
     by auto
   ultimately have p1_subset_s: "set (rev p1) \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types,lifting) in_quotG_neq_u order_refl set_rev subset_code(1))
+  proof -
+    have "v \<in> s" if v_in: "v \<in> set (rev p1)" for v
+    proof -
+      have "v \<in> set p1"
+        using v_in by simp
+      then have "v \<in> Vs (quotG E)"
+        using \<open>set p1 \<subseteq> Vs (quotG E)\<close> by blast
+      moreover have "v \<noteq> u"
+        using u_nin_p1 v_in by blast
+      ultimately show "v \<in> s"
+        by (rule in_quotG_neq_u)
+    qed
+    then show ?thesis
+      by blast
+  qed
 
   have "matching_augmenting_path (quotG M) p'"
     using quot_aug_path(2) by simp
@@ -3368,9 +4380,9 @@ proof-
         next
           case False                                                                                                    
           then have "length p1 = 1"
-            by (metis One_nat_def Suc_1 Suc_leI eq_iff length_greater_0_conv not_less_eq_eq p1_nempty)
+            using p1_nempty by (cases p1) (simp, force simp: not_le Nat.less_one)
           then obtain a where "p1 = [a]"
-            by (metis One_nat_def add.commute add.right_neutral length_0_conv length_tl list.collapse list.sel(3) list.size(4))
+            by (auto simp: One_nat_def length_Suc_conv)
           then have False
             using quot_aug_path(1) p'_feats up2_nin_M p2_nempty
             by(auto simp add: alt_list_step neq_Nil_conv)
@@ -3385,7 +4397,20 @@ proof-
         have rw: "edges_of_path p' = (edges_of_path (p1 @ [u])) @ edges_of_path (u # p2)"
           using edges_of_path_append_2 quot_aug_path(1) by fastforce
         have eop_nempty: "edges_of_path (p1 @ [u]) \<noteq> []"
-          by (metis Nil_is_append_conv edges_of_path_snoc list.distinct(1) p1_nempty)
+        proof -
+          obtain a p1' where p1_eq: "p1 = a # p1'"
+            using p1_nempty by (cases p1) auto
+          show ?thesis
+          proof (cases p1')
+            case Nil
+            then show ?thesis
+              using p1_eq by simp
+          next
+            case (Cons b p1'')
+            then show ?thesis
+              using p1_eq by simp
+          qed
+        qed
         show ?p1 ?p2
           using alt_list_append_1'[OF p'_feats(2)[unfolded rw] eop_nempty] p2_nalt
           by blast+
@@ -3394,16 +4419,40 @@ proof-
       proof-
         have "last (edges_of_path (p1 @ [u])) = {last p1, u}"
           using p1_nempty
-          by (metis edges_of_path_snoc last_snoc)
+        proof -
+          have eq: "edges_of_path (p1 @ [u]) = edges_of_path p1 @ [{last p1, u}]"
+            using edges_of_path_snoc[OF p1_nempty] by simp
+          have "last (edges_of_path (p1 @ [u])) = last (edges_of_path p1 @ [{last p1, u}])"
+            by (simp only: eq)
+          also have "\<dots> = {last p1, u}"
+            by (rule last_snoc)
+          finally show ?thesis .
+        qed
         then show ?thesis 
           using last_p1_nin by auto
       qed
       have rev_p1_nempty: "rev p1 \<noteq> []" using p1_nempty by auto
       have up2_in_M: "{u, hd p2} \<in> quotG M" if "p2 \<noteq> []"
-        using p'_feats(2)
-        unfolding rw4[OF p1_nempty that] quot_aug_path(1)
-        using alt_list_append_1'' p2_nalt up2_nin_M
-        by (metis(no_types,lifting)) 
+        proof -
+          have alt: "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                       (edges_of_path p1 @ {last p1, u} # {u, hd p2} # edges_of_path p2)"
+            using p'_feats(2)[unfolded quot_aug_path(1) rw4[OF p1_nempty that]] .
+          from conjunct2[OF alt_list_append_1[OF alt]]
+          show ?thesis
+          proof
+            assume "alt_list (\<lambda>e. e \<notin> quotG M) (\<lambda>e. e \<in> quotG M)
+                      ({last p1, u} # {u, hd p2} # edges_of_path p2)"
+            then show ?thesis
+              by (simp add: alt_list_step)
+          next
+            assume "alt_list (\<lambda>e. e \<in> quotG M) (\<lambda>e. e \<notin> quotG M)
+                      ({last p1, u} # {u, hd p2} # edges_of_path p2)"
+            then have "{last p1, u} \<in> quotG M"
+              by (simp add: alt_list_step)
+            with up2_nin_M show ?thesis
+              by blast
+          qed
+        qed
       show ?thesis
       proof(cases "length p2 \<ge> 2")
         case len_p2_ge_2: True
@@ -3439,7 +4488,26 @@ proof-
         qed
         show "distinct (replace_cycle C M p1 p2)"
           using replace_cycle_cases_p1[OF p1_subset_s _ p1_nempty quot_aug_path_p1 app_works] up2_in_M
-          using hd_rev p1_nempty by (metis(no_types,lifting))
+          proof -
+            have up2_in_M': "{u, hd p2} \<in> quotG M \<or> p2 = []"
+            proof (cases "p2 = []")
+              case True
+              then show ?thesis by simp
+            next
+              case False
+              then show ?thesis using up2_in_M by simp
+            qed
+            show ?thesis
+            proof (rule replace_cycle_cases_p1[OF p1_subset_s up2_in_M' p1_nempty quot_aug_path_p1])
+              assume hyp: "distinct (stem2vert_path C M (hd (rev p1)) @ rev p1)"
+              have "hd (rev p1) = last p1"
+                by (simp add: hd_rev)
+              with hyp have "distinct (stem2vert_path C M (last p1) @ rev p1)"
+                by simp
+              then show "distinct (rev p2 @ stem2vert_path C M (last p1) @ rev p1)"
+                by (rule app_works)
+            qed
+          qed
       next
         case len_p2_nge_2: False
         show ?thesis
@@ -3452,12 +4520,31 @@ proof-
           case p2_nempty: False
           then have "length p2 = 1"
             using len_p2_nge_2
-            by (metis One_nat_def Suc_1 Suc_leI eq_iff length_greater_0_conv not_less_eq_eq p2_nempty)
+          proof -
+            have "0 < length p2"
+              using p2_nempty by simp
+            then show "length p2 = 1"
+              using len_p2_nge_2 by linarith
+          qed
           then obtain a where "p2 = [a]"
-            by (metis One_nat_def add.commute add.right_neutral length_0_conv length_tl list.collapse list.sel(3) list.size(4))
+            by (fastforce simp: One_nat_def length_Suc_conv)
           then have False
             using quot_aug_path(1) p'_feats(2) up2_nin_M p2_nempty
-            by (metis (no_types,lifting) matching_augmenting_path_last_edge_nin edges_of_path.simps(2) edges_of_path.simps(3) edges_of_path_append last_snoc list.sel(1) quot_aug_path(2) up2_in_M)
+          proof -
+            have amp: "matching_augmenting_path (quotG M) p'"
+              using quot_aug_path(2) by simp
+            have p2_edges: "edges_of_path p2 = []"
+              by (simp add: \<open>p2 = [a]\<close>)
+            have last_eop: "last (edges_of_path p') = {u, hd p2}"
+              unfolding quot_aug_path(1) rw4[OF p1_nempty p2_nempty] p2_edges
+              by simp
+            have in_M: "last (edges_of_path p') \<in> quotG M"
+              unfolding last_eop
+              by (rule up2_in_M[OF p2_nempty])
+            have nin_M: "last (edges_of_path p') \<notin> quotG M"
+              using matching_augmenting_path_last_edge_nin amp by blast
+            from in_M nin_M show False by simp
+          qed
           then show ?thesis by simp
         qed
       qed
@@ -3492,20 +4579,45 @@ proof-
       apply(intro conjI)
       subgoal proof-
         have "hd (stem2vert_path C M (hd p2) @ p2) = hd C"
-          by (metis cycle(1) hd_append2 hd_stem2vert_nempty hd_stem2vert_path odd_cycleD(3) odd_cycle_nempty)
+          proof -
+            have C_nempty: "C \<noteq> []"
+              by (rule odd_cycle_nempty[OF cycle(1)])
+            have S_nempty: "stem2vert_path C M (hd p2) \<noteq> []"
+              by (rule hd_stem2vert_nempty[OF C_nempty])
+            have hd_or: "hd (stem2vert_path C M (hd p2)) = hd C \<or>
+                         hd (stem2vert_path C M (hd p2)) = last C"
+              by (rule hd_stem2vert_path[OF C_nempty])
+            have hd_last: "hd C = last C"
+              by (rule odd_cycleD(3)[OF cycle(1)])
+            have "hd (stem2vert_path C M (hd p2) @ p2) = hd (stem2vert_path C M (hd p2))"
+              by (rule hd_append2[OF S_nempty])
+            also have "\<dots> = hd C"
+              using hd_or hd_last by auto
+            finally show ?thesis .
+          qed
         then show ?thesis
           using matching_augmenting_path_feats(3)[OF quot_aug_path(1)]
                 quot
           using cycle(1-3) graph matching(1) matching(2) odd_cycleD(3) not_in_quot_matching_not_in_matching by fastforce
       qed
-      subgoal proof-
-        have "last (stem2vert_path C M (hd p2) @ p2) = last p2"
+      subgoal proof -
+        have last_eq: "last (stem2vert_path C M (hd p2) @ p2) = last p2"
           using p2_nempty
           by simp
+        have last_mem: "last p2 \<in> set p2"
+          by (rule last_in_set[OF p2_nempty])
+        have last_in_s: "last p2 \<in> s"
+          using last_mem p2_subset_s
+          by blast
+        have "last p2 \<notin> Vs (quotG M)"
+          using matching_augmenting_path_feats(4)[OF quot_aug_path(1)] p2_nempty
+          by simp
+        then have "last p2 \<notin> Vs M"
+          using vert_in_graph_iff_in_quot_diff_u[OF last_in_s matching(2)]
+          by blast
         then show ?thesis
-          using matching_augmenting_path_feats(4)[OF quot_aug_path(1)]
-          using p2_nempty
-          by (metis (no_types, lifting) last.simps last_in_set matching(2) p2_subset_s subsetD vert_in_graph_iff_in_quot_diff_u)
+          using last_eq
+          by simp
       qed
       done
   } note d1 = this
@@ -3520,9 +4632,44 @@ proof-
     have alt_list_app: "hd (p1 @ p3 @ p2) \<notin> Vs M \<and> last (p1 @ p3 @ p2) \<notin> Vs M"
       apply(intro conjI)
       subgoal using matching_augmenting_path_feats(3)[OF quot_aug_path(1)] p1_nempty
-        by (metis (no_types,lifting) matching(2) hd_append2 list.set_sel(1) p1_subset_s rev_subsetD vert_in_graph_iff_in_quot_diff_u)
+        proof -
+          have hd_in_p1: "hd p1 \<in> set p1"
+            by (rule hd_in_set[OF p1_nempty])
+          have hd_p1_in_s: "hd p1 \<in> s"
+            using hd_in_p1 p1_subset_s by blast
+          have hd_app: "hd (p1 @ p3 @ p2) = hd p1"
+            by (rule hd_append2[OF p1_nempty])
+          have hd_app_u: "hd (p1 @ u # p2) = hd p1"
+            by (rule hd_append2[OF p1_nempty])
+          have "hd (p1 @ u # p2) \<notin> Vs (quotG M)"
+            by (rule matching_augmenting_path_feats(3)[OF quot_aug_path(1)])
+          then have hd_p1_nin_quot: "hd p1 \<notin> Vs (quotG M)"
+            using hd_app_u by simp
+          have "hd p1 \<notin> Vs M"
+            using vert_in_graph_iff_in_quot_diff_u[OF hd_p1_in_s matching(2)] hd_p1_nin_quot
+            by simp
+          then show "hd (p1 @ p3 @ p2) \<notin> Vs M"
+            using hd_app by simp
+        qed
       subgoal using matching_augmenting_path_feats(4)[OF quot_aug_path(1)] p2_nempty
-        by (metis (no_types,lifting) matching(2) append_is_Nil_conv last_ConsR last_append last_in_set list.simps(3) p2_subset_s subsetCE vert_in_graph_iff_in_quot_diff_u)
+        proof -
+          have last_mem: "last p2 \<in> set p2"
+            by (rule last_in_set[OF p2_nempty])
+          have last_in_s: "last p2 \<in> s"
+            by (rule subsetD[OF p2_subset_s last_mem])
+          have last_quot: "last (p1 @ u # p2) \<notin> Vs (quotG M)"
+            by (rule matching_augmenting_path_feats(4)[OF quot_aug_path(1)])
+          have eq1: "last (p1 @ u # p2) = last p2"
+            using p2_nempty by simp
+          have eq2: "last (p1 @ p3 @ p2) = last p2"
+            using p2_nempty by simp
+          have "last p2 \<notin> Vs (quotG M)"
+            using last_quot eq1 by simp
+          then have "last p2 \<notin> Vs M"
+            using vert_in_graph_iff_in_quot_diff_u[OF last_in_s matching(2)] by blast
+          then show "last (p1 @ p3 @ p2) \<notin> Vs M"
+            using eq2 by simp
+        qed
       done
   } note append_works = this  
 
@@ -3548,13 +4695,32 @@ proof-
   then have "set p2 \<subseteq> Vs (quotG E)"
     using quot
     using split_list_first tl_path_is_path
-    by (metis list.sel(3) subset_path_Vs)
+  proof -
+    have "path (quotG E) (tl (u # p2))"
+      by (rule tl_path_is_path[OF \<open>path (quotG E) (u # p2)\<close>])
+    then have "path (quotG E) p2"
+      by simp
+    then show ?thesis
+      by (rule subset_path_Vs)
+  qed
   moreover have u_nin_p2: "u \<notin> set p2"
     using quot_aug_path
     by auto
   ultimately have p2_subset_s: "set p2 \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types,lifting) neq_u_notin_quotG set_rev_mp subsetI)
+  proof -
+    have in_s: "x \<in> s" if x_in: "x \<in> set p2" for x
+    proof -
+      have "x \<in> Vs (quotG E)"
+        using x_in \<open>set p2 \<subseteq> Vs (quotG E)\<close> by blast
+      moreover have "x \<noteq> u"
+        using x_in u_nin_p2 by blast
+      ultimately show ?thesis
+        by (rule in_quotG_neq_u)
+    qed
+    show ?thesis
+      using in_s by blast
+  qed
 
   have "path (quotG E) (p1 @ [u])"
     using quot_aug_path
@@ -3562,13 +4728,38 @@ proof-
   then have "set p1 \<subseteq> Vs (quotG E)"
     using quot
     using split_list_first tl_path_is_path
-    by (metis path_pref subset_path_Vs)
+  proof -
+    have "path (quotG E) p1"
+      using \<open>path (quotG E) (p1 @ [u])\<close> path_pref by blast
+    then show ?thesis
+      using subset_path_Vs by blast
+  qed
   moreover have u_nin_p1: "u \<notin> set (rev p1)"
     using quot_aug_path
     by auto
   ultimately have p1_subset_s: "set (rev p1) \<subseteq> s"
     using quot good_quot_map
-    by (metis (no_types,lifting) in_quotG_neq_u order_refl set_rev subset_code(1))
+  proof -
+    have "path (quotG E) p'"
+      using quot_aug_path(2) by simp
+    then have "set p' \<subseteq> Vs (quotG E)"
+      by (rule subset_path_Vs)
+    then have p1_Vs: "set p1 \<subseteq> Vs (quotG E)"
+      using quot_aug_path(1) by auto
+    show ?thesis
+    proof (rule subsetI)
+      fix v
+      assume v_mem: "v \<in> set (rev p1)"
+      then have "v \<in> set p1"
+        by simp
+      then have v_Vs: "v \<in> Vs (quotG E)"
+        using p1_Vs by blast
+      have "v \<noteq> u"
+        using v_mem u_nin_p1 by auto
+      show "v \<in> s"
+        by (rule in_quotG_neq_u[OF v_Vs \<open>v \<noteq> u\<close>])
+    qed
+  qed
 
   show ?thesis
   proof(cases "p1 = []")
@@ -3592,7 +4783,26 @@ proof-
       case T2: True
       have rev_p1_nempty: "rev p1 \<noteq> []" using p1_nempty by simp
       show ?thesis
-        by (smt T2 matching_augmenting_path_rev cycle(1-3) d1 hd_rev p1_nempty p1_subset_s quot quot_aug_path(1) quot_aug_path(2) replace_cycle_def rev_eq_Cons_iff rev_p1_nempty rev_rev_ident)
+        proof -
+        have aug_p': "matching_augmenting_path (quotG M) p'"
+          using quot_aug_path(2) by simp
+        have p'_eq: "p' = p1 @ [u]"
+          using quot_aug_path(1) T2 by simp
+        have rev_p'_eq: "rev p' = u # rev p1"
+          by (simp add: p'_eq)
+        have aug_rev: "matching_augmenting_path (quotG M) (u # rev p1)"
+          using matching_augmenting_path_rev[OF aug_p']
+          by (simp add: rev_p'_eq)
+        have key: "hd (stem2vert_path C M (last p1) @ rev p1) \<notin> Vs M \<and>
+                   last (stem2vert_path C M (last p1) @ rev p1) \<notin> Vs M"
+          using d1[OF aug_rev p1_subset_s cycle(1) cycle(2) cycle(3) quot rev_p1_nempty]
+          by (simp add: hd_rev)
+        have rc_eq: "replace_cycle C M p1 p2 = stem2vert_path C M (last p1) @ rev p1"
+          using p1_nempty T2
+          by (simp add: replace_cycle_def Let_def)
+        show ?thesis
+          using key by (simp add: rc_eq)
+      qed
     next
       case p2_nempty: False
       show ?thesis
@@ -3617,7 +4827,27 @@ proof-
     using odd_cycle_nempty[OF cycle(1)].
   ultimately show ?thesis
     using length_replace_cycle
-    by (smt One_nat_def Suc_1 add_Suc_right add_leE dual_order.antisym le_zero_eq length_0_conv not_less_eq_eq)
+  proof -
+    have C_nempty: "C \<noteq> []"
+      by (rule odd_cycle_nempty[OF cycle(1)])
+    have disj: "p1 \<noteq> [] \<or> p2 \<noteq> []"
+      using quot_aug_path(1,2)
+      by (auto simp add: matching_augmenting_path_def split: if_splits)
+    have len_ge_1: "1 \<le> length p1 + length p2"
+    proof (rule disjE[OF disj])
+      assume "p1 \<noteq> []"
+      then have "0 < length p1" by simp
+      then show ?thesis by linarith
+    next
+      assume "p2 \<noteq> []"
+      then have "0 < length p2" by simp
+      then show ?thesis by linarith
+    qed
+    have "length p1 + length p2 + 1 \<le> length (replace_cycle C M p1 p2)"
+      by (rule length_replace_cycle[OF C_nempty disj])
+    then show ?thesis
+      using len_ge_1 by linarith
+  qed
 qed
 
 text\<open>Lifting a path in case it intersects with a contracted vertex\<close>
@@ -3699,7 +4929,35 @@ next
       using pref_suf_append_2
       by force
     ultimately show ?thesis
-      by (metis False append_Cons append_Nil pref_suf.simps(2))
+    proof -
+      have neq: "a' \<noteq> v"
+        using False by auto
+      have v_in: "v \<in> set l'"
+        using Cons.prems neq by auto
+      have ih: "l' = fst (pref_suf [] v l') @ v # snd (pref_suf [] v l')"
+        using Cons.IH v_in by blast
+      have nin: "v \<notin> set []"
+        by simp
+      have fst_eq: "fst (pref_suf [a'] v l') = a' # fst (pref_suf [] v l')"
+      proof -
+        have "fst (pref_suf ([a'] @ []) v l') = [a'] @ fst (pref_suf [] v l')"
+          by (rule pref_suf_append_1[OF nin])
+        then show ?thesis by simp
+      qed
+      have snd_eq: "snd (pref_suf [a'] v l') = snd (pref_suf [] v l')"
+        by (rule pref_suf_append_2)
+      have step: "pref_suf [] v (a' # l') = pref_suf [a'] v l'"
+        using neq by simp
+      have "a' # l' = a' # (fst (pref_suf [] v l') @ v # snd (pref_suf [] v l'))"
+        using ih by simp
+      also have "\<dots> = (a' # fst (pref_suf [] v l')) @ v # snd (pref_suf [] v l')"
+        by simp
+      also have "\<dots> = fst (pref_suf [a'] v l') @ v # snd (pref_suf [a'] v l')"
+        using fst_eq snd_eq by simp
+      also have "\<dots> = fst (pref_suf [] v (a' # l')) @ v # snd (pref_suf [] v (a' # l'))"
+        using step by simp
+      finally show ?thesis .
+    qed
   qed
 qed
 
@@ -3732,14 +4990,38 @@ proof(cases "u \<in> set p'")
 next
   case False
   then have p_subset_s: "set p' \<subseteq> s"
-    using quot(1) mem_path_Vs in_quotG_neq_u quot_aug_path
-    by (metis (no_types, lifting) subsetI)
+    proof -
+    have path_p': "path (quotG E) p'"
+      by (rule graph_augmenting_path_feats(3)[OF quot_aug_path])
+    have "x \<in> s" if x_mem: "x \<in> set p'" for x
+    proof -
+      have "x \<in> Vs (quotG E)"
+        using path_p' x_mem by (blast intro: mem_path_Vs)
+      moreover have "x \<noteq> u"
+        using False x_mem by blast
+      ultimately show ?thesis
+        by (rule in_quotG_neq_u)
+    qed
+    then show ?thesis
+      by (rule subsetI)
+  qed
   then have "path E p'"
     using quot_aug_path
     using qug_path_iff_case_1_ii quot(1) by blast
   then show ?thesis
     using quot_aug_path qug_path_iff_case_1_i p_subset_s \<open>M \<subseteq> E\<close>
-    by (metis (no_types,lifting) False refine_def)
+  proof -
+    have refine_eq: "refine C M p' = p'"
+      using False by (simp add: refine_def)
+    have p'_feats: "matching_augmenting_path (quotG M) p'" "distinct p'"
+      using graph_augmenting_path_feats[OF quot_aug_path] by blast+
+    have "matching_augmenting_path M p'"
+      unfolding qug_path_iff_case_1_i[OF p_subset_s \<open>M \<subseteq> E\<close>]
+      by (rule p'_feats(1))
+    then show ?thesis
+      using \<open>path E p'\<close> p'_feats(2) refine_eq
+      by simp
+  qed
 qed
 
 theorem refine_works:
@@ -3802,8 +5084,15 @@ proof(rule ccontr)
     using edges_of_path_snoc[OF p1p2(2)]
     by auto
   moreover have "edges_of_path (v1 # p2) = {v1, hd p2} # edges_of_path p2"
-    using p1p2(3)
-    by (metis edges_of_path.simps(3) list.exhaust_sel)
+  proof (cases p2)
+    case Nil
+    then show ?thesis
+      using p1p2 by simp
+  next
+    case (Cons a p2')
+    then show ?thesis
+      by simp
+  qed
   moreover have "edges_of_path C = (edges_of_path (p1 @ [v1])) @ (edges_of_path (v1 # p2))"
     using edges_of_path_append_2[where p' = "v1 # p2"] p1p2(1)
     by auto
@@ -3812,7 +5101,49 @@ proof(rule ccontr)
     by auto
   then have i: "{last p1, v1} \<in> M \<or> {v1, hd p2} \<in> M"
     using odd_cycleD(2)[OF assms(1)] assms(2)
-    by (metis alt_list_append_1'')
+  proof -
+    have p1_ne: "p1 \<noteq> []" and p2_ne: "p2 \<noteq> []"
+      using p1p2 by auto
+    have dec: "edges_of_path C =
+                 edges_of_path p1 @ {last p1, v1} # {v1, hd p2} # edges_of_path p2"
+    proof -
+      have "edges_of_path (p1 @ v1 # p2) =
+              edges_of_path (p1 @ [hd (v1 # p2)]) @ edges_of_path (v1 # p2)"
+        by (rule edges_of_path_append_2) simp
+      then have app: "edges_of_path (p1 @ v1 # p2) =
+                        edges_of_path (p1 @ [v1]) @ edges_of_path (v1 # p2)"
+        by simp
+      have snoc: "edges_of_path (p1 @ [v1]) = edges_of_path p1 @ [{last p1, v1}]"
+        by (simp add: edges_of_path_snoc[OF p1_ne])
+      have cons: "edges_of_path (v1 # p2) = {v1, hd p2} # edges_of_path p2"
+        using p2_ne by (cases p2) auto
+      show ?thesis
+        using p1p2(1) app snoc cons by simp
+    qed
+    have alt: "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M)
+                 (edges_of_path p1 @ {last p1, v1} # {v1, hd p2} # edges_of_path p2)"
+      using assms(2) dec by simp
+    have split:
+      "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M) ({last p1, v1} # {v1, hd p2} # edges_of_path p2) \<or>
+       alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) ({last p1, v1} # {v1, hd p2} # edges_of_path p2)"
+      using alt_list_append_1[OF alt] by blast
+    show ?thesis
+    proof (rule disjE[OF split])
+      assume "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M)
+                ({last p1, v1} # {v1, hd p2} # edges_of_path p2)"
+      then have "alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) ({v1, hd p2} # edges_of_path p2)"
+        by (simp add: alt_list_step)
+      then have "{v1, hd p2} \<in> M"
+        by (simp add: alt_list_step)
+      then show ?thesis by blast
+    next
+      assume "alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M)
+                ({last p1, v1} # {v1, hd p2} # edges_of_path p2)"
+      then have "{last p1, v1} \<in> M"
+        by (simp add: alt_list_step)
+      then show ?thesis by blast
+    qed
+  qed
   have "last p1 \<in> set C" "hd p2 \<in> set C"
     using p1p2 by auto
   then have ii: "{last p1, v1} \<noteq> e" "{v1, hd p2} \<noteq> e"
@@ -3820,9 +5151,24 @@ proof(rule ccontr)
     by fastforce+
 
   show False
-    using i ii assms(4-7)
-    unfolding matching_def2 Vs_def
-    by (metis UnionI assms(3) insertI1 insert_commute insert_subset)
+  proof -
+    have v1_in_e: "v1 \<in> e"
+      using assms(6) by auto
+    have v1_Vs: "v1 \<in> Vs M"
+      using assms(3) v1_in_e by (auto simp: Vs_def)
+    have uniq: "\<exists>!e'. e' \<in> M \<and> v1 \<in> e'"
+      using assms(7)[unfolded matching_def2] v1_Vs by blast
+    from i show False
+    proof (elim disjE)
+      assume a: "{last p1, v1} \<in> M"
+      have "v1 \<in> {last p1, v1}" by simp
+      with a uniq assms(3) v1_in_e ii(1) show False by blast
+    next
+      assume a: "{v1, hd p2} \<in> M"
+      have "v1 \<in> {v1, hd p2}" by simp
+      with a uniq assms(3) v1_in_e ii(2) show False by blast
+    qed
+  qed
 qed
 
 context quot
@@ -3862,10 +5208,24 @@ qed
 lemma edge_in_graph_edge_in_quot:
   assumes "v \<in> s" "w \<notin> s" "{v, w} \<in> E" 
   shows "{v, u} \<in> quotG E "
-  using assms good_quot_map
-  apply(simp add: image_def quot_graph_def)
-  by (smt (verit, best) Collect_cong Int_insert_left_if0 Un_Int_eq(3) insertCI insert_commute 
-                        insert_def mk_disjoint_insert singleton_conv)
+proof -
+  have Pv: "P v = v"
+    using assms(1) by simp
+  have Pw: "P w = u"
+    using assms(2) by simp
+  have img: "P ` {v, w} = {v, u}"
+    using assms(1,2) Pv Pw by (simp add: insert_commute)
+  have "P ` {v, w} \<in> quot_graph P E"
+    by (rule edge_in_graph_in_quot[OF assms(3)])
+  then have in_quot: "{v, u} \<in> quot_graph P E"
+    by (simp only: img)
+  have "v \<noteq> u"
+    using assms(1) good_quot_map(1) by blast
+  then have "{v, u} \<noteq> {u}"
+    by simp
+  then show ?thesis
+    using in_quot by simp
+qed
 
 text\<open>Constructing an absrtact aumenting path from a concrete path, given that the blossom's base is
      not matched.\<close>
@@ -3935,10 +5295,17 @@ proof-
           by auto
         then have "path E (butlast p1 @ (last p1 # w # []))"
           using aug_path path_pref *
-          by metis
+          proof -
+            have "path E ((p1 @ [w]) @ p2)"
+              using aug_path \<open>p = (p1 @ [w]) @ p2\<close> by simp
+            then have "path E (p1 @ [w])"
+              using path_pref by blast
+            then show ?thesis
+              using * by simp
+          qed
         then show ?thesis
           using path_adj_verts_edge
-          by metis
+          by (blast intro: path_adj_verts_edge)
       qed
       ultimately show ?thesis 
         apply(intro edge_in_graph_edge_in_quot[OF last_p1_in_s])
@@ -4017,19 +5384,58 @@ proof-
       have "{last p1, x} \<noteq> {hd p3 , x}" if "p1 \<noteq> []"
       proof-
         have "last p1 \<noteq> hd p3"
-          using aug_path(2) wx(1) that p3_nempty
-          by (metis IntI distinct_append empty_iff last_in_set list.distinct(1) list.sel(3) list.set_sel(1) list.set_sel(2))
+        proof (rule notI)
+          assume eq: "last p1 = hd p3"
+          have dist: "distinct (p1 @ x # p3)"
+            using aug_path(2) wx(1) by simp
+          have disj: "set p1 \<inter> set (x # p3) = {}"
+            using dist distinct_append[of p1 "x # p3"] by blast
+          have l1: "last p1 \<in> set p1"
+            using that by (rule last_in_set)
+          have h1: "hd p3 \<in> set p3"
+            using p3_nempty by (rule hd_in_set)
+          have "last p1 \<in> set (x # p3)"
+            using eq h1 by simp
+          with l1 disj show False
+            by blast
+        qed
         then show ?thesis
           by (auto simp add: doubleton_eq_iff)
       qed
       then have hdp3_x_nin_M: "{x, hd p3} \<notin> M"
         using matching(1)
         unfolding Vs_def matching_def2
-        by (metis alt_list_p1_u insert_commute last_rev p3_nempty p3_subset_s rev_is_Nil_conv set_rev wx(2))
+      proof -
+        have rev_p3_nempty: "rev p3 \<noteq> []"
+          using p3_nempty by simp
+        have rev_p3_subset_s: "set (rev p3) \<subseteq> s"
+          using p3_subset_s by simp
+        have last_rev_p3: "last (rev p3) = hd p3"
+          by (simp add: last_rev)
+        show ?thesis
+        proof (rule notI)
+          assume x_hd_in_M: "{x, hd p3} \<in> M"
+          have eq: "{last (rev p3), x} = {x, hd p3}"
+            by (simp add: last_rev_p3 insert_commute)
+          have inM: "{last (rev p3), x} \<in> M"
+            using x_hd_in_M by (simp add: eq)
+          show False
+            by (rule alt_list_p1_u[OF rev_p3_nempty refl wx(2) rev_p3_subset_s inM])
+        qed
+      qed
       have "edges_of_path p = edges_of_path (p1  @ [x])@ edges_of_path (x # p3)"
-        unfolding wx(1)
-        using edges_of_path_append_2[where p' = "x # p3"]
-        by (metis list.distinct(1) list.sel(1))
+      proof -
+        have ne: "x # p3 \<noteq> []"
+          by simp
+        have "edges_of_path (p1 @ x # p3)
+                = edges_of_path (p1 @ [hd (x # p3)]) @ edges_of_path (x # p3)"
+          by (rule edges_of_path_append_2[OF ne])
+        then have "edges_of_path (p1 @ x # p3)
+                = edges_of_path (p1 @ [x]) @ edges_of_path (x # p3)"
+          by simp
+        then show ?thesis
+          unfolding wx(1) .
+      qed
       then have "alt_path M (x # p3) \<or> 
                 alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) (edges_of_path (x # p3))"
         apply(intro conjunct2[OF alt_list_append_1] )
@@ -4053,7 +5459,21 @@ proof-
         then have "{u, hd p3} \<in> quotG M" by simp
         then have "\<exists>v. {v, hd p3} \<in> M \<and> v \<notin> s"
           using hd_p3_in_s edge_in_quotG_2'_doubleton graph matching(2)
-          by (smt dblton_graphE Diff_eq_empty_iff Diff_iff empty_iff insert_commute)
+        proof -
+          have uinq: "{u, hd p3} \<in> quotG M"
+            by fact
+          have "\<exists>w. {hd p3, w} \<in> M \<and> w \<notin> s"
+            by (rule edge_in_quotG_2'_doubleton[OF uinq hd_p3_in_s matching(2)])
+          then obtain w where w1: "{hd p3, w} \<in> M" and w2: "w \<notin> s"
+            by blast
+          show ?thesis
+          proof (intro exI[of _ w] conjI)
+            show "{w, hd p3} \<in> M"
+              using w1 by (simp add: insert_commute)
+            show "w \<notin> s"
+              using w2 .
+          qed
+        qed
         moreover have "v \<in> set C" if "v \<in> Vs E" "v \<notin> s" for v
           using that quot(1)
           by fastforce
@@ -4096,7 +5516,7 @@ proof-
     proof-
       have "path E p1"
         using p1p2x(1) aug_path(2) path_pref
-        by metis
+        by blast
       then show ?thesis
         using quot p1p2x(3)
         using mem_path_Vs by fastforce
@@ -4104,8 +5524,16 @@ proof-
     have p2_subset_s[simp]: "set p2 \<subseteq> s"
     proof-
       have "path E p2"
-        using p1p2x(1) aug_path(2) path_suff
-        by (metis list.sel(3) tl_path_is_path)
+      proof -
+        have "path E (p1 @ x # p2)"
+          using aug_path(2) p1p2x(1) by simp
+        then have "path E (x # p2)"
+          by (rule path_suff)
+        then have "path E (tl (x # p2))"
+          by (rule tl_path_is_path)
+        then show "path E p2"
+          by simp
+      qed
       then show ?thesis
         using quot p1p2x(4)
         using mem_path_Vs by fastforce
@@ -4139,8 +5567,23 @@ proof-
         moreover have "last (u # p2) \<notin> Vs (quotG M)"
           using p1p2x(1) matching_augmenting_path_feats(4)[OF aug_path(1)] p2_nempty
             \<open>M \<subseteq> E\<close>
-          by (metis (no_types,lifting) last_ConsR last_in_set p1_empty p2_subset_s self_append_conv2 
-              subsetCE vert_in_graph_iff_in_quot_diff_u)
+          proof -
+            have last_p2_in_s: "last p2 \<in> s"
+              using p2_nempty p2_subset_s by (simp add: subset_iff)
+            have p_eq: "p = x # p2"
+              using p1p2x(1) p1_empty by simp
+            have last_p_eq_last_p2: "last p = last p2"
+              using p_eq p2_nempty by simp
+            have last_p_nin_M: "last p \<notin> Vs M"
+              using matching_augmenting_path_feats(4)[OF aug_path(1)] .
+            have last_p2_nin_M: "last p2 \<notin> Vs M"
+              using last_p_nin_M last_p_eq_last_p2 by simp
+            have last_p2_nin_quotM: "last p2 \<notin> Vs (quotG M)"
+              using vert_in_graph_iff_in_quot_diff_u[OF last_p2_in_s \<open>M \<subseteq> E\<close>] last_p2_nin_M
+              by simp
+            show "last (u # p2) \<notin> Vs (quotG M)"
+              using last_p2_nin_quotM p2_nempty by simp
+          qed
         moreover have "hd (u # p2) \<notin> Vs (quotG M)"
           apply simp
           by(rule not_in_quot_matching_not_in_matching_2[OF matching(1,2) cycle quot(1) aug_path(5)])
@@ -4171,8 +5614,28 @@ proof-
         moreover have "last (u # (rev p1)) \<notin> Vs (quotG M)"
           using p1p2x(1) matching_augmenting_path_feats(3)[OF aug_path(1)] p1_nempty
             \<open>M \<subseteq> E\<close>
-          by (metis (no_types,lifting) hd_append2 hd_in_set last.simps last_rev p1_subset_s 
-              rev_is_Nil_conv set_rev_mp vert_in_graph_iff_in_quot_diff_u)
+          proof -
+            have p_eq: "p = p1 @ [x]"
+              using p1p2x(1) p2_empty by simp
+            have hd_p1_eq_hd_p: "hd p1 = hd p"
+              using p1_nempty p_eq by (simp add: hd_append2)
+            have hd_p1_in_s: "hd p1 \<in> s"
+              using p1_nempty p1_subset_s by (blast intro: subsetD hd_in_set)
+            have hd_p_notin_M: "hd p \<notin> Vs M"
+              using matching_augmenting_path_feats(3)[OF aug_path(1)] .
+            have hd_p1_notin_M: "hd p1 \<notin> Vs M"
+              using hd_p1_eq_hd_p hd_p_notin_M by simp
+            have hd_p1_notin_quotM: "hd p1 \<notin> Vs (quotG M)"
+              using vert_in_graph_iff_in_quot_diff_u[OF hd_p1_in_s \<open>M \<subseteq> E\<close>] hd_p1_notin_M
+              by simp
+            have rev_p1_nempty: "rev p1 \<noteq> []"
+              using p1_nempty by simp
+            have last_rev_p1: "last (rev p1) = hd p1"
+              using p1_nempty by (simp add: last_rev)
+            thus "last (u # (rev p1)) \<notin> Vs (quotG M)"
+              using rev_p1_nempty last_rev_p1 hd_p1_notin_quotM
+              by simp
+          qed
         moreover have "length (u # (rev p1)) \<ge> 2"
           by (auto simp add: leI)
         ultimately show ?thesis
@@ -4201,13 +5664,23 @@ proof-
               by (auto simp add: neq_Nil_conv simp del: p2_nempty)
             show ?thesis
               using matching_augmenting_path_feats(2)[OF aug_path(1), unfolded rw1 rw2 rw3]
-              by (metis (no_types, lifting) alt_list_append_1' alt_list_step append_is_Nil_conv last_snoc list.simps(3) p1_x_nin_M)
+            proof -
+              have alt_fact: "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M)
+                    (edges_of_path p1 @ {last p1, x} # {hd p2, x} # edges_of_path p2)"
+                using matching_augmenting_path_feats(2)[OF aug_path(1), unfolded rw1 rw2 rw3]
+                by simp
+              have "{hd p2, x} \<in> M"
+                using alt_list_append_1''[OF alt_fact] p1_x_nin_M
+                by blast
+              then show ?thesis
+                using p1_x_nin_M by blast
+            qed
           qed
           have False
             apply(rule alt_list_p1_u[of "rev p2" "rev p" x "rev p1"])
             using hdp2_x_in_M by (simp add: last_rev)+
           then show ?thesis
-            by metis
+            by blast
         qed
       qed
     qed
@@ -4224,8 +5697,8 @@ proof-
     have p1_subset_s[simp]: "set p1 \<subseteq> s"
     proof-
       have "path E p1"
-        using wx(1) aug_path(2) path_pref
-        by metis
+        using path_pref[of E p1 "w # p2 @ x # p3"] wx(1) aug_path(2)
+        by blast
       then show ?thesis
         using quot wx(5)
         using mem_path_Vs by fastforce
@@ -4234,7 +5707,16 @@ proof-
     proof-
       have "path E p3"
         using wx(1) aug_path(2) path_suff
-        by (metis list.sel(3) tl_path_is_path)
+      proof -
+        have "path E ((p1 @ w # p2) @ x # p3)"
+          using aug_path(2) wx(1) by simp
+        then have "path E (x # p3)"
+          by (rule path_suff)
+        then have "path E (tl (x # p3))"
+          using tl_path_is_path by blast
+        then show "path E p3"
+          by simp
+      qed
       then show ?thesis
         using quot wx(6)
         using mem_path_Vs by fastforce
@@ -4248,9 +5730,16 @@ proof-
       for p1 w p2 x p3 p
     proof-
       have "edges_of_path p = edges_of_path (p1 @ w # p2 @ [x])@ edges_of_path (x # p3)"
-        unfolding wx(1)
-        using edges_of_path_append_2[where p' = "x # p3"]
-        by (metis append_Cons append_assoc list.distinct(1) list.sel(1))
+      proof -
+        have "edges_of_path (p1 @ w # p2 @ x # p3) =
+              edges_of_path ((p1 @ w # p2) @ (x # p3))"
+          by simp
+        also have "\<dots> = edges_of_path ((p1 @ w # p2) @ [hd (x # p3)]) @ edges_of_path (x # p3)"
+          by (rule edges_of_path_append_2) simp
+        also have "\<dots> = edges_of_path (p1 @ w # p2 @ [x]) @ edges_of_path (x # p3)"
+          by simp
+        finally show ?thesis unfolding wx(1) .
+      qed
       then have "alt_path M (x # p3) \<or> 
                 alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) (edges_of_path (x # p3))"
         apply(intro conjunct2[OF alt_list_append_1] )
@@ -4275,7 +5764,12 @@ proof-
         then have "{u, hd p3} \<in> quotG M" by simp
         then have "\<exists>v. {v, hd p3} \<in> M \<and> v \<notin> s"
           using hd_p3_in_s edge_in_quotG_2'_doubleton graph matching(2)
-          by (smt dblton_graphE Diff_eq_empty_iff Diff_iff empty_iff insert_commute)
+        proof -
+          obtain w where w: "{hd p3, w} \<in> M" "w \<notin> s"
+            using edge_in_quotG_2'_doubleton[OF \<open>{u, hd p3} \<in> quotG M\<close> hd_p3_in_s matching(2)]
+            by blast
+          then show ?thesis by (auto simp: insert_commute)
+        qed
         moreover have "v \<in> set C" if "v \<in> Vs E" "v \<notin> s" for v
           using that quot(1)
           by fastforce
@@ -4339,8 +5833,21 @@ proof-
           by auto
         then show False
           using w_nin_M wx(2,3,4) in_odd_cycle_in_M[OF _ cycle]
-          by metis
+        proof(cases "w = last C")
+          case True
+          then have "x \<noteq> last C"
+            using wx(4) by force
+          then have "x \<in> Vs M"
+            using wx(3) in_odd_cycle_in_M[OF _ cycle] by blast
+          then show False
+            using \<open>x \<notin> Vs M\<close> by blast
+        next
+          case False
+          then show False
+            using w_nin_M wx(2) in_odd_cycle_in_M[OF _ cycle] by blast
+        qed
       qed
+
       have "{x, hd p3} \<notin> M"
         using x_hdp3_nin_M[OF w_nin_M p3_nempty wx(2,3,4,6)] .
       then have "alt_path (quotG M) (u # p3)"
@@ -4358,9 +5865,22 @@ proof-
       moreover have "last (u # p3) \<notin> Vs (quotG M)"
         using wx(1) matching_augmenting_path_feats(4)[OF aug_path(1)] p3_nempty
           \<open>M \<subseteq> E\<close>
-        by (metis (no_types, lifting) append_is_Nil_conv calculation(2) calculation(4) last_ConsR
-            last_appendR last_in_set list.discI list.sel(1) mem_path_Vs neq_u_notin_quotG
-            vert_in_graph_iff_in_quot_diff_u)
+      proof -
+        have p_eq: "p = (p1 @ w # p2 @ [x]) @ p3"
+          using wx(1) by simp
+        have last_p_eq: "last p = last p3"
+          using p_eq p3_nempty by (simp add: last_append)
+        have "last p \<notin> Vs M"
+          using matching_augmenting_path_feats(4)[OF aug_path(1)] .
+        hence last_p3_nin_M: "last p3 \<notin> Vs M"
+          using last_p_eq by simp
+        have "last p3 \<in> s"
+          using p3_nempty p3_subset_s last_in_set by blast
+        hence "last p3 \<notin> Vs (quotG M)"
+          using last_p3_nin_M vert_in_graph_iff_in_quot_diff_u \<open>M \<subseteq> E\<close> by blast
+        thus "last (u # p3) \<notin> Vs (quotG M)"
+          using p3_nempty by simp
+      qed
       moreover have "length (u # p3) \<ge> 2"
         using p3_nempty
         by (auto simp add: neq_Nil_conv)
@@ -4393,8 +5913,27 @@ proof-
           by(rule not_in_quot_matching_not_in_matching_2[OF matching(1,2) cycle quot(1) aug_path(5)])
         moreover have "last (u # (rev p1)) \<notin> Vs (quotG M)"
           using wx(1) matching_augmenting_path_feats(3)[OF aug_path(1)] p1_nempty \<open>M \<subseteq> E\<close>
-          by (metis (no_types,lifting) hd_append2 last_ConsR last_rev list.set_sel(1) p1_subset_s
-              rev_p1_nempty subsetCE vert_in_graph_iff_in_quot_diff_u)
+          proof -
+            have hd_p_eq: "hd p = hd p1"
+              using wx(1) p1_nempty hd_append2
+              by simp
+            have hd_p1_nin_M: "hd p1 \<notin> Vs M"
+              using matching_augmenting_path_feats(3)[OF aug_path(1)] hd_p_eq
+              by simp
+            have hd_p1_in_s: "hd p1 \<in> s"
+              using hd_in_set[OF p1_nempty] p1_subset_s
+              by blast
+            have hd_p1_nin_quotM: "hd p1 \<notin> Vs (quotG M)"
+              using vert_in_graph_iff_in_quot_diff_u[OF hd_p1_in_s matching(2)] hd_p1_nin_M
+              by simp
+            have rev_p1_nempty: "rev p1 \<noteq> []"
+              using p1_nempty by simp
+            have last_eq: "last (u # rev p1) = hd p1"
+              using p1_nempty rev_p1_nempty
+              by (simp add: last_rev)
+            show "last (u # rev p1) \<notin> Vs (quotG M)"
+              using last_eq hd_p1_nin_quotM by simp
+          qed
         moreover have "length (u # (rev p1)) \<ge> 2"
           by (simp add: Suc_leI)
         ultimately show ?thesis
@@ -4479,17 +6018,70 @@ proof(rule ccontr)
     unfolding Vs_def
     by auto 
   ultimately obtain qe' where qe': "v \<in> qe'" "qe \<noteq> qe'" "qe' \<in> quotG M"
-    by (metis (no_types,lifting))
+    by blast
   show False
   proof(cases "v \<in> s")
     text\<open>if v in s, then due to the way the quot mapping works, and since qe, qe' in quotG M,
       we will have two different matched edges in M that both include M. This leads to a
       contradiction.\<close>
     case True
-    then obtain e e' where e: "v \<in> e" "v \<in> e'" "e \<in> M" "e' \<in> M" "e \<noteq> e'"
-      using qe qe' quot_edge_inter_s[OF qe(2) \<open>M\<subseteq>E\<close>] quot_edge_inter_s[OF qe'(3) \<open>M\<subseteq> E\<close>]
-            edge_in_quot_in_graph_1'[OF _ _ \<open>M \<subseteq> E\<close>] edge_in_quot_in_graph_2'' u_nin_edge_in_quot
-      by (smt (verit, best) DiffD1 Int_iff assms(3) subset_iff)
+    have ex_ee': "\<exists>e e'. v \<in> e \<and> v \<in> e' \<and> e \<in> M \<and> e' \<in> M \<and> e \<noteq> e'"
+    proof -
+      note v_in_s = True
+      have quotG_to_quot_graph: "\<And>f. f \<in> quotG M \<Longrightarrow> f \<in> quot_graph P M"
+        by auto
+      have find_edge: "\<exists>e. e \<in> M \<and> v \<in> e \<and> P ` e = f" if f_quot: "f \<in> quotG M" and v_in_f: "v \<in> f" for f
+      proof (cases "u \<in> f")
+        case True
+        then have u_in_f: "u \<in> f" .
+        obtain e1 w1 where e1: "e1 \<in> M" "P ` e1 = f" "w1 \<notin> s" "w1 \<in> e1" "f \<inter> s = e1 \<inter> s"
+          using edge_in_quot_in_graph_2''[OF f_quot u_in_f \<open>M \<subseteq> E\<close>]
+          by blast
+        have "v \<in> f \<inter> s"
+          using v_in_f v_in_s by blast
+        then have "v \<in> e1"
+          using e1(5) by blast
+        then show ?thesis
+          using e1(1,2) by blast
+      next
+        case False
+        then have u_nin_f: "u \<notin> f" .
+        have f_sub_s: "f \<subseteq> s"
+          using u_nin_edge_in_quot[OF u_nin_f f_quot] .
+        have f_in_M: "f \<in> M"
+          using edge_in_quot_in_graph_1'[OF quotG_to_quot_graph[OF f_quot] f_sub_s \<open>M \<subseteq> E\<close>] .
+        have Pf_eq: "P ` f = f"
+        proof -
+          have "P ` f = (\<lambda>x. x) ` f"
+            by (rule image_cong[OF refl]) (use f_sub_s in auto)
+          then show ?thesis
+            by simp
+        qed
+        then show ?thesis
+          using f_in_M v_in_f by blast
+      qed
+      obtain e0 where e0_img: "e0 \<in> M" "v \<in> e0" "P ` e0 = qe"
+        using find_edge[OF qe(2) qe(1)] by blast
+      obtain e0' where e0'_img: "e0' \<in> M" "v \<in> e0'" "P ` e0' = qe'"
+        using find_edge[OF qe'(3) qe'(1)] by blast
+      have "e0 \<noteq> e0'"
+      proof
+        assume e_eq: "e0 = e0'"
+        have "qe = P ` e0"
+          using e0_img(3) by simp
+        also have "\<dots> = P ` e0'"
+          using e_eq by simp
+        also have "\<dots> = qe'"
+          using e0'_img(3) by simp
+        finally have "qe = qe'" .
+        then show False
+          using qe'(2) by simp
+      qed
+      then show ?thesis
+        using e0_img e0'_img by blast
+    qed
+    obtain e e' where e: "v \<in> e" "v \<in> e'" "e \<in> M" "e' \<in> M" "e \<noteq> e'"
+      using ex_ee' by blast
     moreover have "v \<in> Vs M"
       using True \<open>M\<subseteq>E\<close>
       by (simp add: v(1) vert_in_graph_iff_in_quot_diff_u)
@@ -4506,7 +6098,80 @@ proof(rule ccontr)
     moreover obtain w x where wx: "w \<noteq> x" "w \<in> qe" "w \<noteq> u" "w \<in> s" "x \<in> qe'" "x \<noteq> u" "x \<in> s"
       using qe qe'
       unfolding quot_graph_def image_def
-      by (auto; metis (no_types, lifting) calculation good_quot_map(1))
+    proof -
+      have qe_in_quot: "qe \<in> quot_graph P M" and qe_ne_u: "qe \<noteq> {u}"
+        using qe(2) by auto
+      have qe'_in_quot: "qe' \<in> quot_graph P M" and qe'_ne_u: "qe' \<noteq> {u}"
+        using qe'(3) by auto
+      obtain e where e_mem: "e \<in> M" and qe_eq: "qe = P ` e"
+        using qe_in_quot unfolding quot_graph_def by auto
+      obtain e' where e'_mem: "e' \<in> M" and qe'_eq: "qe' = P ` e'"
+        using qe'_in_quot unfolding quot_graph_def by auto
+      have e_in_E: "e \<in> E" using e_mem \<open>M \<subseteq> E\<close> by auto
+      have e'_in_E: "e' \<in> E" using e'_mem \<open>M \<subseteq> E\<close> by auto
+      obtain a b where ab_eq: "e = {a, b}" and ab_neq: "a \<noteq> b"
+        using dblton_E e_in_E by (auto elim: dblton_graphE)
+      obtain a' b' where ab'_eq: "e' = {a', b'}" and ab'_neq: "a' \<noteq> b'"
+        using dblton_E e'_in_E by (auto elim: dblton_graphE)
+      have u_in_qe: "u \<in> qe"
+        using qe(1) \<open>v = u\<close> by simp
+      have u_in_qe': "u \<in> qe'"
+        using qe'(1) \<open>v = u\<close> by simp
+      have witness: "\<exists>w. P ` e0 = {u, w} \<and> w \<noteq> u \<and> w \<in> s"
+        if e0_eq: "e0 = {a0, b0}" and u_mem: "u \<in> P ` e0" and ne_u: "P ` e0 \<noteq> {u}"
+        for e0 a0 b0
+      proof -
+        have im_eq: "P ` e0 = {P a0, P b0}"
+          using e0_eq by simp
+        have u_in: "u = P a0 \<or> u = P b0"
+          using u_mem im_eq by auto
+        show ?thesis
+        proof (cases "P a0 = u")
+          case True
+          have Pb0_ne_u: "P b0 \<noteq> u"
+          proof
+            assume "P b0 = u"
+            with True have "P ` e0 = {u}" using im_eq by auto
+            with ne_u show False by simp
+          qed
+          moreover have "P b0 \<in> s"
+            using Pb0_ne_u by (auto split: if_splits)
+          ultimately show ?thesis
+            using True im_eq by (intro exI[of _ "P b0"]) auto
+        next
+          case False
+          then have Pb0_eq_u: "P b0 = u"
+            using u_in by auto
+          moreover have "P a0 \<in> s"
+            using False by (auto split: if_splits)
+          ultimately show ?thesis
+            using False im_eq by fastforce
+        qed
+      qed
+      have u_in_Pe: "u \<in> P ` e" using u_in_qe qe_eq by simp
+      have Pe_ne_u: "P ` e \<noteq> {u}" using qe_ne_u qe_eq by simp
+      have u_in_Pe': "u \<in> P ` e'" using u_in_qe' qe'_eq by simp
+      have Pe'_ne_u: "P ` e' \<noteq> {u}" using qe'_ne_u qe'_eq by simp
+      obtain w where w_char: "P ` e = {u, w}" and w_ne_u: "w \<noteq> u" and w_in_s: "w \<in> s"
+        using witness[OF ab_eq u_in_Pe Pe_ne_u] by auto
+      obtain x where x_char: "P ` e' = {u, x}" and x_ne_u: "x \<noteq> u" and x_in_s: "x \<in> s"
+        using witness[OF ab'_eq u_in_Pe' Pe'_ne_u] by auto
+      have qe_char: "qe = {u, w}"
+        using qe_eq w_char by simp
+      have qe'_char: "qe' = {u, x}"
+        using qe'_eq x_char by simp
+      have w_in_qe: "w \<in> qe" using qe_char by simp
+      have x_in_qe': "x \<in> qe'" using qe'_char by simp
+      have w_ne_x: "w \<noteq> x"
+      proof
+        assume "w = x"
+        with qe_char qe'_char have "qe = qe'" by simp
+        with qe'(2) show False by simp
+      qed
+      show thesis
+        using that[of w x] w_ne_x w_in_qe w_ne_u w_in_s x_in_qe' x_ne_u x_in_s
+        by blast
+    qed
     ultimately obtain e e' v1 v2 where ee': "e \<in> M" "e' \<in> M" "w \<in> e" "x \<in> e'" "v1 \<in> e" "v2 \<in> e'"
                                             "v1 \<notin> s" "v2 \<notin> s" "e \<noteq> e'"
       using edge_in_quot_in_graph_2''[OF qe(2)] qe(1) edge_in_quot_in_graph_2''[OF qe'(3)] qe'(1,2)
@@ -4574,7 +6239,24 @@ next
     case False
     have "P ` e \<noteq> {u}"
       using False good_quot_map
-      by (simp add: image_def set_eq_iff; metis)
+    proof -
+      show ?thesis
+      proof
+        assume eq: "P ` e = {u}"
+        from False obtain v where v_in_e: "v \<in> e" and v_in_s: "v \<in> s"
+          by auto
+        have "P v \<in> P ` e"
+          using v_in_e by auto
+        with eq have "P v = u"
+          by simp
+        moreover have "P v = v"
+          using v_in_s by simp
+        ultimately have "v = u"
+          by simp
+        with v_in_s good_quot_map(1) show False
+          by simp
+      qed
+    qed
     then have "(quotG (insert e E')) =  insert (P ` e) (quotG E')"
       by (auto simp add: quot_graph_def)
     moreover have "P ` e \<notin> (quotG E')"
@@ -4593,7 +6275,64 @@ next
         by blast
       then have "\<forall>e'\<in>E'. P ` e \<noteq> P ` e'"
         using True False good_quot_map insert(2)
-        by (auto simp add: image_def set_eq_iff; metis)
+      proof -
+        have dichot: "\<forall>e'\<in>E'. (\<forall>v\<in>e'. v \<in> s) \<or> (\<forall>v\<in>e'. v \<notin> s)"
+        proof -
+          have e_in_s: "\<exists>v\<in>e. v \<in> s"
+            using False by blast
+          have "e = dume"
+            using True e_in_s insert(5) by auto
+          moreover have "\<forall>e'\<in>E'. e \<noteq> e'"
+            using insert(2) by auto
+          ultimately show ?thesis
+            using insert(5) by blast
+        qed
+        show "\<forall>e'\<in>E'. P ` e \<noteq> P ` e'"
+        proof
+          fix e'
+          assume e'_E': "e' \<in> E'"
+          show "P ` e \<noteq> P ` e'"
+          proof
+            assume eq: "P ` e = P ` e'"
+            from dichot e'_E' have "(\<forall>v\<in>e'. v \<in> s) \<or> (\<forall>v\<in>e'. v \<notin> s)"
+              by blast
+            then show False
+            proof
+              assume all_in_s: "\<forall>v\<in>e'. v \<in> s"
+              obtain v0 where v0: "v0 \<in> e" "v0 \<notin> s"
+                using True by blast
+              have u_in_Pe: "u \<in> P ` e"
+                using v0 by (force simp: image_iff)
+              then have u_in_Pe': "u \<in> P ` e'"
+                using eq by blast
+              obtain w where w: "w \<in> e'" "P w = u"
+                using u_in_Pe' by (auto simp: image_iff)
+              have w_in_s: "w \<in> s"
+                using w(1) all_in_s by blast
+              then have "P w = w" by simp
+              with w(2) have "w = u" by simp
+              with w_in_s have "u \<in> s" by simp
+              with good_quot_map(1) show False by simp
+            next
+              assume all_notin_s: "\<forall>v\<in>e'. v \<notin> s"
+              obtain v1 where v1: "v1 \<in> e" "v1 \<in> s"
+                using False by blast
+              have v1_in_Pe: "v1 \<in> P ` e"
+                using v1 by (force simp: image_iff)
+              then have v1_in_Pe': "v1 \<in> P ` e'"
+                using eq by blast
+              obtain w where w: "w \<in> e'" "P w = v1"
+                using v1_in_Pe' by (auto simp: image_iff)
+              have w_notin_s: "w \<notin> s"
+                using w(1) all_notin_s by blast
+              then have "P w = u" by simp
+              with w(2) have "v1 = u" by simp
+              with v1(2) have "u \<in> s" by simp
+              with good_quot_map(1) show False by simp
+            qed
+          qed
+        qed
+      qed
       then show ?thesis
         unfolding quot_graph_def
         by auto
@@ -4604,7 +6343,39 @@ next
         by auto
       ultimately have "\<forall>e'\<in>E'. P ` e \<noteq> P ` e'"
         using good_quot_map insert(2)
-        by (simp add: image_def set_eq_iff; metis)
+        proof (intro ballI)
+          fix e'
+          assume e'_E: "e' \<in> E'"
+          show "P ` e \<noteq> P ` e'"
+          proof
+            assume eq: "P ` e = P ` e'"
+            have e_sub_s: "e \<subseteq> s"
+              using F2 by auto
+            have Pe: "P ` e = e"
+              using e_sub_s by (auto split: if_splits)
+            have e'_sub_s: "e' \<subseteq> s"
+            proof
+              fix w
+              assume w_e: "w \<in> e'"
+              then have "P w \<in> P ` e'"
+                by simp
+              then have "P w \<in> P ` e"
+                using eq by simp
+              then have "P w \<in> e"
+                using Pe by (auto split: if_splits)
+              with e_sub_s have "P w \<in> s"
+                by auto
+              then show "w \<in> s"
+                using good_quot_map(1) by (auto split: if_splits)
+            qed
+            have "P ` e' = e'"
+              using e'_sub_s by (auto split: if_splits)
+            with Pe eq have "e = e'"
+              by simp
+            with insert(2) show False
+              using e'_E by auto
+          qed
+        qed
       then show ?thesis
         unfolding quot_graph_def
         by auto
@@ -4677,8 +6448,7 @@ proof(induction "length p" arbitrary: p M rule: less_induct)
           ultimately show False
             using less.prems(2)
             unfolding matching_def2 Vs_def
-            apply simp
-            by (metis (full_types) insertI1 insert_commute)
+            by (fastforce simp: insert_commute)
         qed
         have "matching ((M - {{a'', a'''}}) \<oplus> set (edges_of_path (a''' # p''')))"
           apply (intro less)
@@ -4693,8 +6463,37 @@ proof(induction "length p" arbitrary: p M rule: less_induct)
               by (auto simp add: alt_list_step)
           qed
           subgoal using less
-            apply (simp add: alt_list_step matching_def2 Vs_def)
-            by (metis DiffD1 DiffD2 singleton_iff)
+            proof (unfold matching_def2, intro ballI)
+              fix v
+              assume v_in_Vs: "v \<in> Vs (M - {{a'', a'''}})"
+              then obtain e0 where e0_in: "e0 \<in> M - {{a'', a'''}}" and v_in_e0: "v \<in> e0"
+                by (auto simp: Vs_def)
+              have e0_in_M: "e0 \<in> M"
+                using e0_in by blast
+              have v_in_VsM: "v \<in> Vs M"
+                using v_in_e0 e0_in_M by (auto simp: Vs_def)
+              have "\<exists>!e\<in>M. v \<in> e"
+                using less.prems(2)[unfolded matching_def2] v_in_VsM by blast
+              then obtain e where e_in_M: "e \<in> M" and v_in_e: "v \<in> e"
+                and e_unique: "\<forall>x\<in>M. v \<in> x \<longrightarrow> x = e"
+                by auto
+              have e0_eq_e: "e0 = e"
+                using e_unique e0_in_M v_in_e0 by blast
+              show "\<exists>!e\<in>M - {{a'', a'''}}. v \<in> e"
+              proof (rule ex1I[of _ e0])
+                show "e0 \<in> M - {{a'', a'''}} \<and> v \<in> e0"
+                  using e0_in v_in_e0 by blast
+              next
+                fix x
+                assume "x \<in> M - {{a'', a'''}} \<and> v \<in> x"
+                then have "x \<in> M" "v \<in> x"
+                  by blast+
+                then have "x = e"
+                  using e_unique by blast
+                then show "x = e0"
+                  using e0_eq_e by simp
+              qed
+            qed
           subgoal using a'''nin by simp
           subgoal proof-
             have "last (edges_of_path (a''' # p''')) \<noteq> {a'', a'''}" if "2 \<le> length (a''' # p''')"
@@ -4782,8 +6581,15 @@ proof(induction "length p" arbitrary: p M rule: less_induct)
             case False
             moreover have False if "e \<in> M"
               using less.prems(2) False e(2) that a''a'''_in_both(1)
-              apply (simp add: matching_def2 Vs_def)
-              by (metis insertI1)
+            proof -
+              have a''_in_Vs: "a'' \<in> Vs M"
+                using that e(2) by (auto simp: Vs_def)
+              have "e = {a'', a'''}"
+                using less.prems(2)[unfolded matching_def2] a''_in_Vs that e(2) a''a'''_in_both(1)
+                by blast
+              then show False
+                using False by simp
+            qed
             moreover have False if "e \<in> set (edges_of_path p)"
             proof-
               have "e \<in> set (edges_of_path p'')"
@@ -4801,12 +6607,16 @@ proof(induction "length p" arbitrary: p M rule: less_induct)
               by auto
           qed
         qed
-        moreover have "insert {a', a''} ((M \<oplus> set (edges_of_path p)) - {{a', a''}}) = ((M \<oplus> set (edges_of_path p)))"
+        note D_facts = calculation this
+        have disj: "{a', a''} \<inter> Vs ((M \<oplus> set (edges_of_path p)) - {{a', a''}}) = {}"
+          using D_facts by auto
+        have match_ins: "matching (insert {a', a''} ((M \<oplus> set (edges_of_path p)) - {{a', a''}}))"
+          using disj D_facts(1) by (rule matching_insert)
+        have eq_ins: "insert {a', a''} ((M \<oplus> set (edges_of_path p)) - {{a', a''}}) = (M \<oplus> set (edges_of_path p))"
           using less.prems(3) Vs_def
-          by(auto simp: symmetric_diff_def)
-        ultimately show ?thesis
-          using matching_insert
-          by (metis Diff_disjoint Diff_insert_absorb insert_disjoint(1))
+          by (auto simp: symmetric_diff_def)
+        show ?thesis
+          using match_ins eq_ins by simp
       qed
     qed
   qed
@@ -4931,10 +6741,41 @@ proof(rule dblton_graphI, goal_cases)
       case False
       then have False
         using \<open>dblton_graph M\<close> \<open>M\<subseteq>E\<close> 1 good_quot_map dblton_E
-        apply(simp add: image_def)
-        by (metis (no_types, lifting) "1" Undirected_Set_Graphs.dblton_graphE \<open>dblton_graph M\<close> 
-                  doubleton_eq_iff edge_in_quot_in_graph_1' qtuoe_eq_v singleton_iff 
-                  singleton_insert_inj_eq' u_nin_edge_in_quot)+
+        proof -
+          have "quote \<in> quot_graph P M"
+            using "1" by auto
+          then obtain e where e_M: "e \<in> M" and quote_eq: "quote = P ` e"
+            by (auto simp: quot_graph_def)
+          have "\<exists>w1 w2. e = {w1, w2} \<and> w1 \<noteq> w2"
+            using \<open>dblton_graph M\<close> e_M by (blast elim: Undirected_Set_Graphs.dblton_graphE)
+          then obtain w1 w2 where e_eq: "e = {w1, w2}" and w1_neq_w2: "w1 \<noteq> w2"
+            by blast
+          have quote_eq2: "quote = {P w1, P w2}"
+            using quote_eq e_eq by simp
+          have Pw1_eq_v: "P w1 = v" and Pw2_eq_v: "P w2 = v"
+            using quote_eq2 v by auto
+          consider (c1) "w1 \<noteq> v" | (c2) "w2 \<noteq> v"
+            using w1_neq_w2 by blast
+          then have "\<exists>w. w \<noteq> v \<and> P w = v"
+          proof cases
+            case c1
+            then show ?thesis using Pw1_eq_v by blast
+          next
+            case c2
+            then show ?thesis using Pw2_eq_v by blast
+          qed
+          then obtain w where w_ne_v: "w \<noteq> v" and Pw_eq_v: "P w = v"
+            by blast
+          have "w \<notin> s"
+          proof
+            assume "w \<in> s"
+            then have "P w = w" by simp
+            with Pw_eq_v w_ne_v show False by simp
+          qed
+          then have "P w = u" by simp
+          with Pw_eq_v have "v = u" by simp
+          with False show False by simp
+        qed
 
       then show ?thesis
         by simp
@@ -4959,7 +6800,26 @@ proof(rule dblton_graphI, goal_cases)
         using card_quote
         by auto
       then obtain v1 v2 where "quote = {v1,v2}" "v1 \<noteq> v2"
-        by (metis Suc_1 card_1_singletonE card_eq_SucD singletonI)
+      proof -
+        have "card quote \<noteq> 1" "card quote \<noteq> 0"
+          using \<open>quote \<noteq> {}\<close> finite_quote quote_nsing card_1_singletonE card_eq_0_iff
+          by auto
+        then have card_Suc: "card quote = Suc 1"
+          using card_quote
+          by auto
+        obtain a B where aB: "quote = insert a B" "a \<notin> B" "card B = 1"
+          using card_eq_SucD[OF card_Suc] by blast
+        have card_B_Suc: "card B = Suc 0"
+          using aB(3) by simp
+        obtain b C where bC: "B = insert b C" "b \<notin> C" "card C = 0" "C = {}"
+          using card_eq_SucD[OF card_B_Suc] by blast
+        have "B = {b}"
+          using bC(1) bC(4) by simp
+        with aB have "quote = {a, b}" "a \<noteq> b"
+          by auto
+        then show thesis
+          using that by blast
+      qed
       then show ?thesis
         by auto
     qed
@@ -5015,24 +6875,69 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
         using matching(3)
         by (simp add: finite_symm_diff)
       have alt_list_stem_hdC: "alt_path M (stem @ [hd C])"
-        by (metis alt_list_append_1 match_blossomD(1,3)[OF \<open>match_blossom M stem C\<close>] edges_of_path_append_2 odd_cycle_nempty)
+      proof -
+        have "C \<noteq> []"
+          using match_blossomD(3)[OF \<open>match_blossom M stem C\<close>] odd_cycle_nempty by auto
+        then have "edges_of_path (stem @ [hd C]) @ edges_of_path C = edges_of_path (stem @ C)"
+          using edges_of_path_append_2 by force
+        then show ?thesis
+          using alt_list_append_1[THEN conjunct1, of "\<lambda>e. e \<notin> M" "\<lambda>e. e \<in> M"
+                "edges_of_path (stem @ [hd C])" "edges_of_path C"]
+                match_blossomD(1)[OF \<open>match_blossom M stem C\<close>]
+          by auto
+      qed
       have distinct_stem_hdC: "distinct (stem @ [hd C])"
       proof-
         have "butlast C = hd C # tl (butlast C)"
           using odd_cycleD(1)
-          by (metis One_nat_def append_butlast_last_id match_blossomD(3)[OF \<open>match_blossom M stem C\<close>] hd_append2
-                    length_append_singleton list.exhaust_sel list.size(3) numeral_le_one_iff
-                    odd_cycle_nempty semiring_norm(70))
+          proof -
+  have odd_cyc: "odd_cycle C"
+    using match_blossomD(3)[OF \<open>match_blossom M stem C\<close>] .
+  have len_ge_3: "length C \<ge> 3"
+    using odd_cycleD(1)[OF odd_cyc] .
+  then have C_nempty: "C \<noteq> []"
+    by auto
+  then obtain a rest where C_eq: "C = a # rest"
+    by (cases C) auto
+  have "length rest \<ge> 2"
+    using len_ge_3 C_eq by simp
+  then have rest_nempty: "rest \<noteq> []"
+    by auto
+  have "butlast C = a # butlast rest"
+    using C_eq rest_nempty by simp
+  then show "butlast C = hd C # tl (butlast C)"
+    using C_eq by simp
+qed
+        then have butlast_eq: "butlast C = hd C # tl (butlast C)" .
+        have distinct_stem_butlastC: "distinct (stem @ butlast C)"
+          using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] .
+        have eq: "stem @ butlast C = (stem @ [hd C]) @ tl (butlast C)"
+          using butlast_eq by simp
+        have "distinct ((stem @ [hd C]) @ tl (butlast C))"
+          using distinct_stem_butlastC[unfolded eq] .
         then show ?thesis
-          using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>]
-          by (metis append_Nil2 disjoint_insert(1) distinct_append distinct_singleton list.simps(15))
+          using distinct_append[of "stem @ [hd C]" "tl (butlast C)"] by blast
       qed
       have path_stem_hdC: "path E (stem @ [hd C])"
-        using match_blossom(1) odd_cycle_nempty[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
-        by (metis append_Cons append_Nil append_assoc list.collapse path_pref)
+      proof -
+        have C_nempty: "C \<noteq> []"
+          using odd_cycle_nempty[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .
+        have path_stem_C: "path E (stem @ C)"
+          using match_blossom by (rule blossomD(1))
+        have split_eq: "stem @ C = (stem @ [hd C]) @ tl C"
+          using C_nempty by simp
+        have "path E ((stem @ [hd C]) @ tl C)"
+          using path_stem_C split_eq by simp
+        then show "path E (stem @ [hd C])"
+          by (rule path_pref)
+      qed
       have stem_hdC_nempty: "edges_of_path (stem @ [hd C]) \<noteq> []"
         using stem_nempty
-        by (metis edges_of_path_snoc snoc_eq_iff_butlast)
+        proof -
+          have "edges_of_path (stem @ [hd C]) = edges_of_path stem @ [{last stem, hd C}]"
+            using edges_of_path_snoc[OF stem_nempty] by simp
+          then show ?thesis by simp
+        qed
       have "(edges_of_path (stem @ C)) = (edges_of_path (stem @ [hd C])) @ (edges_of_path (C))"
         using odd_cycle_nempty[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
         using edges_of_path_append_2 by blast
@@ -5066,12 +6971,33 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
         by auto
       moreover have M'_subset_G: "M' \<subseteq> E"
         unfolding M'_def
-        using matching(2)
-        using path_edges_subset sym_diff_subset path_stem_hdC
-        by (metis le_supI order.trans)
-      ultimately obtain p_M' where "matching_augmenting_path M' p_M'" "path E p_M'" "distinct p_M'"
-        using Berge[OF M'_finite] graph
-        by metis
+      proof -
+        have "set (edges_of_path (stem @ [hd C])) \<subseteq> E"
+          using path_stem_hdC path_edges_subset by blast
+        hence "M \<union> set (edges_of_path (stem @ [hd C])) \<subseteq> E"
+          using matching(2) by blast
+        moreover have "M \<oplus> set (edges_of_path (stem @ [hd C])) \<subseteq> M \<union> set (edges_of_path (stem @ [hd C]))"
+          by (rule sym_diff_subset)
+        ultimately show "M \<oplus> set (edges_of_path (stem @ [hd C])) \<subseteq> E"
+          by blast
+      qed
+      have "\<exists>p. matching_augmenting_path M' p \<and> path E p \<and> distinct p"
+      proof -
+        have dblE: "dblton_graph E"
+          using graph graph_invar_dblton by blast
+        have finVsE: "finite (Vs E)"
+          using graph graph_invar_finite_Vs by blast
+        have "card M' < card M_large"
+          using cardM'_eq_cardM \<open>card M_large > card M\<close> by linarith
+        then have rhs: "\<exists>M''\<subseteq>E. matching M'' \<and> card M' < card M''"
+          using \<open>matching M_large\<close> \<open>M_large \<subseteq> E\<close> by blast
+        from Berge[OF M'_finite M'_matching M'_subset_G dblE finVsE] and rhs
+        have "\<exists>p. matching_augmenting_path M' p \<and> path E p \<and> distinct p"
+          by (rule iffD2)
+        then show ?thesis .
+      qed
+      then obtain p_M' where "matching_augmenting_path M' p_M'" "path E p_M'" "distinct p_M'"
+        by blast
 
       moreover have lastC_nin_M': "last C \<notin> Vs M'"
       proof-
@@ -5089,14 +7015,72 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
         proof-
           have "hd C \<in> last (edges_of_path (stem @ [hd C]))"
             using stem_nempty
-            by (metis edges_of_path_snoc insert_iff last_snoc)
+            proof -
+              have "edges_of_path (stem @ [hd C]) = edges_of_path stem @ [{last stem, hd C}]"
+                using stem_nempty by (simp add: edges_of_path_snoc)
+              hence "last (edges_of_path (stem @ [hd C])) = {last stem, hd C}"
+                by simp
+              then show ?thesis
+                by simp
+            qed
           then show ?thesis
             using matching(1)
-            by (metis \<open>last (edges_of_path (stem @ [hd C])) \<in> M\<close> \<open>last C \<in> Vs M\<close> match_blossomD(3)[OF \<open>match_blossom M stem C\<close>] match_blossom_alt_cycle[OF \<open>match_blossom M stem C\<close>] matching_def2 odd_cycleD(3))
+            proof (intro ballI impI notI)
+              fix e
+              assume e_in_M: "e \<in> M"
+              assume e_neq: "e \<noteq> last (edges_of_path (stem @ [hd C]))"
+              assume hdC_in_e: "hd C \<in> e"
+              have hdC_eq_lastC: "hd C = last C"
+                using odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .
+              have hdC_in_Vs_M: "hd C \<in> Vs M"
+                using hdC_eq_lastC \<open>last C \<in> Vs M\<close> by simp
+              have "\<exists>!e. e \<in> M \<and> hd C \<in> e"
+                using matching(1)[unfolded matching_def2] hdC_in_Vs_M
+                by blast
+              then have "e = last (edges_of_path (stem @ [hd C]))"
+                using e_in_M hdC_in_e \<open>hd C \<in> last (edges_of_path (stem @ [hd C]))\<close>
+                      \<open>last (edges_of_path (stem @ [hd C])) \<in> M\<close>
+                by blast
+              then show False
+                using e_neq by blast
+            qed
         qed
         ultimately have "\<forall>e\<in>M'. hd C \<notin> e"
           unfolding M'_def
-          by (metis in_symm_diff_eq_2)
+          proof -
+  assume f1: "last (edges_of_path (stem @ [hd C])) \<notin> M \<oplus> set (edges_of_path (stem @ [hd C]))"
+  assume f2: "\<forall>e\<in>set (edges_of_path (stem @ [hd C])). hd C \<in> e \<longrightarrow> e = last (edges_of_path (stem @ [hd C]))"
+  assume f3: "\<forall>e\<in>M. e \<noteq> last (edges_of_path (stem @ [hd C])) \<longrightarrow> hd C \<notin> e"
+  show "\<forall>e\<in>M \<oplus> set (edges_of_path (stem @ [hd C])). hd C \<notin> e"
+  proof
+    fix e
+    assume e_mem: "e \<in> M \<oplus> set (edges_of_path (stem @ [hd C]))"
+    then have "(e \<in> M \<and> e \<notin> set (edges_of_path (stem @ [hd C]))) \<or>
+               (e \<in> set (edges_of_path (stem @ [hd C])) \<and> e \<notin> M)"
+      by (simp add: symmetric_diff_def)
+    then show "hd C \<notin> e"
+    proof
+      assume e_in1: "e \<in> M \<and> e \<notin> set (edges_of_path (stem @ [hd C]))"
+      have e_neq_last: "e \<noteq> last (edges_of_path (stem @ [hd C]))"
+        using e_in1 stem_hdC_nempty last_in_set by blast
+      show "hd C \<notin> e"
+        using e_in1 e_neq_last f3 by blast
+    next
+      assume e_in2: "e \<in> set (edges_of_path (stem @ [hd C])) \<and> e \<notin> M"
+      show "hd C \<notin> e"
+      proof
+        assume hdC_in_e: "hd C \<in> e"
+        have e_eq_last: "e = last (edges_of_path (stem @ [hd C]))"
+          using e_in2 f2 hdC_in_e by blast
+        have e_in_M': "e \<in> M'"
+          unfolding M'_def symmetric_diff_def
+          using e_in2 by blast
+        show False
+          using e_in_M'[unfolded M'_def] e_eq_last f1 by blast
+      qed
+    qed
+  qed
+qed
         then show ?thesis
           unfolding Vs_def
           using odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
@@ -5112,12 +7096,62 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
             by (simp add: edges_of_path_snoc)
           have "last stem \<notin> set C"
             using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] stem_nempty
-            by (smt Un_iff append_butlast_last_id match_blossomD(3)[OF \<open>match_blossom M stem C\<close>] disjoint_insert(1) distinct_append distinct_stem_hdC insert_Diff last_in_set odd_cycleD(3) odd_cycle_nempty set_append)
+          proof -
+            have C_nempty: "C \<noteq> []"
+              using odd_cycle_nempty[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .
+            have hd_eq_last: "hd C = last C"
+              using odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .
+            have C_eq: "C = butlast C @ [last C]"
+              using append_butlast_last_id[OF C_nempty] by simp
+            have set_C_eq: "set C = insert (last C) (set (butlast C))"
+              by (subst C_eq) simp
+            have last_stem_in_stem: "last stem \<in> set stem"
+              using stem_nempty by simp
+            have disj1: "set stem \<inter> set (butlast C) = {}"
+              using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] by (auto simp: distinct_append)
+            have hd_C_nin_stem: "hd C \<notin> set stem"
+              using distinct_stem_hdC by (auto simp: distinct_append)
+            have "last stem \<notin> set (butlast C)"
+              using disj1 last_stem_in_stem by blast
+            moreover have "last stem \<noteq> last C"
+            proof
+              assume eq: "last stem = last C"
+              then have "last stem \<notin> set stem"
+                using hd_C_nin_stem[unfolded hd_eq_last] by simp
+              then show False
+                using last_stem_in_stem by simp
+            qed
+            ultimately show ?thesis
+              using set_C_eq by auto
+          qed
           then have "{last stem, hd C} \<notin> set (edges_of_path C)"
             by (meson v_in_edge_in_path)
           moreover have "set C \<inter> set stem = {}"
             using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
-            by (smt Un_iff append_butlast_last_id disjoint_iff_not_equal distinct_append distinct_stem_hdC empty_iff empty_set set_append)
+          proof -
+            have odd_cyc: "odd_cycle C"
+              using match_blossomD(3)[OF \<open>match_blossom M stem C\<close>] .
+            have C_nempty: "C \<noteq> []"
+              using odd_cycle_nempty[OF odd_cyc] .
+            have hdC_eq_lastC: "hd C = last C"
+              using odd_cycleD(3)[OF odd_cyc] .
+            have C_eq: "C = butlast C @ [last C]"
+              using append_butlast_last_id[OF C_nempty] by simp
+            have dist_stem_butlast: "distinct (stem @ butlast C)"
+              using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] .
+            have stem_disj_butlast: "set stem \<inter> set (butlast C) = {}"
+              using dist_stem_butlast unfolding distinct_append by blast
+            have hdC_notin_stem: "hd C \<notin> set stem"
+              using distinct_stem_hdC unfolding distinct_append by auto
+            have set_C_eq: "set C = set (butlast C @ [last C])"
+              by (rule arg_cong[OF C_eq])
+            have last_notin_stem: "last C \<notin> set stem"
+              using hdC_eq_lastC hdC_notin_stem by simp
+            show "set C \<inter> set stem = {}"
+              unfolding set_C_eq
+              using last_notin_stem stem_disj_butlast
+              by auto
+          qed
           ultimately show ?thesis
             unfolding *
             apply simp
@@ -5188,7 +7222,7 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
         by auto
       ultimately obtain quotM'_large where quotM'_large: "matching quotM'_large" "card quotM'_large > card (quotG M')" "quotM'_large \<subseteq> quotG E"
         using Berge_2
-        by (metis (no_types, lifting))
+        by meson
       have finite_quotG_M: "finite (quotG M)"
         using finite_quot matching(3) by blast
       have quotM_sub_quotG: "quotG M \<subseteq> quotG E"
@@ -5223,16 +7257,44 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
             by simp
           moreover have "{last stem, last C} \<in> M"
             using last_stem_hdC stem_nempty odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
-            by (metis edges_of_path_snoc last_snoc)
+          proof -
+            have "edges_of_path (stem @ [hd C]) = edges_of_path stem @ [{last stem, hd C}]"
+              using stem_nempty by (simp add: edges_of_path_snoc)
+            hence "last (edges_of_path (stem @ [hd C])) = {last stem, hd C}"
+              by (simp add: last_snoc)
+            hence "{last stem, hd C} \<in> M"
+              using last_stem_hdC by simp
+            then show ?thesis
+              using odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] by simp
+          qed
           ultimately show ?p2
             using that(1,2,4) matching(1)
-            unfolding matching_def2 Vs_def
-            apply auto
-            by (metis \<open>v \<in> set C\<close> \<open>w \<notin> set C\<close> insert_iff singletonD)
+          proof -
+            have uniq: "\<exists>!e'. e' \<in> M \<and> v \<in> e'"
+              using matching(1)[unfolded matching_def2] v_inM by blast
+            have v_in_e2: "v \<in> {last stem, last C}"
+              using \<open>v = last C\<close> by simp
+            have e_eq: "e = {last stem, last C}"
+              using uniq that(1,2) \<open>{last stem, last C} \<in> M\<close> v_in_e2
+              by blast
+            have w_in_e2: "w \<in> {last stem, last C}"
+              using e_eq that(4) by simp
+            have w_neq_lastC: "w \<noteq> last C"
+            proof
+              assume "w = last C"
+              then have "w = v"
+                using \<open>v = last C\<close> by simp
+              then show False
+                using that(3,5) by blast
+            qed
+            show ?p2
+              using w_in_e2 w_neq_lastC by auto
+          qed
         qed
         then show ?thesis
           apply(intro quot_is_matching[where dume = "{last stem, last C}"] matching(1,2))
-          by (auto simp add: doubleton_eq_iff; metis)
+          using dblton_E matching(2)
+          by (fastforce simp add: doubleton_eq_iff dblton_graph_def)
       qed
       have quotG_graph: "dblton_graph (quotG E)"
         using doubleton_quot graph(1)
@@ -5306,13 +7368,34 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
             by simp
           moreover have "{last stem, last C} \<in> M"
             using last_stem_hdC stem_nempty odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
-            by (metis edges_of_path_snoc last_snoc)
+          proof -
+            have "edges_of_path (stem @ [hd C]) = edges_of_path stem @ [{last stem, hd C}]"
+              using stem_nempty by (rule sym[OF edges_of_path_snoc])
+            hence "last (edges_of_path (stem @ [hd C])) = {last stem, hd C}"
+              by simp
+            with last_stem_hdC have "{last stem, hd C} \<in> M"
+              by simp
+            with stem_nempty last_stem_hdC odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] show ?thesis
+              by simp
+          qed
           ultimately show ?p2
-            using that(1,2,4) matching(1)
-            unfolding matching_def2 Vs_def
-            apply auto
-            by (metis \<open>v \<in> set C\<close> \<open>w \<notin> set C\<close> insert_iff singletonD)
-        qed
+          proof -
+            have v_mem: "v \<in> {last stem, last C}"
+              using \<open>v = last C\<close> by simp
+            have e_eq: "e = {last stem, last C}"
+              using matching(1)[unfolded matching_def2] v_inM that(1) that(2)
+                    \<open>{last stem, last C} \<in> M\<close> v_mem
+              by blast
+            have w_mem: "w \<in> {last stem, last C}"
+              using that(4) e_eq by simp
+            have C_nonempty: "C \<noteq> []"
+              using odd_cycle_nempty[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .            have lastC_mem: "last C \<in> set C"
+              using last_in_set[OF C_nonempty] .
+            have w_neq_lastC: "w \<noteq> last C"
+              using \<open>w \<notin> set C\<close> lastC_mem by blast
+            from w_mem w_neq_lastC show "w = last stem"
+              by blast
+          qed        qed
         moreover have "\<forall>e\<in>M. e \<noteq> {}"
           using matching(2) graph(1)
           by (auto elim: dblton_graphE)
@@ -5332,7 +7415,56 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
                 using match_blossom(1) path_pref by blast
               moreover have "set C \<inter> set stem = {}"
                 using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]]
-                by (smt Un_iff append_butlast_last_id disjoint_iff_not_equal distinct_append distinct_stem_hdC empty_iff empty_set set_append)
+              proof -
+                have dist_stem_butlast: "distinct (stem @ butlast C)"
+                  using match_blossomD(2)[OF \<open>match_blossom M stem C\<close>] .
+                have hd_eq_last: "hd C = last C"
+                  using odd_cycleD(3)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .
+                have len_C: "length C \<ge> 3"
+                  using odd_cycleD(1)[OF match_blossomD(3)[OF \<open>match_blossom M stem C\<close>]] .
+                have C_nempty: "C \<noteq> []"
+                  using len_C by auto
+                have butlast_nempty: "butlast C \<noteq> []"
+                proof (rule notI)
+                  assume bl: "butlast C = []"
+                  have C_eq_here: "C = [last C]"
+                    using append_butlast_last_id[OF C_nempty] bl by simp
+                  have "length C = 1"
+                    by (subst C_eq_here) simp
+                  then show False
+                    using len_C by linarith
+                qed
+                have C_eq: "C = butlast C @ [last C]"
+                  using append_butlast_last_id[OF C_nempty] by simp
+                have hd_C_eq: "hd C = hd (butlast C)"
+                proof -
+                  have "hd (butlast C @ [last C]) = hd (butlast C)"
+                    using butlast_nempty by (simp add: hd_append)
+                  then show ?thesis
+                    using C_eq by simp
+                qed
+                have last_in_butlast: "last C \<in> set (butlast C)"
+                proof -
+                  have "hd (butlast C) \<in> set (butlast C)"
+                    using hd_in_set[OF butlast_nempty] .
+                  then show ?thesis
+                    using hd_C_eq hd_eq_last by simp
+                qed
+                have setC_eq: "set C = set (butlast C)"
+                proof -
+                  have "set C = set (butlast C @ [last C])"
+                    using C_eq by simp
+                  also have "\<dots> = insert (last C) (set (butlast C))"
+                    by simp
+                  also have "\<dots> = set (butlast C)"
+                    using last_in_butlast by (simp add: insert_absorb)
+                  finally show ?thesis .
+                qed
+                have disj: "set stem \<inter> set (butlast C) = {}"
+                  using dist_stem_butlast[unfolded distinct_append] by blast
+                show "set C \<inter> set stem = {}"
+                  using setC_eq disj by auto
+              qed
               ultimately show ?thesis
                 using quot (1) mem_path_Vs 
                 by fastforce
@@ -5345,10 +7477,21 @@ proof(cases "(set p) \<inter> (set C) \<noteq> {}")
               using stem_nempty \<open>set stem \<subseteq> s\<close>
               by auto
           qed
+          note disj = this
+          have mem_eq: "\<And>e. e \<inter> s = {} \<Longrightarrow> (e \<in> M) = (e \<in> M')"
+          proof -
+            fix e
+            assume "e \<inter> s = {}"
+            then have "e \<notin> set (edges_of_path (stem @ [hd C]))"
+              using disj by auto
+            then show "(e \<in> M) = (e \<in> M')"
+              unfolding M'_def
+              by (simp add: symmetric_diff_def)
+          qed
+          have "{e \<in> M. e \<inter> s = {}} = {e \<in> M'. e \<inter> s = {}}"
+            using mem_eq by auto
           then show ?thesis
-            unfolding M'_def
-            using in_symm_diff_eq_2
-            by (metis (mono_tags, lifting) disjoint_iff_not_equal mem_Collect_eq)
+            by simp
         qed
         ultimately show ?thesis
           using i cardM'_eq_cardM
@@ -5389,8 +7532,54 @@ proof-
     using assms
     by (simp add: card_Diff_subset_Int)
   ultimately show ?thesis
-    by (smt (verit, ccfv_SIG) Diff_insert_absorb Suc_leI assms(1) card.insert card_Diff_singleton
-                              diff_le_self finite_Int insert_absorb leD order.trans order_less_le)
+  proof -
+    assume facts: "insert u (Vs (quotG E)) = insert u (P ` (Vs E) - (Vs E - s))"
+      "insert u (P ` (Vs E) - (Vs E - s)) = insert u (Vs E \<inter> s)"
+      "card (Vs E \<inter> s) < card (Vs E) - 1"
+    have eq: "insert u (Vs (quotG E)) = insert u (Vs E \<inter> s)"
+    proof -
+      have "insert u (Vs (quotG E)) = insert u (P ` (Vs E) - (Vs E - s))"
+        by (rule facts(1))
+      also have "... = insert u (Vs E \<inter> s)"
+        by (rule facts(2))
+      finally show ?thesis .
+    qed
+    have finite_inter: "finite (Vs E \<inter> s)"
+      using finite_subset[OF Int_lower1 assms(1)] .
+    have subset: "Vs (quotG E) \<subseteq> insert u (Vs E \<inter> s)"
+    proof
+      fix x
+      assume "x \<in> Vs (quotG E)"
+      then have "x \<in> insert u (Vs (quotG E))"
+        by simp
+      then show "x \<in> insert u (Vs E \<inter> s)"
+        using eq by simp
+    qed
+    have finite_ins: "finite (insert u (Vs E \<inter> s))"
+      using finite_inter by simp
+    have card_le_ins: "card (Vs (quotG E)) \<le> card (insert u (Vs E \<inter> s))"
+      using card_mono[OF finite_ins subset] .
+    have card_ins_le: "card (insert u (Vs E \<inter> s)) \<le> Suc (card (Vs E \<inter> s))"
+    proof (cases "u \<in> Vs E \<inter> s")
+      case True
+      then have eq_ins: "insert u (Vs E \<inter> s) = Vs E \<inter> s"
+        by (rule insert_absorb)
+      show ?thesis
+        unfolding eq_ins by linarith
+    next
+      case False
+      then have "card (insert u (Vs E \<inter> s)) = Suc (card (Vs E \<inter> s))"
+        by (simp add: card.insert finite_inter)
+      then show ?thesis
+        by linarith
+    qed
+    have card_le: "card (Vs (quotG E)) \<le> Suc (card (Vs E \<inter> s))"
+      using card_le_ins card_ins_le by linarith
+    have suc_lt: "Suc (card (Vs E \<inter> s)) < card (Vs E)"
+      using facts(3) by arith
+    show ?thesis
+      using card_le suc_lt by linarith
+  qed
 qed
 
 lemma matching_quotM:
@@ -5442,7 +7631,7 @@ next
   have "v = last C" (is ?p1) "w = last stem" (is ?p2) if "e \<in> M" "v \<in> e" "w \<in> s" "w \<in> e" "v \<notin> s" for w v e
   proof-
     have stem_hdC_nempty: "edges_of_path (stem @ [hd C]) \<noteq> []"
-      by (metis edges_of_path_snoc snoc_eq_iff_butlast stem_nempty)
+      by (simp add: edges_of_path_snoc[OF stem_nempty, symmetric])
     have "(edges_of_path (stem @ C)) = (edges_of_path (stem @ [hd C])) @ (edges_of_path (C))"
       using odd_cycle_nempty[OF match_blossomD(3)[OF match_blossom]]
       using edges_of_path_append_2 by blast
@@ -5478,15 +7667,93 @@ next
       by simp
     moreover have "{last stem, last C} \<in> M"
       using last_stem_hdC stem_nempty odd_cycleD(3)[OF match_blossomD(3)[OF match_blossom]]
-      by (metis edges_of_path_snoc last_snoc)
+    proof -
+      have "edges_of_path (stem @ [hd C]) = edges_of_path stem @ [{last stem, hd C}]"
+        using stem_nempty by (simp add: edges_of_path_snoc)
+      hence "last (edges_of_path (stem @ [hd C])) = {last stem, hd C}"
+        by simp
+      moreover have "hd C = last C"
+        using odd_cycleD(3)[OF match_blossomD(3)[OF match_blossom]] .
+      ultimately show "{last stem, last C} \<in> M"
+        using last_stem_hdC by simp
+    qed
     ultimately show ?p2
       using that(1,2,4) matching(1)
-      apply (simp add: matching_def2 Vs_def)
-      by (metis \<open>v \<in> set C\<close> \<open>w \<notin> set C\<close> insert_iff singletonD)
+    proof -
+      assume v_eq_lastC: "v = last C"
+         and stem_lastC_in_M: "{last stem, last C} \<in> M"
+         and e_in_M: "e \<in> M"
+         and v_in_e: "v \<in> e"
+         and w_in_e: "w \<in> e"
+         and matching_M: "matching M"
+      have C_nempty: "C \<noteq> []"
+        using odd_cycle_nempty[OF match_blossomD(3)[OF match_blossom]] .
+      have lastC_in_e: "last C \<in> e"
+        using v_in_e v_eq_lastC by simp
+      have lastC_in_stem_edge: "last C \<in> {last stem, last C}"
+        by simp
+      have e_eq: "e = {last stem, last C}"
+        using matching_M[unfolded matching_def2] e_in_M stem_lastC_in_M lastC_in_e lastC_in_stem_edge
+        by blast
+      have w_mem: "w = last stem \<or> w = last C"
+        using w_in_e e_eq by auto
+      have lastC_in_C: "last C \<in> set C"
+        using C_nempty last_in_set by blast
+      have w_ne_lastC: "w \<noteq> last C"
+        using \<open>w \<notin> set C\<close> lastC_in_C by blast
+      show ?p2
+        using w_mem w_ne_lastC by blast
+    qed
   qed
-  then show ?thesis
-    apply(intro quot_is_matching[where dume = "{last stem, last C}"] matching(1,2))
-    by (auto simp add: doubleton_eq_iff; metis)
+  note key = this
+  show ?thesis
+  proof (intro quot_is_matching[where dume = "{last stem, last C}"] matching(1,2))
+    show "{e. e \<in> M \<and> (\<exists>v\<in>e. v \<notin> s) \<and> (\<exists>v\<in>e. v \<in> s)} \<subseteq> {{last stem, last C}}"
+    proof
+      fix e
+      assume "e \<in> {e. e \<in> M \<and> (\<exists>v\<in>e. v \<notin> s) \<and> (\<exists>v\<in>e. v \<in> s)}"
+      then have e_M: "e \<in> M" and ex1: "\<exists>v\<in>e. v \<notin> s" and ex2: "\<exists>v\<in>e. v \<in> s"
+        by auto
+      obtain v where v_e: "v \<in> e" and v_nin_s: "v \<notin> s"
+        using ex1 by auto
+      obtain w where w_e: "w \<in> e" and w_in_s: "w \<in> s"
+        using ex2 by auto
+      have vw: "v = last C" "w = last stem"
+        using key e_M v_e w_in_s w_e v_nin_s by blast+
+      have v_ne_w: "v \<noteq> w"
+        using v_nin_s w_in_s by blast
+      have e_in_E: "e \<in> E"
+        using e_M matching(2) by blast
+      obtain a b where ab: "e = {a, b}" "a \<noteq> b"
+        using dblton_E e_in_E by (fastforce simp: dblton_graph_def)
+      have e_eq: "e = {v, w}"
+      proof (cases "v = a")
+        case True
+        then have "w \<noteq> a"
+          using v_ne_w by simp
+        then have "w = b"
+          using ab(1) w_e by auto
+        with True ab(1) show ?thesis by simp
+      next
+        case False
+        then have v_eq_b: "v = b"
+          using ab(1) v_e by auto
+        have "w \<noteq> b"
+        proof
+          assume "w = b"
+          with v_eq_b have "v = w" by simp
+          with v_ne_w show False by simp
+        qed
+        then have "w = a"
+          using ab(1) w_e by auto
+        with v_eq_b ab(1) show ?thesis by (simp add: insert_commute)
+      qed
+      have "e = {last stem, last C}"
+        using e_eq vw by (simp add: insert_commute)
+      then show "e \<in> {{last stem, last C}}"
+        by simp
+    qed
+  qed
 qed
 
 
