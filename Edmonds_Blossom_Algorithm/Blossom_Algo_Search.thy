@@ -112,7 +112,20 @@ lemma if1_cond_props'':
   obtains v1 v2 v3 r where "if1 flabel ex v1 v2 v3 r"
   using assms(1)
   unfolding if1_cond_def if1_def
-  by (smt surj_pair)
+proof -
+  from assms(1) obtain v1 v2 where
+    e: "{v1, v2} \<in> G - ex" and
+    r_ex: "\<exists>r. flabel v1 = Some (r, Even)" and
+    lab2: "flabel v2 = None" and
+    v3_ex: "\<exists>v3. {v2, v3} \<in> M"
+    unfolding if1_cond_def by blast
+  from r_ex obtain r where r: "flabel v1 = Some (r, Even)" by blast
+  from v3_ex obtain v3 where m: "{v2, v3} \<in> M" by blast
+  have "if1 flabel ex v1 v2 v3 r"
+    unfolding if1_def using e r lab2 m by blast
+  then show thesis
+    by (rule that)
+qed
 
 
 lemma if1_cond_props''':
@@ -165,11 +178,12 @@ lemma if1_cond_props'''':
   shows "\<exists>v1 v2 v3 r. (v1, v2, v3, r) = sel_if1 flabel ex \<and> if1 flabel ex v1 v2 v3 r"
 proof-
   let ?q = "sel_if1 flabel ex"
-  have "(fst ?q, fst (snd ?q), fst (snd (snd ?q)), snd (snd (snd ?q))) = ?q"
+  have q_eq: "(fst ?q, fst (snd ?q), fst (snd (snd ?q)), snd (snd (snd ?q))) = ?q"
     by simp
-  then show ?thesis
-    using if1_cond_props'''[OF assms]
-    by metis
+  have "if1 flabel ex (fst ?q) (fst (snd ?q)) (fst (snd (snd ?q))) (snd (snd (snd ?q)))"
+    using if1_cond_props'''[OF assms q_eq] .
+  with q_eq show ?thesis
+    by blast
 qed
 
 lemma if2_cond_props'':
@@ -177,7 +191,17 @@ lemma if2_cond_props'':
   obtains v1 v2 r r' where "if2 flabel v1 v2 r r'"
   using assms(1)
   unfolding if2_cond_def if2_def
-  by (smt surj_pair)
+proof -
+  obtain v1 v2 r r' where
+    e: "{v1, v2} \<in> G" and
+    r1: "flabel v1 = Some (r, Even)" and
+    r2: "flabel v2 = Some (r', Even)"
+    using assms unfolding if2_cond_def by blast
+  have "if2 flabel v1 v2 r r'"
+    unfolding if2_def using e r1 r2 by blast
+  then show thesis
+    by (rule that)
+qed
 
 lemma if2_cond_props''':
   assumes "if2_cond flabel" "(v1, v2, r1, r2) = sel_if2 flabel"
@@ -218,11 +242,12 @@ lemma if2_cond_props'''':
   shows "\<exists>v1 v2 r r'. (v1, v2, r, r') = sel_if2 flabel \<and> if2 flabel v1 v2 r r'"
 proof-
   let ?q = "sel_if2 flabel"
-  have "(fst ?q, fst (snd ?q), fst (snd (snd ?q)), snd (snd (snd ?q))) = ?q"
+  have q: "(fst ?q, fst (snd ?q), fst (snd (snd ?q)), snd (snd (snd ?q))) = ?q"
     by simp
+  have "if2 flabel (fst ?q) (fst (snd ?q)) (fst (snd (snd ?q))) (snd (snd (snd ?q)))"
+    using if2_cond_props'''[OF assms q] .
   then show ?thesis
-    using if2_cond_props'''[OF assms]
-    by metis
+    using q by force
 qed
 
 
@@ -252,7 +277,7 @@ lemma compute_alt_path_pinduct_2':
   shows "P ex par flabel"
   apply(rule compute_alt_path.pinduct[OF assms(1)])
   using assms(2)
-  by metis
+  by (rule compute_alt_path.pinduct[OF assms(1)]; (rule assms(2) | blast intro: assms(2)))
 
 lemma compute_alt_path_pinduct_2:
   "compute_alt_path_dom (ex, par, flabel) \<Longrightarrow> 
@@ -265,8 +290,20 @@ lemma compute_alt_path_pinduct_2:
         par' = par(v2 \<mapsto> v1, v3 \<mapsto> v2) \<Longrightarrow>
         flabel' = flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r, Even)) \<Longrightarrow> P ex' par' flabel') \<Longrightarrow>
     P ex par flabel) \<Longrightarrow> P ex par flabel"
-  apply (rule compute_alt_path_pinduct_2')
-  by metis+
+proof -
+  assume dom: "compute_alt_path_dom (ex, par, flabel)"
+  assume step: "\<And>ex par flabel.
+    compute_alt_path_dom (ex, par, flabel) \<Longrightarrow>
+    (\<And>v1 v2 v3 r ex' par' flabel'.
+        if1_cond flabel ex \<Longrightarrow>
+        (v1, v2, v3, r) = sel_if1 flabel ex \<Longrightarrow>
+        ex' = insert {v2, v3} (insert {v1, v2} ex) \<Longrightarrow>
+        par' = par(v2 \<mapsto> v1, v3 \<mapsto> v2) \<Longrightarrow>
+        flabel' = flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r, Even)) \<Longrightarrow> P ex' par' flabel') \<Longrightarrow>
+    P ex par flabel"
+  show "P ex par flabel"
+    by (rule compute_alt_path_pinduct_2'[OF dom step])
+qed
 
 subsubsection \<open>Termination of the Search Procedure\<close>
 
@@ -331,8 +368,22 @@ proof(induction "compute_alt_path_meas ex" arbitrary: ex par flabel rule: nat_le
         using 1(2)
         by auto
       ultimately have "compute_alt_path_meas (insert e ex') < compute_alt_path_meas ex" for e
-        apply(simp add: compute_alt_path_meas_def ex'_def)
-        by (metis Diff_insert card_Diff1_le dual_order.strict_trans1 linorder_not_le)
+        proof -
+          have "finite (G - ex')"
+            using finite_E by simp
+          have "card (G - insert e ex') \<le> card (G - ex')"
+          proof (rule card_mono)
+            show "finite (G - ex')"
+              using finite_E by simp
+            show "G - insert e ex' \<subseteq> G - ex'"
+              by auto
+          qed
+          then have "compute_alt_path_meas (insert e ex') \<le> compute_alt_path_meas ex'"
+            by (simp add: compute_alt_path_meas_def)
+          then show ?thesis
+            using \<open>compute_alt_path_meas ex' < compute_alt_path_meas ex\<close>
+            by (rule le_less_trans)
+        qed
       moreover have "finite (insert e ex')" for e
         by (simp add: \<open>finite ex'\<close>)
       moreover have "{v2, v3} \<in> G"
@@ -348,7 +399,7 @@ proof(induction "compute_alt_path_meas ex" arbitrary: ex par flabel rule: nat_le
     }
     then show ?thesis
       using compute_alt_path.domintros
-      by metis
+      by blast
   next
     case False
     then show ?thesis
@@ -385,9 +436,18 @@ lemma wf_par':
   shows "parent_spec par'" (is ?g1) "parent_spec (par(v2 := Some v1))" (is ?g2)
 proof-
   have "(v2, v1) \<notin> {(x,y) | x y. (Some x = par y)}\<^sup>*"
-    using neq(1) no_ances(1)
-    apply clarsimp
-    by (metis (mono_tags, lifting) converse_rtranclE mem_Collect_eq old.prod.case)
+    proof (rule notI)
+      assume "(v2, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*"
+      then show False
+      proof (cases rule: converse_rtranclE)
+        case base
+        with neq(1) show False by simp
+      next
+        case (step y)
+        from step(1) have "Some v2 = par y" by force
+        with no_ances(1) show False by auto
+      qed
+    qed
   then have wf_v2_v1: "wf (insert (v1, v2) {(x,y) | x y. (Some x = par y)})"
     using wf[unfolded parent_spec_def] by blast
   moreover have "{(x, y) |x y. Some x = (par(v2 \<mapsto> v1)) y} = (insert (v1, v2) {(x, y) |x y. Some x = par y})"
@@ -398,13 +458,40 @@ proof-
     by simp
 
   have "(v3, v2) \<notin> {(x,y) | x y. (Some x = par y)}\<^sup>*"
-    using neq(2) no_ances(2)
-    apply clarsimp
-    by (metis (mono_tags, lifting) converse_rtranclE mem_Collect_eq old.prod.case)
+  proof
+    assume "(v3, v2) \<in> {(x, y) | x y. Some x = par y}\<^sup>*"
+    then show False
+    proof (rule converse_rtranclE)
+      assume "v3 = v2"
+      then show False
+        using neq(2) by simp
+    next
+      fix y
+      assume "(v3, y) \<in> {(x, y) | x y. Some x = par y}"
+        and "(y, v2) \<in> {(x, y) | x y. Some x = par y}\<^sup>*"
+      then have "Some v3 = par y"
+        by auto
+      moreover have "par y \<noteq> Some v3"
+        using no_ances(2) by blast
+      ultimately show False
+        by simp
+    qed
+  qed
   moreover have "(v3, v2) \<notin>  {(x, y). (x, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>* \<and> (v2, y) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*}"
-    using neq(3) no_ances(2)
-    apply clarsimp
-    by (metis (mono_tags, lifting) converse_rtranclE mem_Collect_eq old.prod.case)
+        proof (rule notI)
+      assume "(v3, v2) \<in> {(x, y). (x, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>* \<and> (v2, y) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*}"
+      then have "(v3, v1) \<in> {(x,y) | x y. (Some x = par y)}\<^sup>*" by auto
+      then show False
+      proof (cases rule: converse_rtranclE)
+        case base
+        with neq(3) show False by simp
+      next
+        case (step w)
+        then have pconv: "Some v3 = par w" by auto
+        have "par w \<noteq> Some v3" using no_ances(2) by blast
+        with pconv show False by simp
+      qed
+    qed
   ultimately have "(v3, v2) \<notin> (insert (v1, v2) {(x,y) | x y. (Some x = par y)})\<^sup>*"
     unfolding rtrancl_insert
     by simp
@@ -458,21 +545,136 @@ proof-
     by auto
 
   have "v = v2" if "{v, v3} \<in> M" for v
-    using matching that \<open>{v2,v3} \<in> M\<close>
-    unfolding matching_def2
-    apply (clarsimp simp add: doubleton_eq_iff Vs_def)
-    by (smt doubleton_eq_iff insertI1)
+  proof -
+    have "{v, v3} = {v2, v3}"
+      using matching_unique_match[OF matching(1) insertI2 insertI2 that \<open>{v2, v3} \<in> M\<close>]
+      by simp
+    then show ?thesis
+      by (auto simp add: doubleton_eq_iff)
+  qed
   moreover have "v = v3" if "{v, v2} \<in> M" for v
-    using matching that \<open>{v2,v3} \<in> M\<close>
-    unfolding matching_def2
-    apply (clarsimp simp add: doubleton_eq_iff Vs_def)
-    by (smt doubleton_eq_iff insertI1)
+  proof -
+    have inG: "{v2, v3} \<in> G"
+      using matching(2) \<open>{v2, v3} \<in> M\<close>
+      by auto
+    have neq23: "v2 \<noteq> v3"
+      using graph inG
+      by (fastforce elim: dblton_graphE)
+    have eq_sets: "{v, v2} = {v2, v3}"
+      using matching_unique_match[OF matching(1)] that \<open>{v2, v3} \<in> M\<close>
+      by blast
+    show "v = v3"
+      using eq_sets neq23
+      by (auto simp: doubleton_eq_iff)
+  qed
   ultimately show ?thesis
     using invars
     unfolding flabel_invar_def
     apply safe
-    subgoal by (smt \<open>\<And>va. {va, v2} \<in> M \<Longrightarrow> va = v3\<close> \<open>\<And>va. {va, v3} \<in> M \<Longrightarrow> va = v2\<close> fun_upd_idem_iff fun_upd_other fun_upd_upd option.distinct(1))
-    subgoal by (metis \<open>\<And>v2a v1a. \<lbrakk>\<And>v. {v, v3} \<in> M \<Longrightarrow> v = v2; \<And>v. {v, v2} \<in> M \<Longrightarrow> v = v3; \<forall>v1 v2. {v1, v2} \<in> M \<longrightarrow> (flabel v1 = None) = (flabel v2 = None); {v1a, v2a} \<in> M; (flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v1a = None\<rbrakk> \<Longrightarrow> (flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v2a = None\<close> \<open>\<And>va. {va, v2} \<in> M \<Longrightarrow> va = v3\<close> \<open>\<And>va. {va, v3} \<in> M \<Longrightarrow> va = v2\<close> doubleton_eq_iff)
+    subgoal premises prems for v1a v2a
+    proof -
+      from prems have uniq_v3: "\<And>x. {x, v3} \<in> M \<Longrightarrow> x = v2"
+        by blast
+      from prems have uniq_v2: "\<And>x. {x, v2} \<in> M \<Longrightarrow> x = v3"
+        by blast
+      from prems have inv: "\<forall>x y. {x, y} \<in> M \<longrightarrow> (flabel x = None) = (flabel y = None)"
+        by blast
+      from prems have M_edge: "{v1a, v2a} \<in> M"
+        by blast
+      from prems have upd_none: "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v1a = None"
+        by blast
+      have v2_ne_v3: "v2 \<noteq> v3"
+        using graph \<open>{v2, v3} \<in> M\<close> matching(2)
+        by (fastforce elim: dblton_graphE)
+      have v1a_ne_v2: "v1a \<noteq> v2"
+      proof
+        assume "v1a = v2"
+        then have "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v1a = Some (r, lab)"
+          using v2_ne_v3 by simp
+        with upd_none show False by simp
+      qed
+      have v1a_ne_v3: "v1a \<noteq> v3"
+      proof
+        assume "v1a = v3"
+        then have "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v1a = Some (r2, lab2)"
+          by simp
+        with upd_none show False by simp
+      qed
+      have flabel_v1a_none: "flabel v1a = None"
+        using upd_none v1a_ne_v2 v1a_ne_v3 by simp
+      have flabel_v2a_none: "flabel v2a = None"
+        using inv M_edge flabel_v1a_none by blast
+      have v2a_ne_v2: "v2a \<noteq> v2"
+      proof
+        assume "v2a = v2"
+        with M_edge have "{v1a, v2} \<in> M" by simp
+        with uniq_v2 have "v1a = v3" by blast
+        with v1a_ne_v3 show False by simp
+      qed
+      have v2a_ne_v3: "v2a \<noteq> v3"
+      proof
+        assume "v2a = v3"
+        with M_edge have "{v1a, v3} \<in> M" by simp
+        with uniq_v3 have "v1a = v2" by blast
+        with v1a_ne_v2 show False by simp
+      qed
+      show "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v2a = None"
+        using flabel_v2a_none v2a_ne_v2 v2a_ne_v3 by simp
+    qed
+    subgoal premises prems for v1a v2a
+    proof -
+      from prems have uniq_v3: "\<And>x. {x, v3} \<in> M \<Longrightarrow> x = v2"
+        by blast
+      from prems have uniq_v2: "\<And>x. {x, v2} \<in> M \<Longrightarrow> x = v3"
+        by blast
+      from prems have inv: "\<forall>x y. {x, y} \<in> M \<longrightarrow> (flabel x = None) = (flabel y = None)"
+        by blast
+      from prems have M_edge: "{v1a, v2a} \<in> M"
+        by blast
+      from prems have upd_none: "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v2a = None"
+        by blast
+      have v2_ne_v3: "v2 \<noteq> v3"
+        using graph \<open>{v2, v3} \<in> M\<close> matching(2)
+        by (fastforce elim: dblton_graphE)
+      have v2a_ne_v2: "v2a \<noteq> v2"
+      proof
+        assume "v2a = v2"
+        then have "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v2a = Some (r, lab)"
+          using v2_ne_v3 by simp
+        with upd_none show False by simp
+      qed
+      have v2a_ne_v3: "v2a \<noteq> v3"
+      proof
+        assume "v2a = v3"
+        then have "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v2a = Some (r2, lab2)"
+          by simp
+        with upd_none show False by simp
+      qed
+      have M_edge': "{v2a, v1a} \<in> M"
+        using M_edge by (simp add: insert_commute)
+      have flabel_v2a_none: "flabel v2a = None"
+        using upd_none v2a_ne_v2 v2a_ne_v3 by simp
+      have flabel_v1a_none: "flabel v1a = None"
+        using inv M_edge' flabel_v2a_none by blast
+      have v1a_ne_v2: "v1a \<noteq> v2"
+      proof
+        assume "v1a = v2"
+        with M_edge have "{v2, v2a} \<in> M" by simp
+        then have "{v2a, v2} \<in> M" by (simp add: insert_commute)
+        with uniq_v2 have "v2a = v3" by blast
+        with v2a_ne_v3 show False by simp
+      qed
+      have v1a_ne_v3: "v1a \<noteq> v3"
+      proof
+        assume "v1a = v3"
+        with M_edge have "{v3, v2a} \<in> M" by simp
+        then have "{v2a, v3} \<in> M" by (simp add: insert_commute)
+        with uniq_v3 have "v2a = v2" by blast
+        with v2a_ne_v2 show False by simp
+      qed
+      show "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r2, lab2))) v1a = None"
+        using flabel_v1a_none v1a_ne_v2 v1a_ne_v3 by simp
+    qed
     done
 qed
 
@@ -485,24 +687,143 @@ proof-
     by (intro if1_props[OF ass])+
 
   have "v = v2" if "{v, v3} \<in> M" for v
-    using matching that \<open>{v2,v3} \<in> M\<close>
-    unfolding matching_def2
-    apply (clarsimp simp add: doubleton_eq_iff Vs_def)
-    by (smt doubleton_eq_iff insertI1)
+    proof -
+      have "{v3, v} \<in> M"
+        using that by (simp add: insert_commute)
+      moreover have "{v3, v2} \<in> M"
+        using \<open>{v2,v3} \<in> M\<close> by (simp add: insert_commute)
+      ultimately show "v = v2"
+        using doubleton_in_matching[OF matching(1)] by blast
+    qed
   moreover have "v = v3" if "{v, v2} \<in> M" for v
-    using matching that \<open>{v2,v3} \<in> M\<close>
-    unfolding matching_def2
-    apply (clarsimp simp add: doubleton_eq_iff Vs_def)
-    by (smt doubleton_eq_iff insertI1)
+  proof -
+    have "{v2, v} \<in> M"
+      using that by (simp add: insert_commute)
+    moreover have "{v2, v3} \<in> M"
+      using \<open>{v2,v3} \<in> M\<close> .
+    ultimately show "v = v3"
+      using doubleton_in_matching[OF matching(1)] by blast
+  qed
   ultimately show ?thesis
     using invars
     unfolding flabel_invar_2_def
     apply safe
-    subgoal 
-      by (smt dblton_graph_def Pair_inject doubleton_eq_iff graph in_mono map_upd_Some_unfold 
-              matching(2))
-    subgoal 
-      by (smt Pair_inject insert_commute map_upd_Some_unfold)
+    subgoal premises prems for va vb
+    proof -
+      have mem: "{va, vb} \<in> M"
+        using prems by blast
+      obtain ra where va_even: "(flabel(v2 := Some (r, Odd), v3 := Some (r, Even))) va = Some (ra, Even)"
+        using prems by blast
+      have uniq: "\<And>a b c. {a, b} \<in> M \<Longrightarrow> {a, c} \<in> M \<Longrightarrow> b = c"
+        using doubleton_in_matching[OF matching(1)]
+        by blast
+      have v2_ne_v3: "v2 \<noteq> v3"
+        using graph \<open>{v2, v3} \<in> M\<close> matching(2)
+        by (fastforce elim: dblton_graphE)
+      show ?thesis
+      proof (cases "va = v3")
+        case True
+        then have "{v3, vb} \<in> M"
+          using mem by simp
+        moreover have "{v3, v2} \<in> M"
+          using \<open>{v2, v3} \<in> M\<close> by (simp add: insert_commute)
+        ultimately have "vb = v2"
+          using uniq by blast
+        then have "(flabel(v2 := Some (r, Odd), v3 := Some (r, Even))) vb = Some (r, Odd)"
+          using v2_ne_v3 by simp
+        then show ?thesis
+          by blast
+      next
+        case False
+        note va_ne_v3 = False
+        show ?thesis
+        proof (cases "va = v2")
+          case True
+          then have "(flabel(v2 := Some (r, Odd), v3 := Some (r, Even))) va = Some (r, Odd)"
+            using v2_ne_v3 by simp
+          with va_even have False
+            by simp
+          then show ?thesis
+            by simp
+        next
+          case False
+          note va_ne_v2 = False
+          from va_even have flabel_va: "flabel va = Some (ra, Even)"
+            using va_ne_v2 va_ne_v3 by simp
+          then obtain rb where vb_odd: "flabel vb = Some (rb, Odd)"
+            using mem invars[unfolded flabel_invar_2_def] by blast
+          have vb_ne_v2: "vb \<noteq> v2"
+          proof
+            assume "vb = v2"
+            with vb_odd \<open>flabel v2 = None\<close> show False by simp
+          qed
+          have vb_ne_v3: "vb \<noteq> v3"
+          proof
+            assume "vb = v3"
+            then have "{v3, va} \<in> M"
+              using mem by (simp add: insert_commute)
+            moreover have "{v3, v2} \<in> M"
+              using \<open>{v2, v3} \<in> M\<close> by (simp add: insert_commute)
+            ultimately have "va = v2"
+              using uniq by blast
+            with va_ne_v2 show False
+              by simp
+          qed
+          have upd_odd: "(flabel(v2 := Some (r, Odd), v3 := Some (r, Even))) vb = Some (rb, Odd)"
+            using vb_ne_v2 vb_ne_v3 vb_odd by simp
+          then show ?thesis
+            by blast
+        qed
+      qed
+    qed
+    subgoal premises prems for va vb
+    proof -
+      have mem: "{va, vb} \<in> M"
+        using prems by blast
+      obtain ra where vb_odd: "(flabel(v2 := Some (r, Odd), v3 := Some (r, Even))) vb = Some (ra, Odd)"
+        using prems by blast
+      show ?thesis
+      proof (cases "vb = v2")
+        case True
+        with mem have "{va, v2} \<in> M" by simp
+        with prems have "va = v3" by fastforce
+        then show ?thesis by auto
+      next
+        case False
+        note vb_ne_v2 = False
+        show ?thesis
+        proof (cases "vb = v3")
+          case True
+          then show ?thesis using vb_odd by simp
+        next
+          case False
+          note vb_ne_v3 = False
+          with vb_ne_v2 vb_odd have vb_flabel: "flabel vb = Some (ra, Odd)"
+            by simp
+          have va_ne_v2: "va \<noteq> v2"
+          proof
+            assume "va = v2"
+            with mem have "{v2, vb} \<in> M" by simp
+            then have "{vb, v2} \<in> M" by (simp add: insert_commute)
+            with prems have "vb = v3" by fastforce
+            with vb_ne_v3 show False by simp
+          qed
+          have va_ne_v3: "va \<noteq> v3"
+          proof
+            assume "va = v3"
+            with mem have "{v3, vb} \<in> M" by simp
+            then have "{vb, v3} \<in> M" by (simp add: insert_commute)
+            with prems have "vb = v2" by fastforce
+            with vb_ne_v2 show False by simp
+          qed
+          obtain rb where va_flabel: "flabel va = Some (rb, Even)"
+            using prems mem vb_flabel by fastforce
+          then have "(flabel(v2 := Some (r, Odd), v3 := Some (r, Even))) va = Some (rb, Even)"
+            using va_ne_v2 va_ne_v3 by simp
+          then show ?thesis by blast
+        qed
+      qed
+    qed
     done
 qed
 
@@ -668,7 +989,7 @@ proof-
     using if1_props[OF assms(1)]
     by auto
   ultimately show ?thesis
-    by metis
+    by auto
 qed
 
 end
@@ -707,15 +1028,59 @@ proof-
     by(intro parent_spec_pres(2)[OF invars(2,3,1) ass] \<open>parent par\<close>[unfolded parent_def])
   moreover  have "\<forall>v''. (par(v2 \<mapsto> v1)) v'' \<noteq> Some v3"
     using flabel_par_invar_props[OF invars(1)] if1_props[OF ass]
-    by (metis flabel_invar_def invars(3) map_upd_Some_unfold option.distinct(1))
+  proof -
+    have flabel_v2_None: "flabel v2 = None"
+      using if1_props(3)[OF ass] .
+    have match_v2_v3: "{v2, v3} \<in> M"
+      using if1_props(4)[OF ass] .
+    have flabel_v3_None: "flabel v3 = None"
+      using invars(3) flabel_v2_None match_v2_v3
+      unfolding flabel_invar_def
+      by blast
+    have v1_ne_v3: "v1 \<noteq> v3"
+      using if1_props(2)[OF ass] flabel_v3_None
+      by auto
+    show "\<forall>v''. (par(v2 \<mapsto> v1)) v'' \<noteq> Some v3"
+    proof (intro allI notI)
+      fix v''
+      assume "(par(v2 \<mapsto> v1)) v'' = Some v3"
+      then show False
+      proof (cases "v'' = v2")
+        case True
+        then have "v1 = v3"
+          using \<open>(par(v2 \<mapsto> v1)) v'' = Some v3\<close>
+          by simp
+        then show False
+          using v1_ne_v3 by simp
+      next
+        case False
+        then have "par v'' = Some v3"
+          using \<open>(par(v2 \<mapsto> v1)) v'' = Some v3\<close>
+          by simp
+        then show False
+          using flabel_par_invar_props(2)[OF invars(1) flabel_v3_None]
+          by blast
+      qed
+    qed
+  qed
   ultimately have "\<forall>v'\<in>set (parent_spec.follow (par(v2 \<mapsto> v1)) v). v' \<noteq> v3"
     apply(intro v2_nin_ancestors neq) .
   then have "\<forall>v'\<in>set (parent_spec.follow (par(v2 \<mapsto> v1)) v). (par(v2 \<mapsto> v1)) v' = (par(v2 \<mapsto> v1, v3 \<mapsto> v2)) v'"
     apply(intro ancestors_unaffected_1[where ?par = "(par(v2 \<mapsto> v1))" and ?v1.0 = v2 and ?v2.0 = v3] neq \<open>parent (par(v2 \<mapsto> v1))\<close>)
     by blast+
   moreover have "v3 \<notin> set (parent_spec.follow par v)"
-    using parent.nin_ancestors
-    by (metis "*" \<open>\<forall>v''. (par(v2 \<mapsto> v1)) v'' \<noteq> Some v3\<close> \<open>parent par\<close> neq(2))
+  proof -
+    have not_v3: "\<forall>v'\<in>set (parent_spec.follow (par(v2 \<mapsto> v1)) v). v' \<noteq> v3"
+      by (rule v2_nin_ancestors[OF \<open>parent (par(v2 \<mapsto> v1))\<close>
+            \<open>\<forall>v''. (par(v2 \<mapsto> v1)) v'' \<noteq> Some v3\<close> neq(2)])
+    have follow_eq: "parent_spec.follow par v = parent_spec.follow (par(v2 \<mapsto> v1)) v"
+      by (rule follow_cong[OF \<open>parent par\<close> parent.follow_dom[OF \<open>parent par\<close>]
+            "*" \<open>parent (par(v2 \<mapsto> v1))\<close>])
+    show ?thesis
+      unfolding follow_eq
+      using not_v3
+      by auto
+  qed
   ultimately show "?par' \<Longrightarrow> ?g1"
     by (simp add: "*")
   have *: "\<forall>v'\<in>set (parent_spec.follow par v). flabel v' = (flabel(v2 \<mapsto> a)) v'"
@@ -845,14 +1210,68 @@ next
   have "par' v3 = Some v2"
     by (simp add: par')
   moreover have "par' v1' = Some v2'"
-    using 3(2)[symmetric] parent.follow_cons_2(2)[OF **(2)] parent.follow_cons[OF **(2)]
-    by metis
+  proof -
+    have "parent_spec.follow par' v1' = v1' # v2' # vs"
+      using 3(2)[symmetric] \<open>v1' = v\<close> by simp
+    then show ?thesis
+      using parent.follow_cons_2(2)[OF **(2)] by blast
+  qed
   ultimately have "v1' = v3 \<longrightarrow> v2' = v2"
     by auto
   moreover  have "v1' = v2 \<Longrightarrow> v2' \<noteq> v3"
-    by (metis (no_types, lifting) "**"(2) "3.hyps"(2) \<open>v1' = v\<close> assms(1) invars(4) map_upd_Some_unfold not_Cons_self2 par' parent.follow_cons_2(1) parent.follow_cons_2(2) v1_neq_v3)
+  proof -
+    assume "v1' = v2"
+    have "v2 \<noteq> v3"
+      using v1_neq_v2_neq_v3(2)[OF assms(1)] .
+    then have "par' v2 = Some v1"
+      by (simp add: par')
+    with \<open>v1' = v2\<close> have "par' v1' = Some v1"
+      by simp
+    with \<open>par' v1' = Some v2'\<close> have "v2' = v1"
+      by simp
+    moreover have "v1 \<noteq> v3"
+      using v1_neq_v3[OF assms(1) invars(4)] .
+    ultimately show "v2' \<noteq> v3"
+      by simp
+  qed
   ultimately have "v2' \<noteq> v3"
-    by (metis \<open>par' v1' = Some v2'\<close> \<open>{v2, v3} \<in> M\<close> ass flabel_invar_def flabel_par_invar_props(2) fun_upd_apply if1_props(3) invars(4) invars(5) par')
+  proof -
+    have flabel_v2_none: "flabel v2 = None"
+      using if1_props(3)[OF ass] .
+    have flabel_v3_none: "flabel v3 = None"
+      using invars(4)[unfolded flabel_invar_def] \<open>{v2, v3} \<in> M\<close> flabel_v2_none
+      by blast
+    have no_par_v3: "\<forall>v'. par v' \<noteq> Some v3"
+      using flabel_par_invar_props(2)[OF invars(5) flabel_v3_none] .
+    have v2_ne_v3: "v2 \<noteq> v3"
+      using v1_neq_v2_neq_v3(2)[OF ass] .
+    consider (a) "v1' = v2" | (b) "v1' = v3" | (c) "v1' \<noteq> v2" "v1' \<noteq> v3"
+      by blast
+    then show "v2' \<noteq> v3"
+    proof cases
+      case a
+      then show ?thesis
+        using \<open>v1' = v2 \<Longrightarrow> v2' \<noteq> v3\<close> by blast
+    next
+      case b
+      then have "v2' = v2"
+        using \<open>v1' = v3 \<longrightarrow> v2' = v2\<close> by blast
+      then show ?thesis
+        using v2_ne_v3 by simp
+    next
+      case c
+      then have ne2: "v1' \<noteq> v2" and ne3: "v1' \<noteq> v3"
+        by auto
+      have "par' v1' = par v1'"
+        using ne2 ne3 by (simp add: par')
+      with \<open>par' v1' = Some v2'\<close> have par_v1': "par v1' = Some v2'"
+        by simp
+      have "par v1' \<noteq> Some v3"
+        using no_par_v3 by blast
+      with par_v1' show ?thesis
+        by auto
+    qed
+  qed
   moreover have "v3 \<noteq> v2"
     using \<open>\<And>v. {v} \<notin> M\<close> \<open>{v2, v3} \<in> M\<close> by auto
   moreover have "\<forall>v'. par v' \<noteq> Some v2"
@@ -865,10 +1284,49 @@ next
   proof(cases )
     case c1
     then show ?thesis
-      apply(simp add: par' \<open> flabel' = flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r, Even))\<close>)
-      by (smt "**"(2) "3.hyps"(1) "3.hyps"(2) "3.prems"(7) "3.prems"(8) Pair_inject \<open>v1' = v\<close>
-              \<open>{v2, v3} \<in> M\<close> alt_labels_invar.simps(3) ass insert_commute invars(1) invars(2)
-              invars(3) invars(4) invars(5) map_upd_Some_unfold par' parent.follow_cons_2(1))
+      proof -
+        have hv1: "v1' = v3" and hv2: "v2' = v2"
+          using c1 by auto
+        have hv: "v = v3"
+          using \<open>v1' = v\<close> hv1 by simp
+        have v2v3: "v2 \<noteq> v3"
+          using v1_neq_v2_neq_v3(2)[OF ass] .
+        have fl_v3: "flabel' v3 = Some (r, Even)"
+          by (simp add: "3.prems"(8))
+        have fl_v2: "flabel' v2 = Some (r, Odd)"
+          using v2v3 by (simp add: "3.prems"(8))
+        obtain lab where hlab: "flabel' v = Some (r', lab)"
+          using "3.prems"(7) by blast
+        have rr: "r' = r \<and> lab = Even"
+          using hlab hv fl_v3 by fastforce
+        then have rr1: "r' = r" by simp
+        have cond: "flabel' v3 = Some (r', Even) \<and> flabel' v2 = Some (r', Odd)"
+          using fl_v3 fl_v2 rr1 by simp
+        have mem: "{v3, v2} \<in> M"
+          using \<open>{v2, v3} \<in> M\<close> by (simp add: insert_commute)
+        have follow_v3: "parent_spec.follow par' v3 = v3 # v2' # vs"
+          using "3.hyps"(2) hv hv1 by simp
+        have follow_v2': "parent_spec.follow par' v2' = v2' # vs"
+          using parent.follow_cons_2(1)[OF "**"(2) follow_v3] .
+        have follow_v2: "parent_spec.follow par' v2 = v2 # vs"
+          using follow_v2' hv2 by simp
+        have exlab: "\<exists>lab. flabel' v2' = Some (r', lab)"
+          using fl_v2 hv2 rr1 by blast
+        have rec: "alt_labels_invar flabel' r' (v2 # vs)"
+        proof -
+          have "alt_labels_invar flabel' r' (parent_spec.follow par' v2')"
+            using "3.hyps"(1)[OF follow_v2'[symmetric] ass invars(1) invars(2) invars(3) invars(4) invars(5)
+                             exlab "3.prems"(8) par'] .
+          then show ?thesis
+            using follow_v2' hv2 by simp
+        qed
+        have goal_eq: "v1' # v2' # vs = v3 # v2 # vs"
+          using hv1 hv2 by simp
+        show ?thesis
+          unfolding "3.hyps"(2)[symmetric] goal_eq alt_labels_invar.simps(3)
+          using cond mem rec
+          by simp
+      qed
   next
     have aa: "{v2, vx} \<in> M \<Longrightarrow> vx = v3" for vx
       using doubleton_in_matching[OF matching(1)] \<open>{v2, v3} \<in> M\<close>
@@ -930,8 +1388,22 @@ proof(induction "(parent_spec.follow par' v)" arbitrary: v rule: induct_list012)
     by (simp add: alt_list_empty)
 next
   case (single x)
+  have parent_par': "parent par'"
+    unfolding parent_def par'
+    using single
+    by (intro invars parent_spec_pres)+
+  have eq: "[x] = parent_spec.follow par' v"
+    using single by blast
+  have inG': "flabel' v = Some (r', Even)"
+    using single by blast
+  have "x = v"
+    using eq[symmetric] parent.follow_cons[OF parent_par']
+    by simp
+  then have "flabel' x = Some (r', Even)"
+    using inG' by simp
   then show ?case
-    by (metis (mono_tags, lifting) alt_list.simps compute_alt_path.parent_spec_pres(1) compute_alt_path_axioms par' parent.follow_cons parent.intro)
+    unfolding eq[symmetric]
+    by (rule alt_list_singleton)
 next
   case (sucsuc x y zs)
   have **:"parent par" "parent par'"
@@ -950,14 +1422,61 @@ next
   have "par' v3 = Some v2"
     by (simp add: par')
   moreover have "par' x = Some y"
-    using sucsuc(3)[symmetric] parent.follow_cons_2(2)[OF **(2)] parent.follow_cons[OF **(2)]
-    by metis
+    using parent.follow_cons_2(2)[OF **(2) sucsuc(3)[symmetric, unfolded \<open>x = v\<close>]] \<open>x = v\<close>
+    by simp
   ultimately have "x = v3 \<longrightarrow> y = v2"
     by auto
   moreover  have "x = v2 \<Longrightarrow> y \<noteq> v3"
-    by (metis (no_types, lifting) "**"(2) "sucsuc.hyps"(3) \<open>x = v\<close> assms(1) assms(2) invars(3) map_upd_Some_unfold not_Cons_self2 par' parent.follow_cons_2(1) parent.follow_cons_2(2) v1_neq_v3)
+  proof -
+    assume x_eq: "x = v2"
+    have v2v3: "v2 \<noteq> v3"
+      using v1_neq_v2_neq_v3(2)[OF assms(1)] .
+    have "par' v2 = Some v1"
+      using v2v3 by (simp add: par')
+    hence "par' x = Some v1"
+      by (simp add: x_eq)
+    with \<open>par' x = Some y\<close> have "y = v1"
+      by simp
+    moreover have "v1 \<noteq> v3"
+      using v1_neq_v3[OF assms(1) invars(3)] .
+    ultimately show "y \<noteq> v3"
+      by simp
+  qed
   ultimately have "y \<noteq> v3"
-    by (metis \<open>par' x = Some y\<close> \<open>{v2, v3} \<in> M\<close> ass flabel_invar_def flabel_par_invar_props(2) fun_upd_other if1_props(3) invars(3) invars(4) par')
+  proof -
+    have flabel_v3_none: "flabel v3 = None"
+      using invars(3) \<open>{v2, v3} \<in> M\<close> if1_props(3)[OF ass]
+      unfolding flabel_invar_def
+      by blast
+    have par_not_v3: "\<forall>v'. par v' \<noteq> Some v3"
+      using flabel_par_invar_props(2)[OF invars(4) flabel_v3_none] .
+    have v2_neq_v3: "v2 \<noteq> v3"
+      using \<open>{v2, v3} \<in> M\<close> \<open>\<And>v. {v} \<notin> M\<close> by auto
+    consider (cx3) "x = v3" | (cx2) "x = v2" | (cxo) "x \<noteq> v2 \<and> x \<noteq> v3"
+      by blast
+    then show "y \<noteq> v3"
+    proof cases
+      case cx3
+      then have "y = v2"
+        using \<open>x = v3 \<longrightarrow> y = v2\<close> by blast
+      then show ?thesis
+        using v2_neq_v3 by simp
+    next
+      case cx2
+      then show ?thesis
+        using \<open>x = v2 \<Longrightarrow> y \<noteq> v3\<close> by blast
+    next
+      case cxo
+      then have "x \<noteq> v2" "x \<noteq> v3"
+        by auto
+      then have "par' x = par x"
+        using par' by simp
+      then have "par x = Some y"
+        using \<open>par' x = Some y\<close> by simp
+      then show ?thesis
+        using par_not_v3 by auto
+    qed
+  qed
   moreover have "v3 \<noteq> v2"
     using \<open>\<And>v. {v} \<notin> M\<close> \<open>{v2, v3} \<in> M\<close> by auto
   moreover have "\<forall>v'. par v' \<noteq> Some v2"
@@ -971,7 +1490,33 @@ next
     case c1
     then show ?thesis
       apply(cases zs)
-      subgoal by (metis "**"(2) "sucsuc.hyps"(3) \<open>x = v\<close> fun_upd_def option.simps(3) par' parent.follow_None parent.follow_cons_2(1))
+      subgoal premises prems
+      proof -
+        have zs_nil: "zs = []"
+          using prems by simp
+        have v_eq3: "v = v3"
+          using c1 \<open>x = v\<close> by simp
+        have follow_eq_v: "parent_spec.follow par' v = [v3, v2]"
+          using sucsuc.hyps(3) c1 zs_nil by simp
+        have follow_eq: "parent_spec.follow par' v3 = [v3, v2]"
+          using follow_eq_v v_eq3 by simp
+        have par'_v3: "par' v3 = Some v2"
+          by (simp add: par')
+        have par'_v2: "par' v2 = Some v1"
+          using \<open>v3 \<noteq> v2\<close> by (simp add: par')
+        have follow_v3: "parent_spec.follow par' v3 = v3 # parent_spec.follow par' v2"
+          using parent.follow_psimps[OF "**"(2)] par'_v3 by simp
+        have follow_v2: "parent_spec.follow par' v2 = v2 # parent_spec.follow par' v1"
+          using parent.follow_psimps[OF "**"(2)] par'_v2 by simp
+        have f2: "parent_spec.follow par' v2 = [v2]"
+          using follow_eq follow_v3 by simp
+        have f1: "parent_spec.follow par' v1 = []"
+          using f2 follow_v2 by simp
+        have False
+          using f1 parent.follow_nempty[OF "**"(2)] by simp
+        then show ?thesis
+          by simp
+      qed
       subgoal by (smt (z3) "**"(2) Pair_inject \<open>x = v\<close> alt_list_step ass compute_alt_path.if1_props(2) compute_alt_path_axioms flabel' map_upd_Some_unfold not_Cons_self2 par' parent.follow_cons_2(1) parent.follow_cons_2(2) sucsuc.hyps(1) sucsuc.hyps(3) sucsuc.prems(2) sucsuc.prems(3) sucsuc.prems(4) sucsuc.prems(5) sucsuc.prems(6))
       done
   next
@@ -1027,10 +1572,27 @@ context parent
 begin
 
 lemma follow_cons_3: "\<exists>l. follow v = v # l"
-  by (metis follow_cons follow_nempty list.exhaust)
+proof -
+  have "follow v \<noteq> []"
+    by (rule follow_nempty)
+  then obtain x xs where fx: "follow v = x # xs"
+    by (cases "follow v") auto
+  have "x = v"
+    using follow_cons[OF fx] by simp
+  with fx show ?thesis by blast
+qed
 
 lemma follow_cons_3': obtains l where "follow v = v # l"
-  by (metis follow_cons follow_nempty list.exhaust)
+proof -
+  obtain x l where x_l: "follow v = x # l"
+    using follow_nempty by (cases "follow v") auto
+  have "x = v"
+    using follow_cons[OF x_l] .
+  with x_l have "follow v = v # l"
+    by simp
+  then show thesis
+    by (rule that)
+qed
 
 lemma follow_cons_4: "parent v = Some v' \<Longrightarrow> follow v = v # (follow v')"
   using follow_psimps
@@ -1038,7 +1600,15 @@ lemma follow_cons_4: "parent v = Some v' \<Longrightarrow> follow v = v # (follo
 
 lemma follow_pinduct:
   "(\<And>v. (\<And>x2. parent v = Some x2 \<Longrightarrow> P x2) \<Longrightarrow> P v) \<Longrightarrow> P a"
-  by (metis follow.pinduct[OF follow_dom])
+proof -
+  assume IH: "\<And>v. (\<And>x2. parent v = Some x2 \<Longrightarrow> P x2) \<Longrightarrow> P v"
+  show "P a"
+  proof (induction a rule: follow.pinduct[OF follow_dom])
+    case (1 v)
+    then show ?case
+      using IH by blast
+  qed
+qed
 
 end
 
@@ -1083,7 +1653,7 @@ proof(induction v' rule: parent.follow_pinduct[OF parent.intro[OF invar(1)]])
       using last_ConsR[OF parent.follow_nempty[OF \<open>parent par\<close>]]
       .
     ultimately show ?thesis
-      by metis
+      by (simp del: follow_simps fun_upd_apply)
   qed
 qed
 
@@ -1178,7 +1748,28 @@ proof-
     by(intro v1_neq_v2_neq_v3[OF ass])
   moreover have  "\<forall>v'. (par(v2 \<mapsto> v1)) v' \<noteq> Some v3"
     using \<open>v2 \<noteq> v3\<close>
-    by (metis ass compute_alt_path.if1_props(3) compute_alt_path.if1_props(4) compute_alt_path_axioms flabel_invar_def flabel_par_invar_props(2) fun_upd_apply invars(2) invars(3) option.inject v1_neq_v3)
+  proof -
+    have M23: "{v2, v3} \<in> M" and none2: "flabel v2 = None"
+      using if1_props[OF ass] by blast+
+    have none3: "flabel v3 = None"
+      using flabel_invar_props(1)[OF invars(2) M23 none2] .
+    have no_par3: "\<forall>v'. par v' \<noteq> Some v3"
+      using flabel_par_invar_props(2)[OF invars(3) none3] .
+    have neq13: "v1 \<noteq> v3"
+      using v1_neq_v3[OF ass invars(2)] .
+    show "\<forall>v'. (par(v2 \<mapsto> v1)) v' \<noteq> Some v3"
+    proof
+      fix v'
+      show "(par(v2 \<mapsto> v1)) v' \<noteq> Some v3"
+      proof (cases "v' = v2")
+        case True
+        then show ?thesis using neq13 by simp
+      next
+        case False
+        then show ?thesis using no_par3 by simp
+      qed
+    qed
+  qed
   ultimately
   show ?g3 "\<And>v. ?p2 v \<Longrightarrow> ?g4 v"
     by(intro last_follow_eq[OF _ ] last_follow_eq_2[OF _ ]; simp)+
@@ -1208,9 +1799,49 @@ proof-
         using invar(1) ass
         by (auto simp: last_not_matched_invar_def)
       then have "last (parent_spec.follow (par(v2 \<mapsto> v1)) v1) \<notin> Vs M"
-        by (metis "*"(1) "*"(2))
+      proof (cases "\<exists>x::'a. x \<noteq> v2")
+        case True
+        then obtain w where w: "w \<noteq> v2" by blast
+        show ?thesis
+        proof (cases "v1 = v2")
+          case True
+          then show ?thesis
+            using "*"(1)[OF w] \<open>last (parent_spec.follow par v1) \<notin> Vs M\<close>
+            by simp
+        next
+          case False
+          then show ?thesis
+            using "*"(2)[OF False] \<open>last (parent_spec.follow par v1) \<notin> Vs M\<close>
+            by simp
+        qed
+      next
+        case False
+        then have ae: "\<And>x::'a. x = v2" by blast
+        then have c: "last (parent_spec.follow (par(v2 \<mapsto> v1)) v1) = v2"
+          using ae by blast
+        then have d: "last (parent_spec.follow par v1) = v2"
+          using ae by blast
+        then show ?thesis
+          using c \<open>last (parent_spec.follow par v1) \<notin> Vs M\<close> by simp
+      qed
       then have "last (parent_spec.follow (par(v2 \<mapsto> v1)) v2) \<notin> Vs M"
-        by (metis "*"(1) "*"(2))
+      proof(cases "v1 = v2")
+        case True
+        then show ?thesis
+          using \<open>last (parent_spec.follow (par(v2 \<mapsto> v1)) v1) \<notin> Vs M\<close>
+          by simp
+      next
+        case False
+        have "last (parent_spec.follow (par(v2 \<mapsto> v1)) v2) = last (parent_spec.follow par v1)"
+          using *(1)[OF False] .
+        moreover have "last (parent_spec.follow (par(v2 \<mapsto> v1)) v1) = last (parent_spec.follow par v1)"
+          using *(2)[OF False] .
+        ultimately have "last (parent_spec.follow (par(v2 \<mapsto> v1)) v2) = last (parent_spec.follow (par(v2 \<mapsto> v1)) v1)"
+          by simp
+        then show ?thesis
+          using \<open>last (parent_spec.follow (par(v2 \<mapsto> v1)) v1) \<notin> Vs M\<close>
+          by simp
+      qed
       then show ?thesis
         using True by simp
     next
@@ -1294,9 +1925,48 @@ proof-
     moreover have "v1 \<noteq> v3"
       using v1_neq_v3[OF ass invars(1)].
     ultimately have "{v1', v2'} \<in> insert {v2, v3} (insert {v1, v2} ex)"
-      apply (clarsimp split: if_splits simp add: matching_examined_invar_props[OF invars(2)] insert_commute doubleton_eq_iff)
-      subgoal using matching_examined_invar_props[OF invars(2)] insert_commute by metis
-      done
+    proof -
+      consider (at_v2) "v1' = v2" | (at_v3) "v1' = v3" | (elsewhere) "v1' \<noteq> v2 \<and> v1' \<noteq> v3"
+        by blast
+      then show ?thesis
+      proof cases
+        case at_v2
+        then have e1: "{v2, v2'} \<in> M"
+          using \<open>{v1', v2'} \<in> M\<close> by simp
+        have "v2' = v3"
+          using doubleton_in_matching[OF matching(1)] if1_props(4)[OF ass] e1
+          by blast
+        with at_v2 show ?thesis
+          by simp
+      next
+        case at_v3
+        then have e1: "{v3, v2'} \<in> M"
+          using \<open>{v1', v2'} \<in> M\<close> by simp
+        have C': "{v3, v2} \<in> M"
+          using if1_props(4)[OF ass] by (simp add: insert_commute)
+        have "v2' = v2"
+          using doubleton_in_matching[OF matching(1)] C' e1
+          by blast
+        with at_v3 show ?thesis
+          by (simp add: insert_commute)
+      next
+        case elsewhere
+        then have neq2: "v1' \<noteq> v2" and neq3: "v1' \<noteq> v3"
+          by auto
+        have flabel_eq: "(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r', lab'))) v1' = flabel v1'"
+          using neq2 neq3 by simp
+        have "flabel v1' \<noteq> None"
+          using \<open>(flabel(v2 \<mapsto> (r, lab), v3 \<mapsto> (r', lab'))) v1' \<noteq> None\<close> flabel_eq
+          by simp
+        then obtain rr labl where "flabel v1' = Some (rr, labl)"
+          by auto
+        then have "{v1', v2'} \<in> ex"
+          using matching_examined_invar_props[OF invars(2) \<open>{v1', v2'} \<in> M\<close>]
+          by blast
+        then show ?thesis
+          by blast
+      qed
+    qed
   }
   then show ?thesis
     unfolding matching_examined_invar_def
@@ -1438,7 +2108,66 @@ proof-
     by(rule v1_neq_v2_neq_v3[OF ass] v1_neq_v3[OF ass invars(2)])+
   ultimately have "flabel' (last (parent_spec.follow par' v)) = Some (r, Even)" if "flabel' v = Some (r, lab)" for v r lab
     using that
-    by (smt ass flabel'_def if1_props(2) map_upd_Some_unfold prod.inject)
+  proof -
+    have v1_ne_v2: "v1 \<noteq> v2"
+      using v1_neq_v2_neq_v3[OF ass] by blast
+    have v1_ne_v3: "v1 \<noteq> v3"
+      using v1_neq_v3[OF ass invars(2)] by blast
+    have v2_ne_v1: "v2 \<noteq> v1"
+      using v1_ne_v2 by (rule not_sym)
+    have v3_ne_v1: "v3 \<noteq> v1"
+      using v1_ne_v3 by (rule not_sym)
+    have gen: "flabel' (last (parent_spec.follow par' v')) = Some (r', Even)"
+      if "v2 \<noteq> v'" "v3 \<noteq> v'" "flabel' v' = Some (r', lab')" for v' r' lab'
+    proof -
+      have "flabel v' = Some (r', lab')"
+        using that by (auto simp add: flabel'_def)
+      then have "flabel (last (parent_spec.follow par v')) = Some (r', Even)"
+        using last_even_invar_props[OF invars(4), of _ r' lab'] by blast
+      moreover have "\<forall>v''\<in>set (parent_spec.follow par v'). v'' \<noteq> v2"
+        by (intro v2_nin_ancestors[OF parent.intro[OF invars(1)] flabel_par_invar_props(2)[OF invars(3)]]
+                  if1_props[OF ass] that(1))
+      moreover have "\<forall>v''\<in>set (parent_spec.follow par v'). v'' \<noteq> v3"
+        by (intro v2_nin_ancestors[OF parent.intro[OF invars(1)] flabel_par_invar_props(2)[OF invars(3)]]
+                  flabel_invar_props(1)[OF invars(2) if1_props(4,3)[OF ass]] that(2))
+      moreover have "(last (parent_spec.follow par v')) \<in> set (parent_spec.follow par v')"
+        using parent.follow_nempty[OF parent.intro[OF invars(1)]] by simp
+      ultimately have "flabel' (last (parent_spec.follow par v')) = Some (r', Even)"
+        unfolding flabel'_def by simp
+      moreover have "parent_spec.follow par v' = parent_spec.follow par' v'"
+        unfolding par'_def
+        using compute_alt_path_follow_eq[OF ass invars(1,2,3) that(1) that(2)] .
+      ultimately show ?thesis
+        by simp
+    qed
+    from that consider (eq_v2) "v = v2" | (eq_v3) "v = v3" | (other) "v2 \<noteq> v" "v3 \<noteq> v"
+      by blast
+    then show ?thesis
+    proof cases
+      case eq_v2
+      have "flabel' v1 = Some (r, Even)"
+        using that eq_v2 if1_props(2)[OF ass] v1_ne_v2 v1_ne_v3
+        by (auto simp add: flabel'_def split: if_splits)
+      then have "flabel' (last (parent_spec.follow par' v1)) = Some (r, Even)"
+        using gen v2_ne_v1 v3_ne_v1 by blast
+      then show ?thesis
+        using eq_v2 * by simp
+    next
+      case eq_v3
+      have "flabel' v1 = Some (r, Even)"
+        using that eq_v3 if1_props(2)[OF ass] v1_ne_v2 v1_ne_v3
+        by (auto simp add: flabel'_def split: if_splits)
+      then have "flabel' (last (parent_spec.follow par' v1)) = Some (r, Even)"
+        using gen v2_ne_v1 v3_ne_v1 by blast
+      then show ?thesis
+        using eq_v3 \<open>last (parent_spec.follow par' v3) = last (parent_spec.follow par' v1)\<close>
+        by simp
+    next
+      case other
+      then show ?thesis
+        using gen that by blast
+    qed
+  qed
   then show ?thesis
     unfolding flabel'_def par'_def last_even_invar_def
     by simp
@@ -1457,9 +2186,18 @@ proof-
     unfolding last_even_invar_def
     by simp
   moreover have "parent_spec.follow par v \<noteq> []"
-    by (metis (mono_tags, lifting) invars(1)  parent.follow_nempty parent.intro)
+    by (rule parent.follow_nempty[OF parent.intro[OF invars(1)]])
   moreover have "flabel (hd (parent_spec.follow par v)) = Some (r, Even)"
-    by (metis (mono_tags, lifting) alt_list.simps invars(2) list.sel(1) calculation(2))
+  proof -
+    from calculation(2) obtain x xs where x_xs: "parent_spec.follow par v = x # xs"
+      by (cases "parent_spec.follow par v") auto
+    have "alt_list (\<lambda>v. flabel v = Some (r, Even)) (\<lambda>v. flabel v = Some (r, Odd)) (x # xs)"
+      using invars(2) x_xs by simp
+    then have "flabel x = Some (r, Even)"
+      by (simp add: alt_list_step)
+    then show ?thesis
+      using x_xs by simp
+  qed
   ultimately show ?thesis
     by (intro alt_list_length_odd[OF invars(2)])
 qed
@@ -1600,9 +2338,16 @@ proof-
     by simp
 
   have "{v3, v2} \<in> G"
-    by (metis ass compute_alt_path.if1_def matching(2) compute_alt_path_axioms in_mono insert_commute)
+  proof -
+    have "{v2, v3} \<in> M"
+      using if1_props(4)[OF ass] .
+    then have "{v2, v3} \<in> G"
+      using matching(2) by blast
+    then show "{v3, v2} \<in> G"
+      by (simp add: insert_commute)
+  qed
   have "{v2, v1} \<in> G"
-    by (metis Diff_iff ass if1_def insert_commute)
+    using if1_props(1)[OF ass] by (simp add: insert_commute)
   then have "v1 \<in> Vs G"
     unfolding Vs_def
     by auto
@@ -1695,7 +2440,7 @@ next
   proof(cases "if1_cond flabel ex")
     case True
     obtain v1 v2 v3 r where sel: "(v1,v2,v3,r) = sel_if1 flabel ex" "if1 flabel ex v1 v2 v3 r"
-      using if1_cond_props''''[OF True] by metis
+      using if1_cond_props''''[OF True] by blast
     let ?par' = "par(v2 \<mapsto> v1, v3 \<mapsto> v2)"
     let ?flabel' = "flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r, Even))"
     let ?ex' = "insert {v2, v3} (insert {v1, v2} ex)"
@@ -1763,7 +2508,16 @@ next
       using False 2(14) v1v2r(1)
       by (auto simp add: compute_alt_path.psimps[OF 2(1)] Let_def split: if_splits prod.splits)
     moreover have "v1 = hd p1" "v2 = hd p2"
-      by (metis "2.prems"(3,4) calculation(3,2) list.sel(1) parent.follow_cons_3 parent.intro)+
+    proof -
+      have parent_par: "parent par"
+        using "2.prems"(3) by (rule parent.intro)
+      obtain l1 where l1: "parent_spec.follow par v1 = v1 # l1"
+        using parent.follow_cons_3[OF parent_par, of v1] by blast
+      obtain l2 where l2: "parent_spec.follow par v2 = v2 # l2"
+        using parent.follow_cons_3[OF parent_par, of v2] by blast
+      show "v1 = hd p1" "v2 = hd p2"
+        using s(2) s(3) l1 l2 by simp_all
+    qed
     moreover have "\<forall>x pref1 post1 pref2 post2. p1 = pref1 @ x # post1 \<and> p2 = pref2 @ x # post2 \<longrightarrow> post1 = post2"
       using "2.prems"(3) parent.from_tree parent.intro s(2) s(3) by fastforce
     moreover have "(\<forall>v. flabel v \<noteq> None \<longrightarrow> last (parent_spec.follow par v) \<notin> Vs M)"
@@ -1811,7 +2565,34 @@ next
       by(intro path_invar_props[OF 2(12)])
     ultimately show ?thesis
       using 2(5)
-      by metis
+    proof (intro conjI)
+      show "last p1 \<notin> Vs M"
+        using s(2) \<open>last (parent_spec.follow par v1) \<notin> Vs M\<close> by simp
+      show "last p2 \<notin> Vs M"
+        using s(3) \<open>last (parent_spec.follow par v2) \<notin> Vs M\<close> by simp
+      show "hd p1 \<noteq> hd p2"
+        using \<open>v1 = hd p1\<close>[symmetric] \<open>v2 = hd p2\<close>[symmetric] \<open>v1 \<noteq> v2\<close> by simp
+      show "odd (length p1)"
+        using s(2) \<open>odd (length (parent_spec.follow par v1))\<close> by simp
+      show "odd (length p2)"
+        using s(3) \<open>odd (length (parent_spec.follow par v2))\<close> by simp
+      show "distinct p1"
+        using s(2) \<open>distinct (parent_spec.follow par v1)\<close> by simp
+      show "distinct p2"
+        using s(3) \<open>distinct (parent_spec.follow par v2)\<close> by simp
+      show "path G p1"
+        using s(2) \<open>path G (parent_spec.follow par v1)\<close> by simp
+      show "path G p2"
+        using s(3) \<open>path G (parent_spec.follow par v2)\<close> by simp
+      show "{hd p1, hd p2} \<in> G"
+        using \<open>v1 = hd p1\<close>[symmetric] \<open>v2 = hd p2\<close>[symmetric] s(5) by simp
+      show "\<forall>x pref1 post1 pref2 post2. p1 = pref1 @ x # post1 \<and> p2 = pref2 @ x # post2 \<longrightarrow> post1 = post2"
+        using \<open>\<forall>x pref1 post1 pref2 post2. p1 = pref1 @ x # post1 \<and> p2 = pref2 @ x # post2 \<longrightarrow> post1 = post2\<close> by fastforce
+      show "alt_path M (hd p1 # p2)"
+        using \<open>v1 = hd p1\<close>[symmetric] s(3) \<open>alt_path M (v1 # parent_spec.follow par v2)\<close> by simp
+      show "alt_path M (hd p2 # p1)"
+        using \<open>v2 = hd p2\<close>[symmetric] s(2) \<open>alt_path M (v2 # parent_spec.follow par v1)\<close> by simp
+    qed
   qed
 qed
 
@@ -1829,15 +2610,42 @@ lemma examined_have_odd_verts_invar_pres:
     ass: "if1 flabel ex v1 v2 v3 r"
   shows "examined_have_odd_verts_invar (insert {v2, v3} (insert {v1, v2} ex)) (flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r', Even)))"
 proof-
-  have "flabel v2 = None"
+  have flabel_v2: "flabel v2 = None"
     using if1_props(3)[OF ass].
-  moreover have "flabel v3 = None"
+  have flabel_v3: "flabel v3 = None"
     by(rule if1_props[OF ass] flabel_invar_props(1)[OF invars(1)])+
-  ultimately show ?thesis
-    using invars(2) v1_neq_v2_neq_v3(2)[OF ass]
-    apply (clarsimp simp: examined_have_odd_verts_invar_def)
-    using option.distinct(1)
-    by metis
+  have v2_neq_v3: "v2 \<noteq> v3"
+    using v1_neq_v2_neq_v3(2)[OF ass].
+  show ?thesis
+    unfolding examined_have_odd_verts_invar_def
+  proof (intro ballI)
+    fix e
+    assume e_mem: "e \<in> insert {v2, v3} (insert {v1, v2} ex)"
+    show "\<exists>v\<in>e. \<exists>ra. (flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r', Even))) v = Some (ra, Odd)"
+    proof (cases "e = {v2, v3} \<or> e = {v1, v2}")
+      case True
+      then show ?thesis
+        using v2_neq_v3
+        by auto
+    next
+      case False
+      then have "e \<in> ex"
+        using e_mem
+        by auto
+      then obtain v ra where v_mem: "v \<in> e" and v_odd: "flabel v = Some (ra, Odd)"
+        using invars(2)
+        unfolding examined_have_odd_verts_invar_def
+        by blast
+      have "v \<noteq> v2" "v \<noteq> v3"
+        using v_odd flabel_v2 flabel_v3
+        by auto
+      then have "(flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r', Even))) v = Some (ra, Odd)"
+        using v_odd
+        by simp
+      with v_mem show ?thesis
+        by blast
+    qed
+  qed
 qed
 
 lemma examined_have_odd_verts_invar_props:
@@ -2057,7 +2865,24 @@ proof-
     define s' where "s' = s - e"
     consider (one) "card s = 1" | (three) "card s = 3" | (ge_five)"card s \<ge> 5"
       using insert(8)
-      by (metis (no_types, lifting) One_nat_def Suc_leI antisym_conv card_gt_0_iff eval_nat_numeral(3) even_numeral insert.prems(2) not_less_eq_eq numeral_3_eq_3 numeral_4_eq_4 odd_card_imp_not_empty)
+      proof -
+        have "card s = 0 \<or> card s = 1 \<or> card s = 2 \<or> card s = 3 \<or> card s = 4 \<or> 5 \<le> card s"
+          by linarith
+        then show thesis
+        proof (elim disjE)
+          assume "card s = 0" then show thesis using insert(8) by simp
+        next
+          assume "card s = 1" then show thesis using that by blast
+        next
+          assume "card s = 2" then show thesis using insert(8) by simp
+        next
+          assume "card s = 3" then show thesis using that by blast
+        next
+          assume "card s = 4" then show thesis using insert(8) by simp
+        next
+          assume "5 \<le> card s" then show thesis using that by blast
+        qed
+      qed
     then show ?case
     proof cases
       case one
@@ -2081,8 +2906,49 @@ proof-
         by (auto simp: card_Suc_eq numeral_2_eq_2 subset_iff)
       then have "\<exists>e1 e2. e1 \<noteq> e2 \<and> e1 \<in> M \<and> e2 \<in> M \<and> e1 \<inter> e2 \<noteq> empty" if "2 \<le> card (M \<inter> es s)"
         using that u1u2u3(2-4)
-        apply(simp add: card_le_Suc_iff numeral_2_eq_2 Int_def ex_in_conv)
-        by (smt insert_compr mem_Collect_eq)
+      proof -
+        have es_eq: "es s = {{u1, u2}, {u2, u3}, {u1, u3}}"
+          unfolding es_def using u1u2u3
+          by (auto simp: card_Suc_eq numeral_2_eq_2 subset_iff)
+        have M_es_subset: "M \<inter> es s \<subseteq> {{u1, u2}, {u2, u3}, {u1, u3}}"
+          by (simp add: es_eq)
+        have M_es_finite: "finite (M \<inter> es s)"
+        proof (rule finite_subset)
+          show "M \<inter> es s \<subseteq> {{u1, u2}, {u2, u3}, {u1, u3}}" by (rule M_es_subset)
+          show "finite {{u1, u2}, {u2, u3}, {u1, u3}}" by simp
+        qed
+        have "M \<inter> es s \<noteq> {}"
+          using that by fastforce
+        then obtain e1 where e1: "e1 \<in> M \<inter> es s"
+          by blast
+        have card_diff: "card (M \<inter> es s - {e1}) = card (M \<inter> es s) - 1"
+          using M_es_finite e1 by (simp add: card_Diff_singleton)
+        have "card (M \<inter> es s - {e1}) \<ge> 1"
+          using that card_diff by linarith
+        then have "M \<inter> es s - {e1} \<noteq> {}"
+          by fastforce
+        then obtain e2 where e2: "e2 \<in> M \<inter> es s - {e1}"
+          by blast
+        have e2_props: "e2 \<in> M \<inter> es s" "e2 \<noteq> e1"
+          using e2 by auto
+        have e1_mem: "e1 \<in> {{u1, u2}, {u2, u3}, {u1, u3}}"
+          using e1 M_es_subset by auto
+        have e2_mem: "e2 \<in> {{u1, u2}, {u2, u3}, {u1, u3}}"
+          using e2_props(1) M_es_subset by auto
+        have "e1 \<inter> e2 \<noteq> {}"
+        proof -
+          from e1_mem have "e1 = {u1, u2} \<or> e1 = {u2, u3} \<or> e1 = {u1, u3}"
+            by auto
+          moreover from e2_mem have "e2 = {u1, u2} \<or> e2 = {u2, u3} \<or> e2 = {u1, u3}"
+            by auto
+          ultimately show ?thesis
+            using e2_props(2) by auto
+        qed
+        moreover have "e1 \<noteq> e2" "e1 \<in> M" "e2 \<in> M"
+          using e1 e2_props by auto
+        ultimately show ?thesis
+          by blast
+      qed
       then have "card (M \<inter> es s) \<le> 1"
         using \<open>matching M\<close>
         by(fastforce simp add: matching_def)
@@ -2203,14 +3069,57 @@ proof-
         using insert
         by (auto simp add: dblton_graph_def)
       moreover have "\<exists>e1 e2. e1 \<noteq> e2 \<and> e1 \<in> M \<and> e2 \<in> M \<and> e1 \<inter> e2 \<noteq> empty" if "2 \<le> card (M \<inter> ev)"
-        using that 
-        apply(simp add: card_le_Suc_iff numeral_2_eq_2 Int_def ex_in_conv ev_def)
-        by (metis (mono_tags, lifting) insert_iff mem_Collect_eq)
+      proof -
+        have finM: "finite M"
+          using insert.prems(1) insert.prems(3) by (rule rev_finite_subset)
+        have finMev: "finite (M \<inter> ev)"
+          using finM by (auto intro: finite_subset)
+        have "0 < card (M \<inter> ev)"
+          using that by simp
+        then obtain e1 where e1: "e1 \<in> M \<inter> ev"
+          using finMev by (auto simp add: card_gt_0_iff)
+        have card_minus: "card ((M \<inter> ev) - {e1}) = card (M \<inter> ev) - 1"
+          using finMev e1 by (simp add: card_Diff_singleton)
+        have card_ge1: "1 \<le> card ((M \<inter> ev) - {e1})"
+          using that card_minus by simp
+        have finMev1: "finite ((M \<inter> ev) - {e1})"
+          using finMev by auto
+        have "0 < card ((M \<inter> ev) - {e1})"
+          using card_ge1 by simp
+        then obtain e2 where e2: "e2 \<in> (M \<inter> ev) - {e1}"
+          by (auto simp add: card_gt_0_iff)
+        show ?thesis
+        proof (intro exI conjI)
+          show "e1 \<noteq> e2" using e2 by auto
+          show "e1 \<in> M" using e1 by auto
+          show "e2 \<in> M" using e2 by auto
+          show "e1 \<inter> e2 \<noteq> {}"
+          proof -
+            have "v \<in> e1" "v \<in> e2"
+              using e1 e2 by (auto simp add: ev_def)
+            then show ?thesis by auto
+          qed
+        qed
+      qed
       then have "card (M \<inter> ev) \<le> 1"
         using \<open>matching M\<close>
         by(fastforce simp add: matching_def)      
       then have "card M \<le> card (M - ev) + 1"
-        by (metis card_Diff_subset_Int diff_le_mono2 finite_Int insert.prems(1) insert.prems(3) le_diff_conv rev_finite_subset)
+      proof -
+        assume prem: "card (M \<inter> ev) \<le> 1"
+        have finM: "finite M"
+          using insert.prems(1) insert.prems(3) rev_finite_subset by blast
+        have finInt: "finite (M \<inter> ev)"
+          using finM by blast
+        have subInt: "card (M \<inter> ev) \<le> card M"
+          using card_mono[OF finM Int_lower1] .
+        have diffEq: "card (M - ev) = card M - card (M \<inter> ev)"
+          using card_Diff_subset_Int[OF finInt] .
+        have eqCard: "card M = card (M - ev) + card (M \<inter> ev)"
+          using diffEq subInt by simp
+        from prem eqCard show "card M \<le> card (M - ev) + 1"
+          by linarith
+      qed
       moreover have "capacity2 (insert s OSC) = capacity2 OSC + 1"
         using insert(1,2)
         by (simp add: True capacity1_def capacity2_def)
@@ -2253,7 +3162,39 @@ qed
 
 lemma OSC_union: "odd_set_cover OSC1 G1 \<Longrightarrow> odd_set_cover OSC2 G2 \<Longrightarrow> odd_set_cover (OSC1 \<union> OSC2) (G1 \<union> G2)"
   unfolding odd_set_cover_def
-  by (auto; metis Un_iff)
+proof -
+  assume h1: "finite OSC1 \<and> (\<forall>s\<in>OSC1. odd (card s) \<and> finite s) \<and>
+                (\<forall>e\<in>G1. \<exists>s\<in>OSC1. if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s)"
+  assume h2: "finite OSC2 \<and> (\<forall>s\<in>OSC2. odd (card s) \<and> finite s) \<and>
+                (\<forall>e\<in>G2. \<exists>s\<in>OSC2. if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s)"
+  have finite_u: "finite (OSC1 \<union> OSC2)"
+    using h1 h2 by auto
+  have odd_fin_u: "\<forall>s\<in>OSC1 \<union> OSC2. odd (card s) \<and> finite s"
+    using h1 h2 by auto
+  have cover_u: "\<forall>e\<in>G1 \<union> G2. \<exists>s\<in>OSC1 \<union> OSC2. if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s"
+  proof
+    fix e assume e_mem: "e \<in> G1 \<union> G2"
+    show "\<exists>s\<in>OSC1 \<union> OSC2. if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s"
+    proof (cases "e \<in> G1")
+      case True
+      with h1 obtain s where s1: "s \<in> OSC1" and s2: "if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s"
+        by blast
+      have "s \<in> OSC1 \<union> OSC2" using s1 by simp
+      with s2 show ?thesis by blast
+    next
+      case False
+      with e_mem have "e \<in> G2" by simp
+      with h2 obtain s where s1: "s \<in> OSC2" and s2: "if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s"
+        by blast
+      have "s \<in> OSC1 \<union> OSC2" using s1 by simp
+      with s2 show ?thesis by blast
+    qed
+  qed
+  from finite_u odd_fin_u cover_u
+  show "finite (OSC1 \<union> OSC2) \<and> (\<forall>s\<in>OSC1 \<union> OSC2. odd (card s) \<and> finite s) \<and>
+          (\<forall>e\<in>G1 \<union> G2. \<exists>s\<in>OSC1 \<union> OSC2. if card s = 1 then s \<inter> e \<noteq> {} else e \<subseteq> s)"
+    by blast
+qed
 
 lemma OSC_inter: "odd_set_cover OSC G1 \<Longrightarrow> odd_set_cover OSC (G1 \<inter> G2)"
   unfolding odd_set_cover_def
@@ -2279,10 +3220,84 @@ proof(induction S)
   then show ?case by simp
 next
   case (insert s S')
-  then show ?case
-    apply simp
-    by (metis add_diff_cancel_left' card_Un_disjoint card_eq_0_iff diff_zero finite_Un finite_Union
-              insert.prems(2) insert_partition mult.commute mult_0_right)
+  have card_s: "card s = k"
+    using insert.prems(1)[of s] by blast
+  have sni: "s \<notin> S'"
+    using insert.hyps by simp
+  have finS': "finite S'"
+    using insert.hyps by simp
+  have card_s': "\<And>sa. sa \<in> S' \<Longrightarrow> card sa = k"
+  proof -
+    fix sa assume "sa \<in> S'"
+    then have "sa \<in> insert s S'" by simp
+    then show "card sa = k" using insert.prems(1) by blast
+  qed
+  have disj_S': "\<And>sa sb. sa \<noteq> sb \<Longrightarrow> sa \<in> S' \<Longrightarrow> sb \<in> S' \<Longrightarrow> sa \<inter> sb = {}"
+  proof -
+    fix sa sb assume "sa \<noteq> sb" "sa \<in> S'" "sb \<in> S'"
+    then have "sa \<in> insert s S'" "sb \<in> insert s S'" by simp_all
+    then show "sa \<inter> sb = {}" using \<open>sa \<noteq> sb\<close> insert.prems(2) by blast
+  qed
+  have IH: "card (\<Union> S') = k * card S'"
+    using insert.IH[OF card_s' disj_S'] .
+  have disj: "s \<inter> \<Union> S' = {}"
+  proof -
+    have "s \<inter> sa = {}" if "sa \<in> S'" for sa
+    proof -
+      have sa_in: "sa \<in> insert s S'" using that by simp
+      have s_in: "s \<in> insert s S'" by simp
+      have "s \<noteq> sa"
+        using sni that by blast
+      then show ?thesis
+        using insert.prems(2)[of s sa] sa_in s_in by blast
+    qed
+    then show ?thesis by auto
+  qed
+  show ?case
+  proof (cases "k = 0")
+    case True
+    show ?thesis
+    proof (cases "s = {}")
+      case True
+      with IH \<open>k = 0\<close> show ?thesis by simp
+    next
+      case False
+      with card_s \<open>k = 0\<close> have cs0: "card s = 0" by simp
+      with False have infs: "infinite s" by (auto simp: card_eq_0_iff)
+      have "s \<subseteq> \<Union> (insert s S')" by auto
+      with infs have "infinite (\<Union> (insert s S'))" using infinite_super by blast
+      then have "card (\<Union> (insert s S')) = 0" by (rule card.infinite)
+      with \<open>k = 0\<close> show ?thesis by simp
+    qed
+  next
+    case False
+    then have kpos: "0 < k" by simp
+    have fin_s: "finite s"
+    proof -
+      from card_s kpos have "0 < card s" by simp
+      then show ?thesis using card_gt_0_iff by blast
+    qed
+    have fin_sa: "\<And>sa. sa \<in> S' \<Longrightarrow> finite sa"
+    proof -
+      fix sa assume "sa \<in> S'"
+      then have "card sa = k" using card_s' by blast
+      with kpos have "0 < card sa" by simp
+      then show "finite sa" using card_gt_0_iff by blast
+    qed
+    have fin_Un: "finite (\<Union> S')"
+      using finite_Union[OF finS' fin_sa] .
+    have "card (\<Union> (insert s S')) = card (s \<union> \<Union> S')"
+      by simp
+    also have "\<dots> = card s + card (\<Union> S')"
+      using card_Un_disjoint[OF fin_s fin_Un disj] .
+    also have "\<dots> = k + k * card S'"
+      using card_s IH by simp
+    also have "\<dots> = k * Suc (card S')"
+      by simp
+    also have "\<dots> = k * card (insert s S')"
+      using sni finS' by simp
+    finally show ?thesis .
+  qed
 qed
 
 lemma capacity1_gt1: "0 < k \<Longrightarrow> card s = Suc (2 * k) \<Longrightarrow> capacity1 s = k"
@@ -2338,7 +3353,7 @@ proof-
     proof(cases "if1_cond flabel ex")
       case True
       obtain v1 v2 v3 r where sel: "(v1, v2, v3, r) = sel_if1 flabel ex" "if1 flabel ex v1 v2 v3 r"
-        using if1_cond_props''''[OF True] by metis
+        using if1_cond_props''''[OF True] by blast
       let ?par' = "par(v2 \<mapsto> v1, v3 \<mapsto> v2)"
       let ?flabel' = "flabel(v2 \<mapsto> (r, Odd), v3 \<mapsto> (r, Even))"
       let ?ex' = "insert {v2, v3} (insert {v1, v2} ex)"
@@ -2380,10 +3395,19 @@ proof-
         fix es
         assume "\<And>e. e \<in> es \<Longrightarrow> \<exists>v \<in> e. \<exists>r. flabel v = Some (r, Odd)"
         then have "\<exists>s\<in>lab_osc. e \<inter> s \<noteq> {}" if "e \<in> es" for e 
-          using \<open>examined_have_odd_verts_invar ex flabel\<close> that
-          unfolding examined_have_odd_verts_invar_def lab_osc_def
-          apply auto
-          by (metis disjoint_insert(2))
+          proof -
+            have "\<exists>v \<in> e. \<exists>r. flabel v = Some (r, Odd)"
+              using \<open>\<And>e. e \<in> es \<Longrightarrow> \<exists>v \<in> e. \<exists>r. flabel v = Some (r, Odd)\<close> that
+              by blast
+            then obtain v where v: "v \<in> e" "\<exists>r. flabel v = Some (r, Odd)"
+              by blast
+            have "{v} \<in> lab_osc"
+              using v(2) unfolding lab_osc_def by force
+            moreover have "e \<inter> {v} \<noteq> {}"
+              using v(1) by auto
+            ultimately show ?thesis
+              by blast
+          qed
         moreover have "finite lab_osc"
           unfolding lab_osc_def
           using \<open>finite_odds_invar flabel\<close> finite_odds_invar_def
@@ -2422,7 +3446,65 @@ proof-
                    flabel v2 = None \<or> (\<exists>r. flabel v2 = Some (r, Odd))"
           using if2_nholds
           unfolding if2_cond_def
-          by (smt label.exhaust option.exhaust surj_pair that)
+          proof -
+            show ?thesis
+            proof (rule ccontr)
+  assume "\<not> ?thesis"
+  then have v1_ne: "flabel v1 \<noteq> None" and v1_nodd: "\<And>r. flabel v1 \<noteq> Some (r, Odd)"
+    and v2_ne: "flabel v2 \<noteq> None" and v2_nodd: "\<And>r. flabel v2 \<noteq> Some (r, Odd)"
+    by auto
+  have ev1: "\<exists>r. flabel v1 = Some (r, Even)"
+  proof (cases "flabel v1")
+    case None
+    then show ?thesis using v1_ne by simp
+  next
+    case (Some p)
+    obtain r lab where p_def: "p = (r, lab)"
+      by (cases p) auto
+    have flabel_eq: "flabel v1 = Some (r, lab)"
+      using Some p_def by simp
+    have "lab = Even"
+    proof (cases lab)
+      case Even
+      then show ?thesis by simp
+    next
+      case Odd
+      then have "flabel v1 = Some (r, Odd)"
+        using flabel_eq by simp
+      with v1_nodd[of r] show ?thesis by simp
+    qed
+    with flabel_eq show ?thesis by auto
+  qed
+  have ev2: "\<exists>r. flabel v2 = Some (r, Even)"
+  proof (cases "flabel v2")
+    case None
+    then show ?thesis using v2_ne by simp
+  next
+    case (Some p)
+    obtain r lab where p_def: "p = (r, lab)"
+      by (cases p) auto
+    have flabel_eq: "flabel v2 = Some (r, lab)"
+      using Some p_def by simp
+    have "lab = Even"
+    proof (cases lab)
+      case Even
+      then show ?thesis by simp
+    next
+      case Odd
+      then have "flabel v2 = Some (r, Odd)"
+        using flabel_eq by simp
+      with v2_nodd[of r] show ?thesis by simp
+    qed
+    with flabel_eq show ?thesis by auto
+  qed
+  have "{v1, v2} \<in> G"
+    using \<open>e = {v1, v2}\<close> that by simp
+  with ev1 ev2 have "if2_cond flabel"
+    unfolding if2_cond_def by blast
+  then show False
+    using if2_nholds by simp
+qed
+          qed
         moreover have "v1 \<in> e" "v2 \<in> e"
           using \<open>e = {v1, v2}\<close>
           by auto
@@ -2513,8 +3595,25 @@ proof-
           next
             case 2
             then have "va = v1 \<or> va = v2"
-              by (metis "2.prems"(6) DiffD1 \<open>M - ex = {e}\<close> \<open>e = {v1, v2}\<close> \<open>va \<in> e'\<close>
-                        ulabelled_verts_matched_invar_def insertE singletonD that vs_member_intro)
+            proof -
+              assume va_none: "flabel va = None"
+              have "e' \<in> G"
+                using that by blast
+              with \<open>va \<in> e'\<close> have "va \<in> Vs G"
+                by (auto simp: Vs_def)
+              then have "\<exists>ea\<in>M - ex. va \<in> ea"
+                using "2.prems"(6) va_none
+                unfolding ulabelled_verts_matched_invar_def
+                by blast
+              then obtain ea where "ea \<in> M - ex" "va \<in> ea"
+                by blast
+              then have "ea = e"
+                using \<open>M - ex = {e}\<close> by simp
+              with \<open>va \<in> ea\<close> have "va \<in> e"
+                by simp
+              then show ?thesis
+                using \<open>e = {v1, v2}\<close> by auto
+            qed
             then consider (v1) "va = v1" | (v2) "va = v2"
               by auto
             then show ?thesis
@@ -2535,9 +3634,35 @@ proof-
                 case none
                 then show ?thesis
                   using "2.prems"(6)
-                  by (smt  DiffD1 Diff_insert_absorb False \<open>M - ex = {e}\<close> \<open>e = {v1, v2}\<close>
-                          \<open>e' = {va, vb}\<close> \<open>va \<noteq> vb\<close> edges_are_Vs insert_absorb insert_commute v2
-                          singletonD singleton_insert_inj_eq' that ulabelled_verts_matched_invar_def)
+                proof -
+                  have vb_Vs: "vb \<in> Vs G"
+                    using that \<open>e' = {va, vb}\<close>
+                    by (auto simp: Vs_def)
+                  obtain e2 where e2_mem: "e2 \<in> M - ex" and vb_e2: "vb \<in> e2"
+                    using none "2.prems"(6) vb_Vs
+                    unfolding ulabelled_verts_matched_invar_def
+                    by blast
+                  have "e2 = e"
+                    using e2_mem \<open>M - ex = {e}\<close>
+                    by simp
+                  then have "vb \<in> {v1, v2}"
+                    using vb_e2 \<open>e = {v1, v2}\<close>
+                    by auto
+                  moreover have "vb \<noteq> v2"
+                    using \<open>va \<noteq> vb\<close> v2
+                    by blast
+                  ultimately have "vb = v1"
+                    by auto
+                  then have "e' = e"
+                    using \<open>e' = {va, vb}\<close> \<open>e = {v1, v2}\<close> v2
+                    by (simp add: insert_commute)
+                  then have "e' \<in> M"
+                    using \<open>M - ex = {e}\<close>
+                    by auto
+                  then show ?thesis
+                    using False
+                    by blast
+                qed
               next
                 case odd
                 then have "\<exists>s\<in>lab_osc. s \<inter> e' \<noteq> {} \<and> card s = 1"
@@ -2557,7 +3682,16 @@ proof-
                 ultimately have "if1_cond flabel ex"
                   unfolding if1_cond_def
                   using v2 \<open>flabel v2 = None\<close>
-                  by metis
+                proof -
+                  obtain rb where flabel_vb: "flabel vb = Some (rb, Even)"
+                    using even by blast
+                  have va_eq: "va = v2"
+                    using v2 by simp
+                  have flabel_va: "flabel va = None"
+                    using va_eq \<open>flabel v2 = None\<close> by simp
+                  have mem_M: "{va, v1} \<in> M"
+                    using va_eq \<open>{v2, v1} \<in> M\<close> by simp
+                qed blast
                 then show ?thesis
                   using noL1
                   by simp
@@ -2625,7 +3759,7 @@ proof-
           by simp
         then show ?thesis
           using i
-          by metis
+          by blast
       next
         case mult_match_unex
         then obtain e M' where M': "e \<in> M - ex" "M - ex = insert e M'" "e \<notin> M'"
@@ -2634,34 +3768,127 @@ proof-
           using matching(2) graph
           by (force elim: dblton_graphE)
         have "v1 \<notin> \<Union> M'" (*as, e is disjoint will edges in M', as M is a matching*)
-          by (metis DiffD1 Diff_insert_absorb M'(2) M'(3) Union_iff matching(1) insertI1 matching_unique_match v1v2(1))
+          proof
+            assume "v1 \<in> \<Union> M'"
+            then obtain e' where e': "e' \<in> M'" "v1 \<in> e'"
+              by blast
+            have "e' \<in> M"
+              using e'(1) M'(2)
+              by blast
+            moreover have "e \<in> M"
+              using M'(1)
+              by blast
+            moreover have "v1 \<in> e"
+              using v1v2(1)
+              by simp
+            ultimately have "e = e'"
+              using matching_unique_match[OF matching(1)] e'(2)
+              by blast
+            then have "e \<in> M'"
+              using e'(1)
+              by simp
+            then show False
+              using M'(3)
+              by simp
+          qed
         have "e = {v2, v1}"
           using \<open>e = {v1, v2}\<close> by auto
         then have "v2 \<notin> \<Union> M'"
-          by (metis DiffD1 Diff_insert_absorb M'(2) M'(3) Union_iff matching(1) insertI1 matching_unique_match)
+          proof -
+          {
+            assume "v2 \<in> \<Union> M'"
+            assume "v2 \<in> \<Union> M'"
+            then obtain e' where e': "e' \<in> M'" "v2 \<in> e'"
+              by blast
+            have "e' \<in> M - ex"
+              using M'(2) e'(1) by blast
+            then have "e' \<in> M"
+              by (rule DiffD1)
+            have "e \<in> M - ex"
+              using M'(2) by blast
+            then have "e \<in> M"
+              by (rule DiffD1)
+            have "v2 \<in> e"
+              using \<open>e = {v2, v1}\<close> by simp
+            have "e' = e"
+              using matching_unique_match[OF matching(1)] \<open>e' \<in> M\<close> \<open>e \<in> M\<close> e'(2) \<open>v2 \<in> e\<close>
+              by blast
+            then have False
+              using M'(3) e'(1) by simp
+          }
+          then show "v2 \<notin> \<Union> M'"
+            by blast
+          qed
         define unlab_osc1 where "unlab_osc1  = {{v1}}"
         define unlab_osc2 where "unlab_osc2  = {{v2} \<union> \<Union>M'}"
         define osc where "osc = lab_osc \<union> unlab_osc1 \<union> unlab_osc2"
         have card_unlab_osc2: "card ({v2} \<union> \<Union> M') = Suc (2 * card M')"
         proof-
           have "finite M'"
-            by (metis M'(2) finiteM finite_Diff finite_insert)
+          proof -
+            have "finite (M - ex)"
+              using finiteM by (rule finite_Diff)
+            then have "finite (insert e M')"
+              using M'(2) by simp
+            then show "finite M'"
+              by simp
+          qed
           moreover have "card e = 2" if "e \<in> M'" for e
             using graph matching(2)
-            by (metis dblton_graph_def Diff_subset M'(2) card_2_iff insert_subset subset_iff that)
+          proof -
+            have "M' \<subseteq> M"
+              using M'(2) by auto
+            then have "e \<in> M"
+              using that by blast
+            then have "e \<in> G"
+              using matching(2) by blast
+            then obtain v1 v2 where "e = {v1, v2}" "v1 \<noteq> v2"
+              using graph by (blast elim: dblton_graphE)
+            then show "card e = 2"
+              by simp
+          qed
           moreover have "e \<inter> e' = {}" if "e \<in> M'" "e' \<in> M'" "e \<noteq> e'" for e e'
-            using matching(1) that
-            unfolding matching_def2
-            by (metis Diff_subset Int_emptyI M'(2) in_mono matching(1) matching_unique_match subset_insertI)
+          proof -
+            have subset: "M' \<subseteq> M"
+              using M'(2) by blast
+            have mem: "e \<in> M" "e' \<in> M"
+              using subset that(1) that(2) by blast+
+            show "e \<inter> e' = {}"
+            proof (rule ccontr)
+              assume "e \<inter> e' \<noteq> {}"
+              then obtain v where "v \<in> e" "v \<in> e'"
+                by blast
+              then have "e = e'"
+                using matching(1) mem matching_unique_match
+                by fastforce
+              with that(3) show False
+                by simp
+            qed
+          qed
           ultimately have "card (\<Union>M') = (2 * card M')"
             apply(intro card_UNION_const).
           have "{v2} \<inter> \<Union>M' = {}"
             using \<open>v2 \<notin> \<Union>M'\<close> by auto
           moreover have "finite (\<Union>M')"
             using matching(2) graph(1) M'(2)
-            by (metis dblton_graph_def Un_Diff_Int Union_Un_distrib Union_insert
-                      finite.simps finite_Un finite_Union finite_insert finite_E
-                      inf.orderE inf_commute)
+          proof -
+            have "M' \<subseteq> M"
+              using M'(2) by auto
+            hence "M' \<subseteq> G"
+              using matching(2) by auto
+            hence subset: "\<Union>M' \<subseteq> \<Union>G"
+              by auto
+            have "finite (\<Union>G)"
+              using finite_E
+            proof (rule finite_Union)
+              fix e
+              assume "e \<in> G"
+              then show "finite e"
+                using graph(1) unfolding dblton_graph_def by auto
+            qed
+            with subset show ?thesis
+              using finite_subset by blast
+          qed
           ultimately have "card ({v2} \<union> \<Union> M') = card {v2} + card (\<Union>M')"
             unfolding unlab_osc2_def
             apply(intro card_Un_disjoint)
@@ -2687,7 +3914,12 @@ proof-
         moreover have "capacity2 unlab_osc2 = card M'"
         proof-
           have "finite M'"
-            by (metis M'(2) finiteM finite_Diff finite_insert)
+          proof -
+            have "finite (M - ex)"
+              using finiteM by (rule finite_Diff)
+            then show ?thesis
+              using M'(2) by simp
+          qed
           then have "0 < card M'"
             using mult_match_unex M' card_unlab_osc2
             by simp
@@ -2702,15 +3934,32 @@ proof-
           by simp
         moreover have "card (M - ex) = Suc (card M')"
           using M' finiteM
-          by (metis card_insert_disjoint finite_Diff finite_insert)
+        proof -
+          have "finite (M - ex)"
+            using finiteM by (rule finite_Diff)
+          hence "finite (insert e M')"
+            by (simp only: M'(2))
+          hence "finite M'"
+            by simp
+          thus ?thesis
+            using M'(2) M'(3) by (simp add: card_insert_disjoint)
+        qed
         ultimately have "capacity2 (unlab_osc1 \<union> unlab_osc2) = card (M -ex)"
           by auto
         moreover have "capacity2 (lab_osc \<union> (unlab_osc1 \<union> unlab_osc2)) = capacity2 lab_osc + capacity2 (unlab_osc1 \<union> unlab_osc2)"
         proof-
           have "flabel v = None" if "v \<in> \<Union>M'" for v
-            using that
-            apply auto
-            by (metis "2.prems"(3) M'(2) subset_eq  subset_insertI unexamined_matched_unlabelled_invar_def)
+          proof -
+            from that obtain e' where e'M': "e' \<in> M'" and vine': "v \<in> e'"
+              using Union_iff by blast
+            from e'M' have "e' \<in> M - ex"
+              using M'(2) by blast
+            then have eM: "e' \<in> M" and enotex: "e' \<notin> ex"
+              by blast+
+            show "flabel v = None"
+              using unexamined_matched_unlabelled_invar_props[OF "2.prems"(3) eM enotex vine']
+              .
+          qed
           moreover have "flabel v2 = None"
             using "2.prems"(3) M'(1) unexamined_matched_unlabelled_invar_props v1v2(1) by fastforce
           ultimately have "lab_osc \<inter> unlab_osc2 = {}"
@@ -2826,7 +4075,59 @@ proof-
                   by auto
                 then have "if1_cond flabel ex"
                   unfolding if1_cond_def
-                  by (smt \<open>e \<in> M\<close> \<open>e' = {va, vb}\<close> \<open>flabel va = None \<and> e = {v, va} \<or> flabel vb = None \<and> e = {v, vb}\<close> empty_iff even_unlab insertE insert_commute option.distinct(1) that)
+                proof -
+                  have if1_cond_va: "if1_cond flabel ex" if va_none: "flabel va = None" and e_def: "e = {v, va}"
+                  proof -
+                    obtain vw where vw1: "vw \<in> {va, vb}" and vw2: "\<exists>r. flabel vw = Some (r, Even)"
+                      using even_unlab
+                      by auto
+                    have "vw = vb"
+                      using vw1 vw2 va_none
+                      by auto
+                    then obtain r where "flabel vb = Some (r, Even)"
+                      using vw2
+                      by auto
+                    moreover have "{vb, va} \<in> G - ex"
+                      using \<open>e' \<in> G - ex\<close> \<open>e' = {va, vb}\<close>
+                      by (simp add: insert_commute)
+                    moreover have "{va, v} \<in> M"
+                      using \<open>e \<in> M\<close> e_def
+                      by (simp add: insert_commute)
+                    ultimately show ?thesis
+                      unfolding if1_cond_def
+                      using va_none
+                      by blast
+                  qed
+                  have if1_cond_vb: "if1_cond flabel ex" if vb_none: "flabel vb = None" and e_def: "e = {v, vb}"
+                  proof -
+                    obtain vw where vw1: "vw \<in> {va, vb}" and vw2: "\<exists>r. flabel vw = Some (r, Even)"
+                      using even_unlab
+                      by auto
+                    have "vw = va"
+                      using vw1 vw2 vb_none
+                      by auto
+                    then obtain r where "flabel va = Some (r, Even)"
+                      using vw2
+                      by auto
+                    moreover have "{va, vb} \<in> G - ex"
+                      using \<open>e' \<in> G - ex\<close> \<open>e' = {va, vb}\<close>
+                      by simp
+                    moreover have "{vb, v} \<in> M"
+                      using \<open>e \<in> M\<close> e_def
+                      by (simp add: insert_commute)
+                    ultimately show ?thesis
+                      unfolding if1_cond_def
+                      using vb_none
+                      by blast
+                  qed
+                  show "flabel v = None \<Longrightarrow> \<exists>v1 v2.
+                    {v1, v2} \<in> G - ex \<and>
+                    (\<exists>r. flabel v1 = Some (r, Even)) \<and>
+                    flabel v2 = None \<and> (\<exists>v3. {v2, v3} \<in> M)"
+                    using if1_cond_va if1_cond_vb noL1
+                      \<open>flabel va = None \<and> e = {v, va} \<or> flabel vb = None \<and> e = {v, vb}\<close>
+                    by fastforce
+                qed
                 hence False
                   using \<open>\<not> if1_cond flabel ex\<close>
                   by simp
@@ -2857,8 +4158,19 @@ proof-
                   finally have "\<Union>(M - ex) - {v1} = {v2} \<union> \<Union> M'".
                   moreover have "va \<in> \<Union>(M - ex)" "vb \<in> \<Union>(M - ex)"
                     using nones
-                    by (metis "2.prems"(6) Union_iff \<open>e' = {va, vb}\<close> \<open>e' \<in> G\<close> edges_are_Vs insertI1 
-                              ulabelled_verts_matched_invar_def insert_commute)+
+                  proof -
+                    have "va \<in> Vs G" "vb \<in> Vs G"
+                      using \<open>e' = {va, vb}\<close> \<open>e' \<in> G\<close>
+                      unfolding Vs_def by auto
+                    moreover have "flabel va = None" "flabel vb = None"
+                      using nones by auto
+                    ultimately have "\<exists>e\<in>(M - ex). va \<in> e" "\<exists>e\<in>(M - ex). vb \<in> e"
+                      using "2.prems"(6)
+                      unfolding ulabelled_verts_matched_invar_def
+                      by blast+
+                    then show "va \<in> \<Union>(M - ex)" "vb \<in> \<Union>(M - ex)"
+                      by blast+
+                  qed
                   then have "{va, vb} \<subseteq> \<Union>(M - ex) - {v1}"
                     using \<open>va \<noteq> v1\<close> \<open>vb \<noteq> v1\<close>
                     by auto
@@ -2877,19 +4189,49 @@ proof-
             using that card_unlab_osc2
             unfolding lab_osc_def osc_def unlab_osc1_def unlab_osc2_def
             apply auto
-            by (metis card.infinite finite_insert nat.simps(3))
+            proof -
+              assume card: "card (insert v2 (\<Union> M')) = Suc (2 * card M')"
+                and "s = insert v2 (\<Union> M')"
+              from card_Suc_eq_finite[THEN iffD1, OF card] obtain b B
+                where eq: "insert v2 (\<Union> M') = insert b B" and "finite B"
+                by blast
+              hence "finite (insert v2 (\<Union> M'))" using eq by simp
+              thus "finite (\<Union> M')" by (rule finite_insert[THEN iffD1])
+            qed
           ultimately have i: "odd_set_cover osc (G - ex)"
             using graph
             apply(intro odd_set_coverI)
             apply simp_all
-            by (metis inf.absorb_iff2 insert_not_empty dblton_graphE)
+            proof -
+              fix e
+              assume cover: "\<And>e'. e' \<in> G \<and> e' \<notin> ex \<Longrightarrow> \<exists>s\<in>osc. s \<inter> e' \<noteq> {} \<and> card s = Suc 0 \<or> e' \<subseteq> s"
+              assume "finite osc" and "\<And>s. s \<in> osc \<Longrightarrow> odd (card s) \<and> finite s" and "graph_invar G"
+              assume eGex: "e \<in> G \<and> e \<notin> ex"
+              from eGex cover have "\<exists>t\<in>osc. (t \<inter> e \<noteq> {} \<and> card t = Suc 0) \<or> e \<subseteq> t"
+                by blast
+              then obtain t where t: "t \<in> osc" "(t \<inter> e \<noteq> {} \<and> card t = Suc 0) \<or> e \<subseteq> t"
+                by blast
+              have ne: "e \<noteq> {}"
+              proof -
+                from eGex have "e \<in> G" by simp
+                then obtain u v where "e = {u, v}" "u \<noteq> v"
+                  using graph by (blast elim: dblton_graphE)
+                then show "e \<noteq> {}" by simp
+              qed
+              have imp1: "card t = Suc 0 \<longrightarrow> t \<inter> e \<noteq> {}"
+                using t ne by (auto simp: inf.absorb_iff2)
+              have imp2: "card t \<noteq> Suc 0 \<longrightarrow> e \<subseteq> t"
+                using t by auto
+              show "\<exists>s\<in>osc. (card s = Suc 0 \<longrightarrow> s \<inter> e \<noteq> {}) \<and> (card s \<noteq> Suc 0 \<longrightarrow> e \<subseteq> s)"
+                using t(1) imp1 imp2 by blast
+            qed
           hence "odd_set_cover (osc \<union> lab_osc) ((G - ex) \<union> (ex \<inter> G))"
             apply(intro OSC_union)
             using \<open>odd_set_cover lab_osc (ex \<inter> G)\<close>
             by simp+
           then show ?thesis
             unfolding osc_def
-            by (metis Un_Diff_Int inf_commute le_sup_iff sup.absorb1 sup_ge1)
+            by (simp add: Un_Diff_Int inf_commute Un_assoc Un_left_commute Un_commute Un_absorb)
         qed
         ultimately show ?thesis
           by metis
@@ -2990,8 +4332,24 @@ proof-
     by auto
   then show "\<And>v r lab. flabel v = Some (r, lab) \<Longrightarrow> alt_labels_invar flabel r (parent_spec.follow par v)"
     using assms  
-    apply auto
-    by (metis Pair_inject option.inject option.simps(3))
+  proof -
+    fix v r lab
+    assume flabel_eq: "flabel v = Some (r, lab)"
+    have par_none: "par v = None"
+      using initialisation(3) by simp
+    have flabel_def: "flabel v = (if v \<in> Vs G \<and> v \<notin> Vs M then Some (v, Even) else None)"
+      using initialisation(1) by simp
+    from flabel_eq flabel_def have in_Vs: "v \<in> Vs G \<and> v \<notin> Vs M"
+      by (auto split: if_splits)
+    with flabel_def have flabel_v_even: "flabel v = Some (v, Even)"
+      by simp
+    from flabel_v_even flabel_eq have "r = v" "lab = Even"
+      by auto
+    then have "alt_labels_invar flabel r [v]"
+      using flabel_v_even by simp
+    then show "alt_labels_invar flabel r (parent_spec.follow par v)"
+      using par_none by simp
+  qed
   show "\<And>v r. flabel v = Some (r, Even) \<Longrightarrow> alt_list (\<lambda>v. flabel v = Some (r, Even)) (\<lambda>v. flabel v = Some (r, Odd)) (parent_spec.follow par v)"
     using assms  
     by (auto simp: alt_list_step alt_list_empty)
@@ -3067,7 +4425,7 @@ lemma compute_alt_path_from_tree_sound':
   using compute_alt_path_from_tree_sound[where par = par, OF initialisation]
   unfolding compute_alt_path_spec_def
   apply(intro conjI)
-  by metis+
+  by (all \<open>blast\<close>)
 
 lemma compute_alt_path_from_tree_complete:
   fixes flabel::"'a set set \<Rightarrow> 'a set set \<Rightarrow> 'a \<Rightarrow> ('a \<times> label) option" and
