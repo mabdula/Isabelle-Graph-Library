@@ -5,41 +5,61 @@ Results include:
 
  - A set-based simple representation of graphs (both directed and undirected). In this representation, we tried to port as many results from other graph libraries in Isabelle as possible, using representation adaptors, i.e. lemmas that connect different representations.
 
- - Simple graph algorithms, like Depth-First-Search, Breadth-First-Search, cycle detection, and Bellman-Ford. 
+ - Simple graph algorithms, like Depth-First-Search, Breadth-First-Search, cycle detection, Bellman-Ford, and Dijkstra's algorithm.
 
  - Berge's lemma, which is a fundamental result from the theory of matching.
 
- - Edmonds' blossom shrinking algorithm.
+ - Tutte's theorem on perfect matchings, the Tutte-Berge formula, and the Edmonds-Gallai decomposition.
+
+ - Edmonds' blossom shrinking algorithm for maximum cardinality matching in general graphs, also as an executable program.
+
+ - A simple version of Edmonds' weighted blossom algorithm for maximum-weight matching in general graphs.
+
+ - The Hopcroft-Karp algorithm for maximum cardinality matching in bipartite graphs.
+
+ - The alternating breadth-first search and the double depth-first search, the building blocks of the Micali-Vazirani algorithm for maximum cardinality matching.
+
+ - The Hungarian method for maximum-weight bipartite matching and the assignment problem, together with Egerváry's theorem.
+
+ - Linear-programming formulations of matching problems, with total unimodularity and integer polyhedra.
 
  - The RANKING algorithm for online bi-partite matching, by Karp, Vazirani, and Vazirani.
 
  - An algorithm for vertex-weighted online matching.
 
  - The AdWords algorithm for online auction allocation, by Mehta, Saberi, Vazirani, and Vazirani.
+
+ - Primal-dual analyses of RANKING, of vertex-weighted online matching, and of AdWords, and a primal-dual algorithm for weighted bipartite matching.
  
  - Background theory on independence systems/matroids and the Best-In-Greedy algorithms for matroids and greedoids.
  
- - The matroid intersection algorithm for unweighted matroids.
+ - The matroid intersection algorithm for unweighted and for weighted matroids.
 
  - Kruskal's algorithm for finding minimum spanning trees, implemented as an instance of the Best-In-Greedy algorithm for Matroids.
  
  - Prim's algorithm for finding minimum spanning trees, implemented as an instance of the Best-In-Greedy algorithm for Greedoids.
  
- - An $O(n·m·(log n + log m))$ algorithm for bi-partite maximum cardinality matching based on the matroid intersection algorithm.
+ - An $O(n·m·(log n + log m))$ algorithm for bi-partite maximum cardinality matching based on the matroid intersection algorithm, and algorithms for weighted bipartite matching and b-matching based on weighted matroid intersection.
  
- - Fundamental theory for maximum flows and and related algorithms, including Dinic's Algorithm, which is one of the most efficient methods for max-flow.
- 
- - Some fundamental theory for minimum cost flows and related algorithms, including Orlin's Algorithm, which is one of the most efficient methods for min-cost-flow.
+ - Fundamental theory for maximum flows and related algorithms, including Dinic's Algorithm, which is one of the most efficient methods for max-flow.
 
-For the more practically usable algorithms, we include an implementation. For others, we only focus on the mathematical analysis.
+ - The push-relabel algorithm for maximum flows, in its generic form and in the FIFO, relabel-to-front, and highest-label variants.
+ 
+ - Some fundamental theory for minimum cost flows and related algorithms, including successive shortest paths, capacity scaling, Orlin's Algorithm, which is one of the most efficient methods for min-cost-flow, and the network simplex algorithm.
+
+ - Laminar families of sets, used by the minimum cost flow algorithms and by the weighted blossom algorithm.
+
+For the more practically usable algorithms, we include imperative implementations, verified in Imperative HOL with separation logic, from which code is generated (see below). For others, we only focus on the mathematical analysis.
 
 # Publications
+ - M. Abdulaziz, T. Ammer, and C. Madlener. 'Formal Primal-Dual Algorithm Analysis', in The 17th International Conference on Interactive Theorem Proving (ITP), 2026. doi: [10.4230/LIPIcs.ITP.2026.33](https://doi.org/10.4230/LIPIcs.ITP.2026.33).
+
  - M. Abdulaziz. 'Graph Algorithms'. In Functional Data Structures and Algorithms: A Proof Assistant Approach. Editor: Tobias Nipkow. ACM Books, 2025. [url](https://fdsa-book.net/functional_data_structures_algorithms.pdf#chapter.24)
 
 
  - M. Abdulaziz, T. Ammer, S. Meenakshisundaram, and A. Rimpapa. 'A Formal Analysis of Algorithms for Matroids and Greedoids', Accepted in The 16th International Conference on Interactive Theorem Proving (ITP), 2025. doi: [10.48550/arXiv.2505.19816](https://doi.org/10.48550/arXiv.2505.19816).
 
- - M. Abdulaziz, 'A Formal Correctness Proof of Edmonds’ Blossom Shrinking Algorithm', Dec. 30, 2024, arXiv: arXiv:2412.20878. doi: [10.48550/arXiv.2412.20878](https://doi.org/10.48550/arXiv.2412.20878).
+ - M. Abdulaziz and K. Mehlhorn, 'A Formal Correctness Proof of Edmonds’ Blossom Shrinking Algorithm', accepted for publication in the Journal of Automated Reasoning, 2025. arXiv: [2412.20878](https://doi.org/10.48550/arXiv.2412.20878).
 
  - M. Abdulaziz and T. Ammer, 'A Formal Analysis of Capacity Scaling Algorithms for Minimum Cost Flows', in The 15th International Conference on Interactive Theorem Proving (ITP), 2024. doi: [10.4230/LIPIcs.ITP.2024.3](https://doi.org/10.4230/LIPIcs.ITP.2024.3)
 
@@ -77,6 +97,14 @@ The executable algorithms are refined to imperative programs, from which the bui
 | Network simplex, as a solver for DIMACS minimum-cost flow instances (SML only) | `Use_Network_Simplex` | `Mincost_Flow_Algorithms/Use_Network_Simplex/Refinements/DIMACS_Solver_Code_Export.thy` | `DIMACS_Solver_code_exports` |
 
 For example, `isabelle build Spanning_Trees` writes the code of Kruskal's algorithm to `Spanning_Trees/Refinements/Kruskal_code_exports`.
+
+## AI provenance
+
+Parts of this library were developed with the help of large language models (LLMs). The theories record this with the labels of the session `AI_Provenance`: `human` for parts developed by humans, `ai_human` for parts developed by humans and an LLM together, and `ai` for parts developed by an LLM. The command `provenance LABEL` after `begin` labels all following commands of a theory, and the marker `\<^marker>\<open>provenance LABEL\<close>` directly after a command keyword labels that command alone, e.g. one proof. Most theories carry a label; those without one have not been classified yet. `AI_Provenance/system_prompt.md` gives the rules in full. It is written as instructions for LLMs that work on the library.
+
+## Style guide
+
+`AI_Style/Library_Style_Guide.md` describes the conventions for theories of algorithms in this library: naming, the state record and the loop of an algorithm, its locales and layering, invariants, termination and correctness, and proof style. It takes the theories of depth-first and breadth-first search as its reference. The scripts in `AI_Style/` compute the measurements on which the guide is based.
 
 ## TACAS 2027 artefact
 
