@@ -2,6 +2,8 @@ theory DFS_Reach_Skel_Example
   imports DFS_Reach_Skel Directed_Set_Graphs.Pair_Graph_RBT
 begin
 
+provenance ai_human
+
 global_interpretation dfs: DFS_Reach where insert = vset_insert and
  sel = sel and  vset_empty = vset_empty and  diff = vset_diff and
  lookup = lookup and empty = map_empty and delete=delete and isin = isin and t_set=t_set
@@ -19,9 +21,9 @@ from_list = dfs.Graph.from_list
   by(auto intro!: DFS_Reach.intro  simp add: edge_map_update_def RBT_Set.empty_def adj_inv_def map_empty_def
                                            vset_inv_def)
 
-text ‹The partial-function unfolding equation cannot serve as a code equation directly (its head
+text \<open>The partial-function unfolding equation cannot serve as a code equation directly (its head
 carries the instantiated callbacks as compound arguments), so we restate it once at the concrete
-instance, with the callbacks inlined.›
+instance, with the callbacks inlined.\<close>
 lemmas dfs_impl_code[code] =
   dfs.reach.DFS_skel_impl.simps[folded dfs_impl_def[folded reach_found_def],
     unfolded dfs.reach_on_found_def dfs.reach_on_empty_def dfs.reach_on_backtrack_def]
