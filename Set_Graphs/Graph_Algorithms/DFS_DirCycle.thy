@@ -67,7 +67,7 @@ sublocale dc: DFS_skel_thms
      (auto simp: dc.DFS_skel_axioms_def DFS_dircycle_axioms_def
                  cyc_on_found_def cyc_on_empty_def cyc_on_backtrack_def)
 
-definition "invar_2 dfs_state = Vwalk.vwalk (Graph.digraph_abs G) (rev (stack dfs_state))"
+abbreviation "invar_2 ≡ dc.invar_2"
 
 definition "invar_ssf dfs_state ⟷
     distinct (stack dfs_state)
@@ -143,45 +143,6 @@ lemma invar_fin_holds_ret_2[invar_holds_intros]:
 lemma invar_fin_holds[invar_holds_intros]:
   assumes "dc.DFS_skel_dom dfs_state" "invar_fin dfs_state"
   shows "invar_fin (dc.DFS_skel dfs_state)"
-  using assms(2-)
-proof(induction rule: dc.DFS_skel_induct[OF assms(1)])
-  case IH: (1 dfs_state)
-  show ?case
-    apply(rule dc.DFS_skel_cases[where dfs_state = dfs_state])
-    by (auto intro!: IH(2-) invar_holds_intros simp: dc.DFS_skel_simps[OF IH(1)])
-qed
-
-lemma invar_2_props[invar_props_elims]:
-  "invar_2 dfs_state ⟹ (Vwalk.vwalk (Graph.digraph_abs G) (rev (stack dfs_state)) ⟹ P) ⟹ P"
-  by (auto simp: invar_2_def)
-
-lemma invar_2_intro[invar_props_intros]:
-  "Vwalk.vwalk (Graph.digraph_abs G) (rev (stack dfs_state)) ⟹ invar_2 dfs_state"
-  by (auto simp: invar_2_def)
-
-lemma invar_2_holds_upd1[invar_holds_intros]:
-  assumes "dc.DFS_skel_call_1_conds dfs_state" "dc.invar_1 dfs_state" "invar_2 dfs_state"
-  shows "invar_2 (dc.DFS_skel_upd1 dfs_state)"
-  using assms dc.graph_inv
-  by (force simp: Let_def dc.DFS_skel_upd1_def elim!: call_cond_elims
-            elim!: invar_props_elims intro!: Vwalk.vwalk_append2 invar_props_intros)
-
-lemma invar_2_holds_upd2[invar_holds_intros]:
-  "⟦dc.DFS_skel_call_2_conds dfs_state; invar_2 dfs_state⟧ ⟹ invar_2 (dc.DFS_skel_upd2 dfs_state)"
-  by (auto simp: upd2_unfold dest!: append_vwalk_pref elim!: invar_props_elims
-           intro!: invar_props_intros elim: call_cond_elims)
-
-lemma invar_2_holds_ret_1[invar_holds_intros]:
-  "⟦dc.DFS_skel_ret_1_conds dfs_state; invar_2 dfs_state⟧ ⟹ invar_2 (dc.DFS_skel_ret1 dfs_state)"
-  by (auto simp: dc.DFS_skel_ret1_def cyc_on_empty_def elim!: invar_props_elims intro!: invar_props_intros)
-
-lemma invar_2_holds_ret_2[invar_holds_intros]:
-  "⟦dc.DFS_skel_ret_2_conds dfs_state; invar_2 dfs_state⟧ ⟹ invar_2 (dc.DFS_skel_ret2 dfs_state)"
-  by (auto simp: dc.DFS_skel_ret2_def cyc_on_found_def elim!: invar_props_elims intro!: invar_props_intros)
-
-lemma invar_2_holds[invar_holds_intros]:
-  assumes "dc.DFS_skel_dom dfs_state" "dc.invar_1 dfs_state" "invar_2 dfs_state"
-  shows "invar_2 (dc.DFS_skel dfs_state)"
   using assms(2-)
 proof(induction rule: dc.DFS_skel_induct[OF assms(1)])
   case IH: (1 dfs_state)
@@ -292,7 +253,7 @@ lemma initial_struct[simp,intro]:
   "invar_2 dircycle_initial_state"
   "invar_ssf dircycle_initial_state"
   using dircycle_axioms
-  by (auto simp: invar_2_def invar_ssf_def dircycle_initial_state_def DFS_dircycle_axioms_def)
+  by (auto simp: dc.invar_2_def invar_ssf_def dircycle_initial_state_def DFS_dircycle_axioms_def)
 
 subsection ‹Soundness: a reported cycle is a real directed cycle›
 

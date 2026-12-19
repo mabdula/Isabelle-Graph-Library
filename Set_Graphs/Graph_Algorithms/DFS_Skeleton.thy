@@ -195,6 +195,15 @@ definition "invar_seen_stack dfs_state ⟷
     ∧ set (stack dfs_state) ⊆ t_set (seen dfs_state)
     ∧ t_set (seen dfs_state) ⊆ dVs (Graph.digraph_abs G)"
 
+definition "invar_2 dfs_state = (Vwalk.vwalk (Graph.digraph_abs G) (rev (stack dfs_state)))"
+
+definition "invar_visited_through_seen dfs_state =
+  (∀v ∈ t_set (seen dfs_state). (∀w ∈ dVs (Graph.digraph_abs G) - t_set (seen dfs_state).
+     (∀p. Vwalk.vwalk_bet (Graph.digraph_abs G) v p w ∧ distinct p
+          ⟶ (set p ∩ set (stack dfs_state) ≠ {}))))"
+
+definition "invar_s_in_stack dfs_state = (stack dfs_state ≠ [] ⟶ last (stack dfs_state) = s)"
+
 definition "call_1_measure dfs_state = card (dVs (Graph.digraph_abs G) - t_set (seen dfs_state))"
 
 definition "call_2_measure dfs_state = card (set (stack dfs_state))"
@@ -305,6 +314,238 @@ lemma invar_seen_stack_holds[invar_holds_intros]:
    assumes "DFS_skel_dom dfs_state" "invar_1 dfs_state" "invar_seen_stack dfs_state"
    shows "invar_seen_stack (DFS_skel dfs_state)"
    using assms(2-)
+proof(induction rule: DFS_skel_induct[OF assms(1)])
+  case IH: (1 dfs_state)
+  show ?case
+    apply(rule DFS_skel_cases[where dfs_state = dfs_state])
+    by (auto intro!: IH(2-5) invar_holds_intros simp: DFS_skel_simps[OF IH(1)])
+qed
+
+lemma invar_2_props[invar_props_elims]:
+  "invar_2 dfs_state ⟹
+   (Vwalk.vwalk (Graph.digraph_abs G) (rev (stack dfs_state)) ⟹ P) ⟹ P"
+  by (auto simp: invar_2_def)
+
+lemma invar_2_intro[invar_props_intros]:
+  "Vwalk.vwalk (Graph.digraph_abs G) (rev (stack dfs_state)) ⟹ invar_2 dfs_state"
+  by (auto simp: invar_2_def)
+
+lemma invar_2_holds_1[invar_holds_intros]:
+  assumes "DFS_skel_call_1_conds dfs_state" "invar_1 dfs_state" "invar_2 dfs_state"
+  shows "invar_2 (DFS_skel_upd1 dfs_state)"
+  using assms graph_inv
+  by (force simp: Let_def DFS_skel_upd1_def elim!: call_cond_elims
+       elim!: invar_props_elims intro!: Vwalk.vwalk_append2 invar_props_intros)
+
+lemma invar_2_holds_2[invar_holds_intros]:
+  "⟦DFS_skel_call_2_conds dfs_state; invar_2 dfs_state⟧ ⟹ invar_2 (DFS_skel_upd2 dfs_state)"
+  by (auto simp: DFS_skel_upd2_def dest!: append_vwalk_pref elim!: invar_props_elims
+           intro!: invar_props_intros elim: call_cond_elims)
+
+lemma invar_2_holds_4[invar_holds_intros]:
+  "⟦DFS_skel_ret_1_conds dfs_state; invar_2 dfs_state⟧ ⟹ invar_2 (DFS_skel_ret1 dfs_state)"
+  by (auto simp: DFS_skel_ret1_def elim!: invar_props_elims intro!: invar_props_intros)
+
+lemma invar_2_holds_5[invar_holds_intros]:
+  "⟦DFS_skel_ret_2_conds dfs_state; invar_2 dfs_state⟧ ⟹ invar_2 (DFS_skel_ret2 dfs_state)"
+  by (auto simp: DFS_skel_ret2_def elim!: invar_props_elims intro!: invar_props_intros)
+
+lemma invar_2_holds[invar_holds_intros]:
+  assumes "DFS_skel_dom dfs_state" "invar_1 dfs_state" "invar_2 dfs_state"
+  shows "invar_2 (DFS_skel dfs_state)"
+  using assms(2-)
+proof(induction rule: DFS_skel_induct[OF assms(1)])
+  case IH: (1 dfs_state)
+  show ?case
+    apply(rule DFS_skel_cases[where dfs_state = dfs_state])
+    by (auto intro!: IH(2-5) invar_holds_intros simp: DFS_skel_simps[OF IH(1)])
+qed
+
+lemma invar_visited_through_seen_props[invar_props_elims]:
+   "invar_visited_through_seen dfs_state ⟹
+     (⟦⋀v w p. ⟦v ∈ t_set (seen dfs_state); w ∈ dVs (Graph.digraph_abs G) - t_set (seen dfs_state);
+        Vwalk.vwalk_bet (Graph.digraph_abs G) v p w; distinct p⟧ ⟹
+        set p ∩ set (stack dfs_state) ≠ {}⟧ ⟹ P) ⟹ P"
+  using invar_visited_through_seen_def by blast
+
+lemma invar_visited_through_seen_intro[invar_props_intros]:
+  "⟦⋀v w p. ⟦v ∈ t_set (seen dfs_state); w ∈ dVs (Graph.digraph_abs G) - t_set (seen dfs_state);
+              Vwalk.vwalk_bet (Graph.digraph_abs G) v p w; distinct p⟧ ⟹
+              set p ∩ set (stack dfs_state) ≠ {}⟧ ⟹ invar_visited_through_seen dfs_state"
+  by (auto simp: invar_visited_through_seen_def)
+
+lemma invar_visited_through_seen_holds_1[invar_holds_intros]:
+  "⟦DFS_skel_call_1_conds dfs_state; invar_1 dfs_state; invar_seen_stack dfs_state;
+    invar_visited_through_seen dfs_state⟧
+    ⟹ invar_visited_through_seen (DFS_skel_upd1 dfs_state)"
+proof (intro invar_props_intros, goal_cases)
+  case (1 v w p)
+  let ?v = "hd (stack dfs_state)"
+  let ?w = "sel ((𝒩⇩G ?v) -⇩G (seen dfs_state))"
+  have seen_expr: "t_set (seen (DFS_skel_upd1 dfs_state)) = t_set (seen dfs_state) ∪ {?w}"
+    using ‹invar_1 dfs_state›
+    by (auto simp add: DFS_skel_upd1_def Let_def elim!: invar_props_elims)
+  have stack_expr: "stack (DFS_skel_upd1 dfs_state) = ?w # stack dfs_state"
+    by (simp add: DFS_skel_upd1_def Let_def)
+  from 1(5) seen_expr consider (a) "v = ?w" | (b) "v ∈ t_set (seen dfs_state)"
+    by fastforce
+  then show ?case
+  proof (cases)
+    case a
+    have "v ∈ set p"
+      using hd_of_vwalk_bet''[OF 1(7)] a by simp
+    with stack_expr a show ?thesis by auto
+  next
+    case b
+    have w_old_unseen: "w ∈ dVs (Graph.digraph_abs G) - t_set (seen dfs_state)"
+      using 1(6) seen_expr by auto
+    have "set p ∩ set (stack dfs_state) ≠ {}"
+      using ‹invar_visited_through_seen dfs_state› b w_old_unseen 1(7) 1(8)
+      unfolding invar_visited_through_seen_def by blast
+    then show ?thesis
+      by (auto simp add: DFS_skel_upd1_def Let_def)
+  qed
+qed
+
+lemma invar_visited_through_seen_holds_2[invar_holds_intros]:
+  "⟦DFS_skel_call_2_conds dfs_state; invar_1 dfs_state; invar_seen_stack dfs_state;
+    invar_visited_through_seen dfs_state⟧
+    ⟹ invar_visited_through_seen (DFS_skel_upd2 dfs_state)"
+proof(rule invar_props_intros, elim invar_visited_through_seen_props call_cond_elims exE, goal_cases)
+  case (1 v w p v' stack_tl)
+  hence "set p ∩ set (stack dfs_state) ≠ {}"
+    by (auto simp: DFS_skel_upd2_def)
+  then obtain u where "u ∈ set p ∩ set (stack dfs_state)"
+    by auto
+  show ?case
+  proof(cases "u ∈ set stack_tl")
+    case True
+    thus ?thesis
+      using 1 ‹u ∈ set p ∩ set (stack dfs_state)›
+      by (auto simp: DFS_skel_upd2_def)
+  next
+    case False
+    hence "u = v'"
+      using 1 ‹u ∈ set p ∩ set (stack dfs_state)›
+      by auto
+    then obtain p1 p2 where [simp]: "p = p1 @ [v'] @ p2"
+      using ‹u ∈ set p ∩ set (stack dfs_state)›
+      by (auto simp: in_set_conv_decomp)
+    hence "set (v' # p2) ∩ set (stack dfs_state) ≠ {}"
+      using 1
+      by (auto simp: DFS_skel_upd2_def)
+    show ?thesis
+    proof(cases "p2 = []")
+      case True
+      with ‹p = p1 @ [v'] @ p2› 1(5) have "v' = w"
+        by (simp add: vwalk_bet_snoc)
+      with 1(4) have "v' ∉ t_set (seen (dfs_state))"
+        using ‹invar_1 dfs_state›
+        by (auto simp add: DFS_skel_upd2_def elim!: invar_props_elims)
+      moreover have "v' ∈ t_set (seen dfs_state)"
+        using 1(2) 1(10) by (auto elim!: invar_props_elims)
+      ultimately show ?thesis by blast
+    next
+      case False
+      hence hd_p2_nbr: "hd p2 ∈ t_set (𝒩⇩G v')"
+        using ‹vwalk_bet (Graph.digraph_abs G) v p w›
+        by (auto dest!: split_vwalk simp: neq_Nil_conv)
+      have "hd p2 ∈ t_set (seen dfs_state)"
+      proof -
+        have hd_eq: "hd (stack dfs_state) = v'" using 1 by simp
+        have "t_set (𝒩⇩G v') - t_set (seen dfs_state) = t_set ((𝒩⇩G v') -⇩G (seen dfs_state))"
+          using ‹invar_1 dfs_state› by (auto elim!: invar_1_props)
+        moreover have "(𝒩⇩G v') -⇩G (seen dfs_state) = ∅⇩N"
+          using 1 hd_eq by simp
+        ultimately show "hd p2 ∈ t_set (seen dfs_state)"
+          using hd_p2_nbr by auto
+      qed
+
+      have "v' ∈ t_set (seen dfs_state)"
+        using 1(10) ‹invar_seen_stack dfs_state›
+        by (force elim!: invar_props_elims)
+
+      from split_vwalk 1(5) ‹p = p1 @ [v'] @ p2›
+        have "Vwalk.vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w" by force
+      from 1(6) have "distinct (v' # p2)" by simp
+      from 1(4)
+        have "w ∈ dVs (Graph.digraph_abs G) - t_set (seen dfs_state)"
+        by (auto simp: DFS_skel_upd2_def)
+
+      from 1(7)[OF ‹v' ∈ t_set (seen dfs_state)› this ‹Vwalk.vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w›
+        ‹distinct (v' # p2)›]
+        have "set (v' # p2) ∩ set (stack dfs_state) ≠ {}" by simp
+      then have "set p2 ∩ set (stack dfs_state) ≠ {}"
+        by (meson "1"(7) False ‹distinct (v' # p2)› ‹hd p2 ∈ t_set (seen dfs_state)›
+        ‹vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w› ‹w ∈ dVs (Graph.digraph_abs G) - t_set (seen dfs_state)› distinct.simps(2) vwalk_bet_cons)
+      moreover have "v' ∉ set p2"
+        using ‹distinct p›
+        by auto
+      ultimately have "set p2 ∩ set (stack (DFS_skel_upd2 dfs_state)) ≠ {}"
+        using 1
+        by (auto simp: DFS_skel_upd2_def)
+      then show ?thesis by auto
+    qed
+  qed
+qed
+
+lemma invar_visited_through_seen_holds_4[invar_holds_intros]:
+  "⟦DFS_skel_ret_1_conds dfs_state; invar_visited_through_seen dfs_state⟧ ⟹
+    invar_visited_through_seen (DFS_skel_ret1 dfs_state)"
+  by (auto simp: DFS_skel_ret1_def invar_visited_through_seen_def)
+
+lemma invar_visited_through_seen_holds_5[invar_holds_intros]:
+  "⟦DFS_skel_ret_2_conds dfs_state; invar_visited_through_seen dfs_state⟧ ⟹
+    invar_visited_through_seen (DFS_skel_ret2 dfs_state)"
+  by (auto simp: DFS_skel_ret2_def invar_visited_through_seen_def)
+
+lemma invar_visited_through_seen_holds[invar_holds_intros]:
+  assumes "DFS_skel_dom dfs_state" "invar_1 dfs_state" "invar_seen_stack dfs_state"
+          "invar_visited_through_seen dfs_state"
+  shows "invar_visited_through_seen (DFS_skel dfs_state)"
+  using assms(2-)
+proof(induction rule: DFS_skel_induct[OF assms(1)])
+  case IH: (1 dfs_state)
+  show ?case
+    apply(rule DFS_skel_cases[where dfs_state = dfs_state])
+    by (auto intro!: IH(2-6) invar_holds_intros simp: DFS_skel_simps[OF IH(1)])
+qed
+
+lemma invar_s_in_stack_props[invar_props_elims]:
+  "invar_s_in_stack dfs_state ⟹
+     (⟦(stack dfs_state ≠ [] ⟹ last (stack dfs_state) = s)⟧ ⟹ P) ⟹ P"
+  by (auto simp: invar_s_in_stack_def)
+
+lemma invar_s_in_stack_intro[invar_props_intros]:
+  "⟦(stack dfs_state ≠ [] ⟹ last (stack dfs_state) = s)⟧ ⟹ invar_s_in_stack dfs_state"
+  by (auto simp: invar_s_in_stack_def)
+
+lemma invar_s_in_stack_holds_1[invar_holds_intros]:
+  "⟦DFS_skel_call_1_conds dfs_state; invar_1 dfs_state; invar_s_in_stack dfs_state⟧ ⟹
+   invar_s_in_stack (DFS_skel_upd1 dfs_state)"
+  by (force simp: Let_def DFS_skel_upd1_def elim!: call_cond_elims
+            elim!: invar_props_elims intro!: invar_props_intros)
+
+lemma invar_s_in_stack_holds_2[invar_holds_intros]:
+  "⟦DFS_skel_call_2_conds dfs_state; invar_1 dfs_state; invar_s_in_stack dfs_state⟧ ⟹
+   invar_s_in_stack (DFS_skel_upd2 dfs_state)"
+  by (auto simp: DFS_skel_upd2_def elim!: invar_props_elims intro!: invar_props_intros
+           elim: call_cond_elims)
+
+lemma invar_s_in_stack_holds_4[invar_holds_intros]:
+  "⟦DFS_skel_ret_1_conds dfs_state; invar_s_in_stack dfs_state⟧ ⟹
+   invar_s_in_stack (DFS_skel_ret1 dfs_state)"
+  by (auto simp: DFS_skel_ret1_def invar_s_in_stack_def)
+
+lemma invar_s_in_stack_holds_5[invar_holds_intros]:
+  "⟦DFS_skel_ret_2_conds dfs_state; invar_s_in_stack dfs_state⟧ ⟹
+   invar_s_in_stack (DFS_skel_ret2 dfs_state)"
+  by (auto simp: DFS_skel_ret2_def invar_s_in_stack_def)
+
+lemma invar_s_in_stack_holds[invar_holds_intros]:
+  assumes "DFS_skel_dom dfs_state" "invar_1 dfs_state" "invar_s_in_stack dfs_state"
+  shows "invar_s_in_stack (DFS_skel dfs_state)"
+  using assms(2-)
 proof(induction rule: DFS_skel_induct[OF assms(1)])
   case IH: (1 dfs_state)
   show ?case
