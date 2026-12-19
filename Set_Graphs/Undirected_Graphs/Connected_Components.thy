@@ -1,7 +1,15 @@
-(*Authors: Mohammad Abdulaziz, Thomas Ammer, Christoph Madlener, Adem Rimpapa,*)
+(*
+  Author: Mohammad Abdulaziz
+  Author: Thomas Ammer
+  Author: Christoph Madlener
+  Author: Adem Rimpapa
+*)
 theory Connected_Components
   imports Undirected_Set_Graphs Paths
 begin
+
+provenance human
+
 section \<open>Connected Components and Connectivity\<close>
 
 subsection \<open>Basics of Connected Components\<close>
@@ -382,7 +390,7 @@ proof-
   have "\<Union> (connected_components X \<union> ((\<lambda>v. {v}) ` (V - (Vs X)))) = 
     \<Union> (connected_components X) \<union> \<Union> ((\<lambda>v. {v}) ` (V - (Vs X)))" by simp  
   also have "... = Vs X \<union> \<Union> ((\<lambda>v. {v}) ` (V - (Vs X)))"
-    using Union_connected_components[OF \<open>dblton_graph X\<close>] by metis
+    using Union_connected_components[OF \<open>dblton_graph X\<close>] by \<^marker>\<open>provenance ai\<close> simp
   also have "... = Vs X \<union> (V - Vs X)"
     by auto
   also have "... = V"
@@ -405,7 +413,23 @@ lemma connected_component_non_empt: "connected_component A x \<noteq> {}"
 lemma unequal_components_disjoint: 
   "\<lbrakk>connected_component E u \<noteq> connected_component E v; u \<in> X; v \<in> X\<rbrakk> 
   \<Longrightarrow> connected_component E u \<inter> connected_component E v = {}"
-  by (metis Int_emptyI connected_components_member_eq)
+proof \<^marker>\<open>provenance ai\<close> -
+  assume "connected_component E u \<noteq> connected_component E v" "u \<in> X" "v \<in> X"
+  show "connected_component E u \<inter> connected_component E v = {}"
+  proof (rule ccontr)
+    assume "connected_component E u \<inter> connected_component E v \<noteq> {}"
+    then obtain w where w1: "w \<in> connected_component E u" and w2: "w \<in> connected_component E v"
+      by blast
+    from w1 have eq1: "connected_component E w = connected_component E u"
+      by (rule connected_components_member_eq)
+    from w2 have eq2: "connected_component E w = connected_component E v"
+      by (rule connected_components_member_eq)
+    from eq1 eq2 have "connected_component E u = connected_component E v"
+      by simp
+    with \<open>connected_component E u \<noteq> connected_component E v\<close> show False
+      by contradiction
+  qed
+qed
 
 lemma same_component_set_mono: 
   "\<lbrakk>A \<subseteq> B; connected_component A x = connected_component A y\<rbrakk>
@@ -418,6 +442,140 @@ lemma same_connected_component_SOME:
             = connected_component A x" 
   using in_own_connected_component some_eq_ex[of "\<lambda> xa. xa \<in> connected_component A x \<and> xa \<in> X"]
   by (force intro!: connected_components_member_eq)
+
+lemma connected_component_subset:
+  assumes "v \<in> Vs G"
+  shows "connected_component G v \<subseteq> Vs G"
+proof \<^marker>\<open>provenance ai\<close>
+  fix u
+  assume "u \<in> connected_component G v"
+  then have "u \<in> Vs G \<or> v = u"
+    by (rule in_connected_component_in_edges)
+  with assms show "u \<in> Vs G"
+    by fast
+qed
+
+lemma component_is_finite:
+  assumes "graph_invar G"
+  shows "finite (connected_component G v)"
+proof \<^marker>\<open>provenance ai\<close> (cases "v \<in> Vs G")
+  case True
+  have sub: "connected_component G v \<subseteq> Vs G"
+    by (rule connected_component_subset[OF True])
+  moreover have "finite (Vs G)"
+    using assms graph_invar_finite_Vs by blast
+  ultimately show ?thesis
+    by (rule finite_subset)
+next
+  case False
+  then have "connected_component G v = {v}"
+    by (rule connected_components_notE_singletons)
+  then show ?thesis
+    by simp
+qed
+
+subsection \<open>Connected Components and Basic Definitions on Graphs\<close>
+
+lemma empty_delta_component_confined:
+  assumes "dblton_graph G" "Delta G X = {}" "x \<in> X"
+  shows "connected_component G x \<subseteq> X"
+proof(rule ccontr, goal_cases)
+  case 1
+  obtain y where xy: "y \<in> connected_component G x" "y \<notin> X"
+    using "1" by blast
+  then obtain p where p: "walk_betw G x p y"
+    using assms(3) in_con_comp_has_walk[of y G x]
+    by auto
+  have p_in_G: "set p \<subseteq> Vs G" 
+    using p walk_in_Vs by force
+  have xy_in_p: "x \<in> set p" "y \<in> set p" 
+    using hd_in_set p by(auto simp add: walk_betw_def)
+  obtain p1 p2 x' y' where p_split: "p = p1@[x', y']@p2"
+    "x' \<in> X \<and> y' \<notin> X \<or> x' \<notin> X  \<and> y' \<in> X" 
+    using list_P_switch[of x p "\<lambda> x. x \<in> X" y]  xy_in_p xy(2) assms(3)
+    by auto
+  hence "{x', y'} \<in> G" 
+    using edge_mid_path p by(auto simp add: walk_betw_def)
+  hence "{x', y'} \<in> Delta G X"
+    using  p_split(2) by(auto intro: in_DeltaI)
+  thus False
+    using assms(2) by auto
+qed
+
+lemma vertices_edges_in_same_component:
+  assumes "{x, y} \<in> G"
+  shows "y \<in> connected_component G x"
+  by (meson assms(1) edges_are_walks has_path_in_connected_component)
+
+lemma component_Delta_empty:  
+  "Delta G (connected_component G y) = {}"
+  using ex_in_conv[of "Delta G (connected_component G y)"] connected_components_member_eq[of _ G y]
+    vertices_edges_in_same_component[of _ _ G]
+  by(auto elim!: in_DeltaE)
+
+lemma diff_connected_component_subset:
+  assumes "v \<in> Vs G"
+  shows "connected_component (G  \<setminus> X) v \<subseteq> Vs G" 
+  by (meson assms con_comp_subset connected_component_subset dual_order.trans graph_diff_subset)
+
+lemma new_component_subset_old:
+  assumes "graph_invar G"
+  assumes "Y \<subseteq> X"
+  shows "connected_component (G \<setminus> X) u \<subseteq> connected_component (G \<setminus> Y) u"
+  by (metis assms(1) assms(2) con_comp_subset graph_diff_subset graph_diff_trans subset_Un_eq)
+
+lemma new_component_is_old:
+  assumes "graph_invar G"
+  assumes "Y \<subseteq> X"
+  assumes "\<forall>y\<in>connected_component (G \<setminus> Y) u. y \<notin> X"
+  shows "connected_component (G \<setminus> X) u = connected_component (G \<setminus> Y) u"
+proof
+  show "connected_component (G \<setminus> Y) u \<subseteq> connected_component (G \<setminus> X) u"
+  proof 
+    fix y
+    assume asmy:"y \<in> connected_component (G \<setminus> Y) u" 
+    then have "y \<notin> X" 
+      using assms(3) by blast
+    have "y = u \<or> (\<exists>p. walk_betw (G \<setminus> Y) u p y)" 
+      by (meson \<open>y \<in> connected_component (G \<setminus> Y) u\<close> in_con_comp_has_walk)
+    show "y \<in> connected_component (G \<setminus> X) u"
+    proof(cases "y = u")
+      case True
+      then show ?thesis 
+        using \<open>y \<in> connected_component (G \<setminus> Y) u\<close> assms(3) 
+        by (simp add: in_own_connected_component)
+    next
+      case False
+      then obtain p where p: "walk_betw (G \<setminus> Y) y p u" 
+        by (meson \<open>y = u \<or> (\<exists>p. walk_betw (G \<setminus> Y) u p y)\<close> walk_symmetric)
+      have 1:"set (edges_of_path p) \<subseteq> (G \<setminus> Y)" 
+        by (meson p path_edges_subset walk_between_nonempty_pathD(1))
+      have "\<forall>x\<in>set p. x \<in>  connected_component (G \<setminus> Y) u" 
+        by (metis p asmy connected_components_member_eq path_subset_conn_comp subsetD 
+            walk_between_nonempty_pathD)
+      then have "\<forall>x\<in>set p. x \<notin> X" 
+        using assms(3) by blast
+      have "set (edges_of_path p) \<subseteq> (G \<setminus> X)" 
+      proof
+        fix e
+        assume asme:"e \<in> set (edges_of_path p)" 
+        then have "e \<inter> X = {}" 
+          by (meson Int_emptyI \<open>\<forall>x\<in>set p. x \<notin> X\<close> v_in_edge_in_path_gen)
+        then show "e \<in>  (G \<setminus> X)" 
+          by (metis (mono_tags, lifting) asme 1 graph_diff_def mem_Collect_eq subsetD)
+      qed
+      then have "walk_betw (G \<setminus> X) y p u" 
+        by (smt (z3) False One_nat_def Suc_1 Suc_leI Suc_lessI p diff_is_0_eq'
+            edges_of_path.simps(1) edges_of_path_Vs edges_of_path_length empty_iff
+            empty_set in_edges_of_path last_in_set length_pos_if_in_set neq0_conv 
+            path_edges_of_path_refl path_subset subset_empty walk_betw_def)
+      then show ?thesis 
+        by (meson connected_components_member_sym has_path_in_connected_component)
+    qed
+  qed
+  show "connected_component (G \<setminus> X) u \<subseteq> connected_component (G \<setminus> Y) u" 
+    by (simp add: assms(1) assms(2) new_component_subset_old)
+qed
 
 subsection \<open>Edges and Connected Components\<close>
 
@@ -442,7 +600,7 @@ qed
 
 lemma edge_in_unique_component:
   "{x,y} \<in> G \<Longrightarrow> \<exists>!C. C \<in> connected_components G \<and> {x,y} \<subseteq> C"
-  by(force dest: connected_components_closed' edge_in_component )
+  by(force dest: connected_components_closed' edge_in_component)
 
 text\<open>
   Now we should be able to partition the set of edges into equivalence classes
@@ -522,7 +680,18 @@ proof(safe)
   fix e
   assume "e \<in> G" 
   then obtain C where "e \<subseteq> C" "C \<in> connected_components G"
-    by (metis assms dblton_graphE edge_in_component)
+  proof \<^marker>\<open>provenance ai\<close> -
+    from assms \<open>e \<in> G\<close> obtain u v where uv: "e = {u, v}" "u \<noteq> v"
+      by (blast elim: dblton_graphE)
+    have "{u, v} \<in> G"
+      using uv \<open>e \<in> G\<close> by simp
+    from edge_in_component[OF this] obtain C where "C \<in> connected_components G" "{u, v} \<subseteq> C"
+      by auto
+    then have "e \<subseteq> C"
+      using uv by simp
+    then show thesis
+      using \<open>C \<in> connected_components G\<close> by (rule that)
+  qed
   moreover then have "e \<in> component_edges G C" 
     by (simp add: \<open>e \<in> G\<close> assms edge_in_component_edges)
   ultimately show "e \<in> \<Union>{component_edges G C |C.  C \<in> connected_components G}" 
@@ -549,9 +718,22 @@ next
     with in_connected_component_in_edges \<open>v \<in> \<Union> G\<close> \<open>C = connected_component G v\<close>
       have "x \<in> \<Union> G" using Vs_def by fastforce
     then have "\<exists>e. e \<in> G \<and> x \<in> e" by blast
-    with dblton_graphE[OF \<open>dblton_graph G\<close>] have "\<exists>y. x \<noteq> y \<and> {x, y} \<in> G"
-      using insert_absorb
-      by (smt (verit, ccfv_SIG) empty_iff insert_commute insert_iff)
+    then obtain e where e: "e \<in> G" "x \<in> e"
+      by \<^marker>\<open>provenance ai\<close> blast
+    obtain u w where uv: "e = {u, w}" "u \<noteq> w"
+      using \<open>dblton_graph G\<close> e(1) by \<^marker>\<open>provenance ai\<close> (rule dblton_graphE)
+    have "\<exists>y. x \<noteq> y \<and> {x, y} \<in> G"
+    proof \<^marker>\<open>provenance ai\<close> -
+      from e(2) uv(1) consider "x = u" | "x = w" by auto
+      then show ?thesis
+      proof cases
+        case 1
+        with uv e show ?thesis by (intro exI[of _ w]) auto
+      next
+        case 2
+        with uv e show ?thesis by (intro exI[of _ u]) (auto simp: insert_commute)
+      qed
+    qed
     then obtain y where "x \<noteq> y" "{x, y} \<in> G" by blast
     then have "walk_betw G x [x, y] y" 
       unfolding walk_betw_def by auto
@@ -564,9 +746,17 @@ next
 
   then have "\<forall>x \<in> C. \<exists>y. {x, y} \<subseteq> C \<and> {x, y} \<in> G \<and> x \<in> {x, y}"
      by auto 
-  then show ?case
-    using Complete_Lattices.Union_iff[where ?C = "{{x, y} |x y. {x, y} \<subseteq> C \<and> {x, y} \<in> G}"]
-    by (smt (verit) mem_Collect_eq subsetI)
+  note witness = this
+  show ?case
+  proof \<^marker>\<open>provenance ai\<close> (rule subsetI)
+    fix x
+    assume "x \<in> C"
+    with witness
+    obtain y where "{x, y} \<subseteq> C" "{x, y} \<in> G" "x \<in> {x, y}"
+      by blast
+    thus "x \<in> \<Union> {{x, y} |x y. {x, y} \<subseteq> C \<and> {x, y} \<in> G}"
+      by auto
+  qed
 qed 
 
 lemma components_edges_image_Vs:
@@ -578,7 +768,13 @@ proof-
     {\<Union> (component_edges G C) |C. C \<in> connected_components G}" by blast
   also have "... = 
     {C |C. C \<in> connected_components G}"
-    using Vs_component_edges[OF \<open>dblton_graph G\<close>] by (metis Vs_def)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "\<And>C. C \<in> connected_components G \<Longrightarrow> \<Union> (component_edges G C) = C"
+      using Vs_component_edges[OF \<open>dblton_graph G\<close>]
+      by (simp add: Vs_def)
+    thus ?thesis
+      by auto
+  qed
   finally show "\<Union> ` {component_edges G C |C. C \<in> connected_components G} = connected_components G"
     by auto
 qed 
@@ -667,6 +863,161 @@ proof(rule, goal_cases)
           exI[of "\<lambda> ya. {x, z} = {x, ya} \<and> _ ya" z])
   qed
 qed (auto simp add: Vs_def component_edges_def)
+
+lemma whole_edge_in_comp:
+  "\<lbrakk>dblton_graph G; x \<in> e; x \<in> connected_component G y; e \<in> G\<rbrakk> 
+   \<Longrightarrow> e \<subseteq> connected_component G y" 
+proof(goal_cases)
+  case 1
+  hence reach1: "reachable G y x" 
+    using vs_member_intro[of x e G] Paths.reachable_refl[of x G] in_connected_componentE[of x G y]
+    by auto
+  moreover obtain z where z: "e = {x, z}"
+    using "1"(1,2,4) by blast
+  ultimately have "reachable G y z"
+    using "1"(4) edges_reachable[of x z G] Paths.reachable_trans[of G y x z] 
+    by auto
+  thus ?case
+    by (simp add: "1"(3) in_connected_componentI z)
+qed
+
+lemma Vs_of_graph_inter_component_is_component:
+  "\<lbrakk>y \<in> Vs G; dblton_graph G\<rbrakk> \<Longrightarrow> Vs (G\<lbrakk>connected_component G y\<rbrakk>) = connected_component G y"
+proof(rule, all \<open>rule\<close>, goal_cases)
+  case (1 x)
+  then show ?case 
+    using graph_inter_Vs_subset(2) by force
+next
+  case (2 x)
+  then obtain e where e: "e \<in> G" "x \<in> e" 
+    using vs_member[of x G] in_connected_component_in_edges[of x G y]
+    by auto
+  hence "e \<subseteq> connected_component G y"
+    by (simp add: "2"(2,3) whole_edge_in_comp)
+  hence "e \<in> G \<lbrakk>connected_component G y\<rbrakk>"
+    by (simp add: e(1) in_graph_inter_VsI)
+  then show ?case
+    using e(2) by blast
+qed
+
+lemma vertices_path_in_component:
+  assumes "walk_betw G u p v"
+  shows "\<forall>x\<in> set p. x \<in> connected_component G u"
+  by (metis assms path_subset_conn_comp subsetD walk_between_nonempty_pathD(1,3))
+
+lemma connected_component_same_if_indep_of_removeds:
+  "connected_component G x \<inter> X = {} \<Longrightarrow> 
+   connected_component (G \<setminus> X) x = connected_component G x"
+proof(rule, all \<open>rule\<close>, goal_cases)
+  case (1 y)
+  then show ?case 
+    using remove_vertices_subgraph[of G X] con_comp_subset[of "G \<setminus> X" G x]
+    by auto
+next
+  case (2 y)
+  then show ?case 
+  proof(elim in_connected_componentE, goal_cases)
+    case 1
+    then show ?case 
+    proof(elim reachableE, goal_cases)
+      case (1 p)
+      thus ?case
+      proof(cases "x = y", goal_cases)
+        case 1
+        then show ?case
+          by (simp add: in_connected_componentI2)
+      next
+        case 2
+        hence "set p \<inter> X = {}"
+          by (simp add: disjoint_iff vertices_path_in_component)
+        hence "walk_betw (G \<setminus> X) x p y"
+          using 2
+          by(auto intro!: walk_betw_remove_verts simp add: walk_betw_length)
+        hence "reachable (G \<setminus> X) x y"
+          by (simp add: reachableI)
+        then show ?case 
+          by (simp add: in_connected_componentI)
+      qed
+    qed
+  next
+    case 2
+    then show ?case 
+      by (simp add: in_own_connected_component)
+  qed
+qed
+
+lemma path_in_comp:
+  assumes "path G p"
+  assumes "C \<in> connected_components G"
+  assumes "last p \<in> C"
+  shows "\<forall>x \<in> set p. x \<in> C"
+proof \<^marker>\<open>provenance ai\<close> (cases "p = []")
+  case True
+  then show ?thesis by simp
+next
+  case False
+  have set_subset: "set p \<subseteq> connected_component G (hd p)"
+    using assms(1) by (simp add: path_subset_conn_comp)
+  have last_in: "last p \<in> set p"
+    using False by (simp add: last_in_set)
+  have last_in_comp: "last p \<in> connected_component G (hd p)"
+    using set_subset last_in by blast
+  have comp_eq: "connected_component G (last p) = connected_component G (hd p)"
+    using last_in_comp by (simp add: connected_components_member_eq)
+  have C_eq: "C = connected_component G (last p)"
+    using assms(2) assms(3) by (simp add: connected_components_closed')
+  have "set p \<subseteq> C"
+    using set_subset comp_eq C_eq by auto
+  then show ?thesis by auto
+qed
+
+lemma components_edges_all:
+  assumes "graph_invar A"
+  shows "A = \<Union> (components_edges A)"
+proof(safe)
+  {
+    fix e
+    assume "e \<in> A"
+    obtain C where "C \<in> connected_components A \<and> e \<subseteq> C"
+    proof \<^marker>\<open>provenance ai\<close> -
+      obtain u v where huv: "e = {u, v}" and "u \<noteq> v"
+        using dblton_graphE assms \<open>e \<in> A\<close> by blast
+      have "{u, v} \<in> A"
+        using huv \<open>e \<in> A\<close> by auto
+      from edge_in_component[OF this] obtain C' where 
+        "C' \<in> connected_components A" and "{u, v} \<subseteq> C'"
+        by blast
+      have "e \<subseteq> C'"
+        using huv \<open>{u, v} \<subseteq> C'\<close> by auto
+      with \<open>C' \<in> connected_components A\<close> have "C' \<in> connected_components A \<and> e \<subseteq> C'"
+        by auto
+      then show ?thesis
+        by (rule that)
+    qed
+    then have "e \<in> component_edges A C" unfolding component_edges_def 
+      using \<open>e \<in> A\<close> assms
+      by blast
+    then show "e \<in> \<Union> (components_edges A)" 
+      by (simp add: \<open>e \<in> A\<close> assms graph_component_edges_partition)
+  }
+
+  fix e C'
+  assume "C' \<in> (components_edges A)" "e \<in> C'"
+  then show "e \<in> A"  
+    using  assms graph_component_edges_partition by fastforce
+qed
+
+lemma component_edges_singleton_is_empty:
+  assumes "graph_invar G" 
+  shows "component_edges G {x} = {}"
+  unfolding component_edges_def
+  using assms by fastforce
+
+lemma component_edges_vert_mono:
+  assumes "Y \<subseteq> C"
+  shows "component_edges G Y \<subseteq> component_edges G C"
+  unfolding component_edges_def
+  by (smt (verit, ccfv_SIG) Collect_mono_iff assms(1) subset_trans)
 
 subsection \<open>Adding Edges to Components\<close>
 
@@ -944,6 +1295,79 @@ lemma connected_components_insert_1:
 lemma in_con_comp_insert: "v \<in> connected_component (insert {u, v} G) u"
   using edges_are_walks[OF insertI1]
   by (force simp add: connected_component_def reachable_def)
+
+lemma edge_subset_component:
+  assumes "graph_invar G"
+  assumes "e \<in> G"
+  assumes "v \<in> e"
+  shows "e \<subseteq> connected_component G v"
+proof \<^marker>\<open>provenance ai\<close> -
+  obtain u w where uw: "e = {u, w}" and neq: "u \<noteq> w"
+    using assms(1) assms(2) dblton_graphE by blast
+  from assms(3) uw have disj: "v = u \<or> v = w"
+    by simp
+  show ?thesis
+  proof (cases "v = u")
+    case True
+    have mem_u: "u \<in> connected_component G u"
+      by (rule in_own_connected_component)
+    have "{u, w} \<in> G" 
+      using assms(2) uw by simp
+    have "reachable G u w"
+      by (rule Paths.edges_reachable) fact
+    have mem_w: "w \<in> connected_component G u"
+      using \<open>reachable G u w\<close> by (simp add: Connected_Components.in_connected_componentI)
+    with mem_u show ?thesis
+      by (simp add: uw True)
+  next
+    case False
+    then have veqw: "v = w" using disj by simp
+    have mem_w: "w \<in> connected_component G w"
+      by (rule in_own_connected_component)
+    have "{u, w} \<in> G" 
+      using assms(2) uw by simp
+    have "reachable G u w"
+      by (rule Paths.edges_reachable) fact
+    have "reachable G w u"
+      using \<open>reachable G u w\<close> by (simp add: Paths.reachable_sym)
+    have mem_u: "u \<in> connected_component G w"
+      using \<open>reachable G w u\<close> by (simp add: Connected_Components.in_connected_componentI)
+    with mem_w show ?thesis
+      by (simp add: uw veqw)
+  qed
+qed
+
+lemma exist_edge_in_component:
+  assumes "graph_invar G"
+  assumes "C \<in> connected_components G"
+  assumes "x \<in> C" 
+  obtains e where "e \<in> G" "x\<in> e" "e \<subseteq> C" 
+proof - 
+  have "C \<subseteq> Vs G" 
+    by (simp add: assms(2) connected_component_subs_Vs)
+  then obtain e where e: "e \<in> G" "x \<in> e" 
+    by (meson assms(3) subsetD vs_member_elim)
+  have "e \<subseteq> C"
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "e \<subseteq> connected_component G x"
+      by (rule edge_subset_component[OF assms(1) e(1) e(2)])
+    moreover have "connected_component G x = C"
+      using assms(2) assms(3) by (simp add: connected_components_closed'[symmetric])
+    ultimately show ?thesis
+      by simp
+  qed
+  then show ?thesis 
+    by (meson e that) 
+qed  
+
+lemma edge_same_comp:
+  assumes "graph_invar G"
+  assumes "e \<in> G"
+  assumes "x \<in> e"
+  assumes "y \<in> e"
+  shows "x \<in> connected_component G y" 
+  using assms(1,2,3,4) edge_subset_component in_mono 
+  by force
 
 lemma connected_components_insert:
   assumes "C \<in> connected_components G" "u \<in> C" "v \<notin> Vs G"
@@ -1283,6 +1707,49 @@ lemma same_component_after_insert:
   using connected_components_member_eq[of v E_new u] in_con_comp_insert[of v u E] 
   by (simp add: E_new_def)
 
+lemma vs_connected_component:
+  assumes "graph_invar A"
+  assumes "C \<in> connected_components A"
+  shows "Vs (component_edges A C) = C"
+proof(safe)
+  {
+    fix x
+    assume "x \<in> Vs (component_edges A C)"
+    then obtain e where "x \<in> e \<and> e \<in> (component_edges A C)" 
+      by (meson vs_member_elim)
+    then have "e \<subseteq> C" 
+      by \<^marker>\<open>provenance ai\<close> (auto simp: component_edges_def)
+    then show "x \<in> C"
+      by (meson \<open>x \<in> e \<and> e \<in> component_edges A C\<close> subsetD)
+  }
+  fix x
+  assume "x \<in> C"
+  then have "x \<in> Vs A" 
+    by (meson assms connected_comp_verts_in_verts)
+  then obtain e where "x \<in> e \<and> e \<in> A" 
+    by (meson vs_member_elim)
+  then obtain y where "e = {x, y}" 
+    using assms(1) by fastforce
+  then have "y \<in> C"
+  proof \<^marker>\<open>provenance ai\<close> -
+    have xy_A: "{x, y} \<in> A"
+      using \<open>e = {x, y}\<close> \<open>x \<in> e \<and> e \<in> A\<close> by simp
+    have eq: "A = insert {x, y} (A - {{x, y}})"
+      using xy_A insert_Diff by blast
+    have "y \<in> connected_component A x"
+      by (subst eq) (rule in_con_comp_insert)
+    moreover have "C = connected_component A x"
+      using assms(2) \<open>x \<in> C\<close> by (simp add: connected_components_closed')
+    ultimately show "y \<in> C" by simp
+  qed
+  then have "e \<subseteq> C" 
+    by (simp add: \<open>e = {x, y}\<close> \<open>x \<in> C\<close>)
+  then have "e \<in> (component_edges A C)" 
+    by (simp add: \<open>x \<in> e \<and> e \<in> A\<close> assms(1) edge_in_component_edges)
+  then show "x \<in> Vs (component_edges A C)" 
+    using \<open>x \<in> e \<and> e \<in> A\<close> by blast
+qed
+
 subsection \<open>Components and Cardinality\<close>
 
 lemma finite_con_comps:
@@ -1301,6 +1768,27 @@ lemma number_comps_below_vertex_card:
 
 lemma finite_verts_finite_no_comps: "finite E \<Longrightarrow> finite X \<Longrightarrow> finite (comps X E)" 
   by (simp add: comps_def)
+
+lemma connected_component_not_singleton:
+  assumes "graph_invar G"
+  assumes "v\<in> Vs G"
+  shows "card (connected_component G v) > 1"
+proof -
+  obtain e where "e \<in> G" "v \<in> e"
+    using assms(2) by \<^marker>\<open>provenance ai\<close> (rule vs_member_elim)
+  then have "e \<subseteq> (connected_component G v)"
+    by (simp add: edge_subset_component assms(1) \<open>v\<in> Vs G\<close>)
+  then have "card (connected_component G v) \<ge> 2"
+    using edge_in_E_card[of G e] component_is_finite[of G v]  assms(1)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "card e \<le> card (connected_component G v)"
+      using component_is_finite[OF assms(1)] \<open>e \<subseteq> connected_component G v\<close>
+      by (rule card_mono)
+    with edge_in_E_card[of G e] assms(1) \<open>e \<in> G\<close> show ?thesis
+      by linarith
+  qed
+  then show ?thesis  by linarith
+qed
 
 text \<open>By adding an edge between two different components, the number of components decreases.\<close>
 
@@ -1373,7 +1861,45 @@ proof-
     using  connected_components_member_eq[OF v_prop(2)] 
      in_own_connected_component[of v B] same_component_set_mono[OF assms(1)]
       some_value  v_prop(3) f_def  
-    by (metis (no_types, lifting) imageE)
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume hx: "connected_component B x \<in> f ` (comps X A)"
+    assume hv: "connected_component B v \<in> f ` (comps X A)"
+    from hx obtain C where C_mem: "C \<in> comps X A" and C_f: "connected_component B x = f C"
+      by (auto elim: imageE)
+    from hv obtain C' where C'_mem: "C' \<in> comps X A" and C'_f: "connected_component B v = f C'"
+      by (auto elim: imageE)
+    define w0 where w0_def: "w0 = (SOME w. C = connected_component A w \<and> w \<in> X)"
+    define w1 where w1_def: "w1 = (SOME w. C' = connected_component A w \<and> w \<in> X)"
+    have C_w0: "C = connected_component A w0"
+      unfolding w0_def using some_value[OF C_mem] by auto
+    have fC_w0: "f C = connected_component B w0"
+      unfolding f_def w0_def by (simp add: Let_def)
+    have C'_w1: "C' = connected_component A w1"
+      unfolding w1_def using some_value[OF C'_mem] by auto
+    have fC'_w1: "f C' = connected_component B w1"
+      unfolding f_def w1_def by (simp add: Let_def)
+    have Bx_eq: "connected_component B w0 = connected_component B x"
+      using C_f fC_w0 by simp
+    have Bv_eq: "connected_component B w1 = connected_component B v"
+      using C'_f fC'_w1 by simp
+    have Ax_eq: "connected_component A w0 = connected_component A x"
+      using same_component_set_mono[OF assms(1) Bx_eq] .
+    have Av_eq: "connected_component A w1 = connected_component A v"
+      using same_component_set_mono[OF assms(1) Bv_eq] .
+    have vx_eq: "connected_component A v = connected_component A x"
+      using connected_components_member_eq[OF v_prop(2)] .
+    have C_is: "C = connected_component A x"
+      using C_w0 Ax_eq by simp
+    have C'_is: "C' = connected_component A x"
+      using C'_w1 Av_eq vx_eq by simp
+    have "C = C'"
+      using C_is C'_is by simp
+    hence "connected_component B x = connected_component B v"
+      using C_f C'_f by simp
+    hence "v \<in> connected_component B x"
+      using in_own_connected_component[of v B] by simp
+    with v_prop(3) show False by blast
+  qed
   hence not_all_b_comp_chosen:"f ` (comps X A) \<subset> (comps X B)"
     using v_prop(1) assms(3) img_subs by(auto simp add: comps_def)
   have "card (comps X A) = card ( f ` (comps X A))"
@@ -1396,9 +1922,24 @@ proof(rule card_inj[where f = "\<lambda> C. (let x = (SOME x. x \<in> C \<and> x
   show ?case
   proof(rule inj_onI, goal_cases)
     case (1 x y)
+    from "1"(1) obtain x0 where x0: "x0 \<in> X" "x = connected_component A x0"
+      by \<^marker>\<open>provenance ai\<close> auto
+    from "1"(2) obtain y0 where y0: "y0 \<in> X" "y = connected_component A y0"
+      by \<^marker>\<open>provenance ai\<close> auto
+    define xr where "xr = (SOME z. z \<in> x \<and> z \<in> X)"
+    define yr where "yr = (SOME z. z \<in> y \<and> z \<in> X)"
+    have Ax: "connected_component A xr = x"
+      unfolding xr_def x0(2)
+      using same_connected_component_SOME[OF x0(1)] .
+    have Ay: "connected_component A yr = y"
+      unfolding yr_def y0(2)
+      using same_connected_component_SOME[OF y0(1)] .
+    have B_eq: "connected_component B xr = connected_component B yr"
+      using "1"(3) by \<^marker>\<open>provenance ai\<close> (simp add: xr_def yr_def Let_def)
+    have A_eq: "connected_component A xr = connected_component A yr"
+      using same_component_set_mono[OF "2"(1) B_eq] .
     thus ?case
-      using sym[OF same_connected_component_SOME[of _ X A]]
-      by (smt (verit, best) "2"(1) Eps_cong image_iff same_component_set_mono)
+      using Ax Ay by \<^marker>\<open>provenance ai\<close> simp
   qed 
 qed simp
 
@@ -1410,7 +1951,27 @@ proof(goal_cases)
   then have "dblton_graph X" unfolding dblton_graph_def by simp
   from Union_connected_components[OF this]
   have "connected_components X \<inter> ((\<lambda>v. {v}) ` (V - (Vs X))) = {}"
-    by (smt (verit) DiffD2 UnionI disjoint_iff imageE singletonI)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have Union_eq: "\<Union> (connected_components X) = Vs X"
+      by fact
+    show ?thesis
+    proof (intro equals0I)
+      fix C
+      assume "C \<in> connected_components X \<inter> ((\<lambda>v. {v}) ` (V - (Vs X)))"
+      then obtain v where C_comp: "C \<in> connected_components X"
+        and v_in: "v \<in> V - Vs X" and C_eq: "C = {v}"
+        by auto
+      have v_notin: "v \<notin> Vs X"
+        using v_in by simp
+      have "C \<subseteq> \<Union> (connected_components X)"
+        using C_comp by (rule Union_upper)
+      also have "\<dots> = Vs X"
+        using Union_eq .
+      finally have "C \<subseteq> Vs X" .
+      with C_eq have "v \<in> Vs X" by auto
+      with v_notin show False by simp
+    qed
+  qed
   have "card ((\<lambda>v. {v}) ` (V - (Vs X))) = card (V - Vs X)"
     by (simp add: card_image)
   have "finite (connected_components X)"
@@ -1460,12 +2021,11 @@ proof(cases "u = v")
 next
   obtain w where w: "w \<in> Vs G" "C = connected_component G w"
     using C_in_comp
-    by (smt connected_components_def mem_Collect_eq)
+    by \<^marker>\<open>provenance ai\<close> (fastforce simp add: connected_components_def)
+  have w_in_C: "w \<in> C" using w(2) by \<^marker>\<open>provenance ai\<close> (simp add: in_own_connected_component)
   then obtain pwu where pwu: "pwu \<noteq> []" "path G pwu" "hd pwu = w" "last pwu = u"
-    using uC C_in_comp
-    unfolding connected_components_def connected_component_def
-    apply simp
-    by (metis (no_types, lifting) C_in_comp in_own_connected_component same_con_comp_path uC w(2))
+    using same_con_comp_path[OF C_in_comp w_in_C uC]
+    by \<^marker>\<open>provenance ai\<close> auto
   moreover case False
   ultimately have "path G (pwu @ (tl puv))" "hd (pwu @ (tl puv)) = w" "last (pwu @ (tl puv)) = v"
     apply(intro path_append connected pwu tl_path_is_path; simp)
@@ -1473,7 +2033,17 @@ next
     by fastforce+
   then show ?thesis
     using w
-    by (metis Nil_is_append_conv contra_subsetD last_in_set path_subset_conn_comp pwu(1))
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume facts: "path G (pwu @ tl puv)" "hd (pwu @ tl puv) = w" "last (pwu @ tl puv) = v" "w \<in> Vs G" "C = connected_component G w"
+    have "set (pwu @ tl puv) \<subseteq> connected_component G w"
+      using facts path_subset_conn_comp[of G "pwu @ tl puv"] by auto
+    moreover have "v \<in> set (pwu @ tl puv)"
+      using facts(3) pwu(1) by (blast intro: last_in_set)
+    ultimately have "v \<in> connected_component G w"
+      by blast
+    thus ?thesis
+      using w(2) by simp
+  qed
 qed
 
 lemma component_has_path_no_cycle:
@@ -1483,10 +2053,71 @@ proof-
   obtain p where p: "path G p" "C = (set p)"
     using assms component_has_path'
     by auto
-  then show ?thesis
-    using remove_cycle_pfx_works_card_ge_2
-    by (metis assms(3) path_suff remove_cycle_pfx_works)
+  have card_ge_2: "2 \<le> card (set p)"
+    using assms(3) p(2) by \<^marker>\<open>provenance ai\<close> simp
+  from remove_cycle_pfx_works[of p "last p"] obtain pfx
+    where pfx: "p = pfx @ remove_cycle_pfx (last p) p" by \<^marker>\<open>provenance ai\<close> blast
+  have pfx_path: "path G (pfx @ remove_cycle_pfx (last p) p)"
+    using p(1) pfx[symmetric] by \<^marker>\<open>provenance ai\<close> simp
+  have path_suffix: "path G (remove_cycle_pfx (last p) p)"
+    using pfx_path path_suff by \<^marker>\<open>provenance ai\<close> blast
+  have set_hd_last:
+    "hd (remove_cycle_pfx (last p) p) \<noteq> last (remove_cycle_pfx (last p) p)"
+    "set (remove_cycle_pfx (last p) p) = set p"
+    using remove_cycle_pfx_works_card_ge_2 card_ge_2 by \<^marker>\<open>provenance ai\<close> blast+
+  have set_eq: "C = set (remove_cycle_pfx (last p) p)"
+    using p(2) set_hd_last(2) by \<^marker>\<open>provenance ai\<close> simp
+  show ?thesis
+    using path_suffix set_eq set_hd_last(1)
+    by \<^marker>\<open>provenance ai\<close> (intro exI[where x="remove_cycle_pfx (last p) p"]) simp
 qed
+
+lemma path_in_comp_edges:
+  assumes "graph_invar G"
+  assumes "path G p"
+  assumes "C \<in> connected_components G"
+  assumes "hd p \<in> C"
+  assumes "(component_edges G C) \<noteq> {}" 
+  shows "path (component_edges G C) p" using assms(2) assms(4) 
+proof(induct p)
+  case path0
+  then show ?case 
+    by simp
+next
+  case (path1 v)
+  have "v \<in> C" 
+    using path1.prems by auto
+  then obtain e where  "e \<in> G \<and> v \<in> e \<and> e \<subseteq> C" 
+    using exist_edge_in_component[of G C v]  assms(1) assms(3)
+    by force
+  then show ?case 
+    using assms(1) edge_in_component_edges by auto
+next
+  case (path2 v v' vs)
+  have "v \<in> C" 
+    using path2.prems by auto
+  have "v' \<in> C"
+  proof \<^marker>\<open>provenance ai\<close> -
+    have edge_exists: "\<exists>C'. C' \<in> connected_components G \<and> {v, v'} \<subseteq> C'"
+      using path2.hyps(1) by (rule edge_in_component)
+    obtain C' where C'_comp: "C' \<in> connected_components G" and subset: "{v, v'} \<subseteq> C'"
+      using edge_exists by blast
+    have "v \<in> C'" using subset by auto
+    with assms(3) C'_comp \<open>v \<in> C\<close> have "C = C'"
+      using connected_components_eq' by fastforce
+    then have "{v, v'} \<subseteq> C"
+      using subset by auto
+    then show "v' \<in> C"
+      by auto
+  qed
+  then have "{v, v'} \<subseteq> C" 
+    by (simp add: \<open>v \<in> C\<close>)
+  then have "{v, v'} \<in> (component_edges G C)"
+    by (simp add: assms(1) edge_in_component_edges path2.hyps(1))
+  then show "path (component_edges G C) (v # v' # vs)" 
+    by (simp add: \<open>v' \<in> C\<close> path2.hyps(3))
+qed
+
 
 subsection \<open>Path-Shaped Components\<close>
 
@@ -1824,8 +2455,27 @@ proof-
   proof(cases "degree C u", goal_cases)
     case (1 nat)
     moreover have "enat nn + 1 + 1 + 1 \<le> 2  \<Longrightarrow> False" for nn
-      by (metis enat_ord_simps(1) iless_Suc_eq le_add2 linorder_not_le one_add_one one_enat_def
-          plus_1_eSuc(2) plus_enat_simps(1))
+    proof \<^marker>\<open>provenance ai\<close> -
+      assume assm: "enat nn + 1 + 1 + 1 \<le> 2"
+      have lhs: "enat nn + 1 + 1 + 1 = enat (nn + 3)"
+      proof -
+        have bin: "nn + 1 + 1 + 1 = nn + 3"
+          by simp
+        have "enat nn + 1 + 1 + 1 = enat (nn + 1 + 1 + 1)"
+          by (simp only: one_enat_def plus_enat_simps(1))
+        also have "\<dots> = enat (nn + 3)"
+          by (simp only: bin)
+        finally show ?thesis .
+      qed
+      have rhs: "(2::enat) = enat 2"
+        by (simp add: enat_numeral)
+      from assm have "enat (nn + 3) \<le> enat 2"
+        by (simp only: lhs rhs)
+      hence "nn + 3 \<le> 2"
+        by (simp add: enat_ord_simps(1))
+      thus False
+        by simp
+    qed
     ultimately show ?case 
       using degree_in_p_leq_2[OF uv_in_p(1)] degree_p[OF uv_in_p(1)] 
       by(cases nat rule: nat_cases_up_to_3 )
@@ -1839,8 +2489,19 @@ proof-
   proof(cases "degree C v", goal_cases)
     case (1 nat)
     moreover have "enat nn + 1 + 1 + 1 \<le> 2  \<Longrightarrow> False" for nn
-      by (metis enat_ord_simps(1) iless_Suc_eq le_add2 linorder_not_le one_add_one one_enat_def
-          plus_1_eSuc(2) plus_enat_simps(1))
+    proof \<^marker>\<open>provenance ai\<close> -
+      assume assm: "enat nn + 1 + 1 + 1 \<le> 2"
+      have eq1: "enat nn + 1 + 1 + 1 = enat (nn + 3)"
+        by (simp only: one_enat_def plus_enat_simps(1), rule arg_cong, simp)
+      have eq2: "(2::enat) = enat 2"
+        by (simp add: enat_numeral)
+      from assm eq1 eq2 have "enat (nn + 3) \<le> enat 2"
+        by simp
+      hence "nn + 3 \<le> 2"
+        by (simp add: enat_ord_simps(1))
+      thus False
+        by simp
+    qed
     ultimately show ?case 
       using degree_in_p_leq_2[OF uv_in_p(2)] degree_p[OF uv_in_p(2)] 
       by(cases nat rule: nat_cases_up_to_3 )
@@ -1851,10 +2512,22 @@ proof-
       using degree_in_p_leq_2[OF uv_in_p(2)] by simp
   qed
   moreover have "enat (2 * (length p - 2)) + 1 + 2 =  enat (2* (length p -2) + 3)" 
-    by (metis add.commute add_numeral_left mult_2 numeral_Bit1_eq_inc_double numeral_One numeral_plus_one
-        of_nat_add of_nat_eq_enat one_add_one one_enat_def)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "enat (2 * (length p - 2)) + 1 + 2 = enat (2 * (length p - 2) + 1 + 2)"
+      by (simp only: numeral_eq_enat one_enat_def plus_enat_simps(1))
+    also have "\<dots> = enat (2 * (length p - 2) + 3)"
+      by (rule arg_cong) simp
+    finally show ?thesis .
+  qed
   moreover have "enat (2 * (length p - 2)) + 2 + 1 = enat (2* (length p -2) + 3)"
-    by (metis add.assoc calculation(4) one_add_one)
+  proof \<^marker>\<open>provenance ai\<close> -
+    note calc4 = calculation(4)
+    have "enat (2 * (length p - 2)) + 2 + 1 = enat (2 * (length p - 2)) + 1 + 2"
+      by (simp add: ac_simps)
+    also have "... = enat (2 * (length p - 2) + 3)"
+      by (rule calc4)
+    finally show ?thesis .
+  qed
   moreover have "(2 * card C) \<noteq> (2 * (length p - 2) + 3)" 
     by(cases "even (2 * card C)", all \<open>cases "even (2 * (length p - 2) + 3)"\<close>)
       (force+, auto)
@@ -1865,6 +2538,7 @@ proof-
       degree_in_component_is_degree_two_verts[OF dbltn_G p_in_comp_u, OF uv_in_p(2)] 
     by(auto simp add: C_def)
 qed
+
 
 subsection \<open>Connected Graphs\<close>
 
@@ -1947,4 +2621,82 @@ next
     qed
   qed
 qed
+
+subsection \<open>Connected Sets of Vertices\<close>
+
+definition "connected_set_of_vertices X G Y = (\<exists> u v. {u, v} \<in> G \<and> u \<in> X \<and> v \<in> Y)"
+
+notation connected_set_of_vertices ( "_ \<longleftrightarrow>\<^bsub>_\<^esub> _")
+
+lemma connected_sym: "connected_set_of_vertices X G Y \<longleftrightarrow> connected_set_of_vertices Y G X"
+  by(force  simp add: connected_set_of_vertices_def insert_commute)
+
+abbreviation "disconnected_verts X G Y \<equiv> \<not> connected_set_of_vertices X G Y"
+
+notation disconnected_verts ( "_ \<leftarrow>|\<rightarrow>\<^bsub>_\<^esub> _")
+
+lemma empty_Delta_disconnected:
+  "\<lbrakk>X \<inter> Y = {};Delta G X = {}\<rbrakk> \<Longrightarrow> \<not> connected_set_of_vertices X G Y"
+  by(auto simp add: connected_set_of_vertices_def Delta_def)
+
+lemma connected_sets_of_vertices_image:
+  assumes "inj_on f (Vs G \<union> X \<union> Y)" "dblton_graph G"
+  shows "f ` X \<longleftrightarrow>\<^bsub>(`) f ` G\<^esub> f ` Y \<longleftrightarrow> X \<longleftrightarrow>\<^bsub>G\<^esub> Y"
+proof(rule, goal_cases)
+  case 1
+  then obtain e x y where "{f x, f y} = f ` e" "e \<in> G" "x \<in> X" "y \<in> Y"
+    by(auto simp add: connected_set_of_vertices_def)
+  moreover hence "e = {x, y}" 
+    using assms inj_on_eq_iff[of f "Vs G \<union> X \<union> Y" ] edges_are_Vs[of _ _ G]
+    by(auto elim!: dblton_graphE simp add: doubleton_eq_iff insert_commute)
+  ultimately show ?case 
+    by(auto simp add: connected_set_of_vertices_def)
+next
+  case 2
+  then obtain u v where "{u, v} \<in> G" "u \<in> X" "v \<in> Y"
+    by(auto simp add: connected_set_of_vertices_def)
+  then show ?case 
+    using not_in_imageD
+    by(fastforce intro!: exI[of _ "f u", OF exI[of _ "f v"]] 
+        simp add: connected_set_of_vertices_def)
+qed
+
+lemma two_unconnected_sets_connected_component_not_inter_both:
+  assumes "(connected_component G z) \<inter> X \<noteq> {}"
+    "(connected_component G z) \<inter> Y \<noteq> {}"
+    "Vs G \<subseteq> X \<union> Y" "X \<inter> Y  = {}" "X \<leftarrow>|\<rightarrow>\<^bsub>G\<^esub> Y"
+  shows False
+proof-
+  obtain x y where xy: "x \<in> X" "x \<in> connected_component G z"
+    "y \<in> Y" "y \<in> connected_component G z"
+    using assms by auto
+  then obtain p where p: "walk_betw G x p y" 
+    using assms(4) connected_components_member_eq[of x G z] in_con_comp_has_walk[of y G x] 
+    by auto
+  have p_in_G: "set p \<subseteq> Vs G" 
+    using p walk_in_Vs by force
+  have xy_in_p: "x \<in> set p" "y \<in> set p" 
+    using hd_in_set p by(auto simp add: walk_betw_def)
+  have in_p_not_in_rw:"z \<in> set p \<Longrightarrow> z \<notin> X \<longleftrightarrow> z \<in> Y"  "z \<in> set p \<Longrightarrow> z \<notin> Y \<longleftrightarrow> z \<in> X" for z
+    using assms(3,4) p_in_G by auto
+  obtain p1 p2 x' y' where p_split: "p = p1@[x', y']@p2"
+    "x' \<in> X \<and> y' \<in> Y \<or> x' \<in> Y \<and> y' \<in> X" 
+    using list_P_switch[of x p "\<lambda> x. x \<in> X" y]  xy_in_p xy(1,3)
+    by(auto simp add: in_p_not_in_rw)
+  hence "{x', y'} \<in> G" 
+    using edge_mid_path p by(auto simp add: walk_betw_def)
+  hence "X \<longleftrightarrow>\<^bsub>G\<^esub> Y" 
+    using p_split(2) 
+    by(auto intro: exI[of _ y', OF exI[of _ x']] 
+        simp add: connected_set_of_vertices_def doubleton_eq_iff insert_commute)
+  thus False
+    by (simp add: assms(5))
+qed
+
+lemma connected_sets_of_certices_mono:
+  "\<lbrakk>connected_set_of_vertices X G Y;G\<subseteq> G'; X \<subseteq> X'; Y \<subseteq> Y'\<rbrakk> \<Longrightarrow> connected_set_of_vertices X' G' Y'"
+  and un_connected_sets_of_certices_anti_mono:
+  "\<lbrakk>\<not>connected_set_of_vertices X' G' Y';G\<subseteq> G'; X \<subseteq> X'; Y \<subseteq> Y'\<rbrakk> \<Longrightarrow> \<not>connected_set_of_vertices X G Y"
+  by(force simp add: connected_set_of_vertices_def)+
+
 end

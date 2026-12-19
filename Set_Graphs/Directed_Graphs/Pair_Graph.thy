@@ -1,8 +1,14 @@
+(*
+  Author: Mohammad Abdulaziz
+*)
+
 theory Pair_Graph
   imports 
     Main
-    Graph_Theory.Rtrancl_On
+    Graph_Theory.Rtrancl_On AI_Provenance.Provenance
 begin
+
+provenance human
 
 text \<open>Graphs are a fundamental structure in computer science and mathematics.\<close>
 
@@ -39,10 +45,17 @@ lemma dVs_union_distr[simp]: "dVs (G \<union> H) = dVs G \<union> dVs H"
   unfolding dVs_def by blast
 
 lemma dVs_union_big_distr: "dVs (\<Union>G) = \<Union>(dVs ` G)"
-  apply (induction G rule: infinite_finite_induct)
-    apply (auto simp: dVs_union_distr)
-   apply (smt dVs_def mem_Collect_eq mem_simps(9))
-  by (metis Sup_insert UnCI dVs_union_distr mk_disjoint_insert)
+proof \<^marker>\<open>provenance ai\<close> -
+  have "dVs (\<Union> G) = {v. \<exists>v1 v2. (v1, v2) \<in> \<Union> G \<and> v \<in> {v1, v2}}"
+    unfolding dVs_def by blast
+  also have "\<dots> = {v. \<exists>g v1 v2. g \<in> G \<and> (v1, v2) \<in> g \<and> v \<in> {v1, v2}}"
+    by blast
+  also have "\<dots> = \<Union> {dVs g | g. g \<in> G}"
+    unfolding dVs_def by blast
+  also have "\<dots> = \<Union> (dVs ` G)"
+    by blast
+  finally show ?thesis .
+qed
 
 lemma dVs_eq: "dVs E = fst ` E \<union> snd ` E"
   by (induction E rule: infinite_finite_induct)
@@ -124,6 +137,37 @@ lemma reachable_neq_reachable1[intro]:
 
 lemmas reachable_neq_reachable1E[elim] = reachable_neq_reachable1[elim_format]
 
+lemma trancl_first_arrival:
+  assumes "(u, z) \<in> E\<^sup>+"
+  shows "\<exists>y. (u, y) \<in> {e \<in> E. snd e \<noteq> z}\<^sup>* \<and> (y, z) \<in> E"
+  using assms
+proof (induction rule: converse_trancl_induct)
+  case (base u)
+  then show ?case
+    by (intro exI[of _ u]) simp
+next
+  case (step u w)
+  then obtain y where y: "(w, y) \<in> {e \<in> E. snd e \<noteq> z}\<^sup>*" "(y, z) \<in> E"
+    by blast
+  show ?case
+  proof (cases "w = z")
+    case True
+    then show ?thesis
+      using step(1) by (intro exI[of _ u]) simp
+  next
+    case False
+    then have uw: "(u, w) \<in> {e \<in> E. snd e \<noteq> z}"
+      using step(1) by simp
+    show ?thesis
+      using converse_rtrancl_into_rtrancl[OF uw y(1)] y(2) by blast
+  qed
+qed
+
+lemma reachable_selfloops:
+  "Pair_Graph.reachable (G \<union> {(s, s) | s. s \<in> S}) u v \<Longrightarrow>
+     u = v \<or> Pair_Graph.reachable G u v"
+  by (induction rule: reachable_induct) (auto intro: reachable_trans)
+
 lemma arc_implies_dominates: "e \<in> E \<Longrightarrow> (fst e, snd e) \<in> E" by auto
 
 (*>*)
@@ -169,5 +213,8 @@ lemma dVs_swap: "dVs (prod.swap ` E) = dVs E"
 
 lemma insert_edge_dVs: "dVs (insert (x, y) E) = {x, y} \<union> dVs E"
   by(auto simp add: dVs_def)
+
+lemma dVs_rev_all: "dVs {(u, v) |v u. (v, u) \<in> G} = dVs G"
+  by (auto simp add: dVs_def)
 
 end

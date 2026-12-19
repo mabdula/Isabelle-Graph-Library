@@ -1,7 +1,14 @@
+(*
+  Author: Mohammad Abdulaziz
+  Author: Thomas Ammer
+*)
+
 theory BFS_2
   imports Directed_Set_Graphs.Pair_Graph_Specs "HOL-Eisbach.Eisbach_Tools" Directed_Set_Graphs.Dist
-          Data_Structures.Set2_Addons Directed_Set_Graphs.More_Lists
+          Data_Structures.Set2_Addons Data_Structures.More_Lists
 begin
+
+provenance human
 
 record ('parents, 'vset) BFS_state = parents:: "'parents" current:: "'vset" visited:: "'vset"
 
@@ -326,8 +333,11 @@ lemma invar_2_holds_upd1[invar_holds_intros]:
   "\<lbrakk>BFS_call_1_conds bfs_state; invar_1 bfs_state; invar_2 bfs_state\<rbrakk> \<Longrightarrow> invar_2 (BFS_upd1 bfs_state)"
   apply(auto elim!: call_cond_elims invar_1_props invar_2_props intro!: invar_props_intros simp: BFS_upd1_def Let_def)
   apply(auto simp: dVs_def)
-  apply (metis Un_iff dVsI(1) dVs_def in_mono)
-  by (metis Un_iff dVsI(2) dVs_def in_mono)
+  subgoal premises prems for v1 v2
+    using prems(4) prems(13) prems(15) by \<^marker>\<open>provenance ai\<close> blast
+  subgoal premises prems for v1 v2
+    using prems(4) prems(13) prems(15) by \<^marker>\<open>provenance ai\<close> blast
+  done
 
 lemma invar_2_holds_ret_1[invar_holds_intros]:
   "\<lbrakk>BFS_ret_1_conds bfs_state; invar_2 bfs_state\<rbrakk> \<Longrightarrow> invar_2 (BFS_ret1 bfs_state)"
@@ -514,10 +524,7 @@ lemma dist_current_plus_1_new:
 
       ultimately show False
         using \<open>invar_3_4 bfs_state\<close>
-        apply(elim invar_props_elims)
-        apply(drule dist_set_not_inf)
-        using dual_order.trans dist_set_mem
-        by (smt (verit, best))
+        by \<^marker>\<open>provenance ai\<close> (fastforce elim!: invar_props_elims)
     qed
     ultimately show ?thesis
       by force
@@ -579,7 +586,7 @@ next
       by auto
     ultimately obtain u' where "?d u' + 1 = ?d u" "u \<in> neighbourhood (Graph.digraph_abs G) u'"
       using distance_set_parent'
-      by (metis srcs_invar(1))
+      by \<^marker>\<open>provenance ai\<close> (meson srcs_invar(1))
     hence "?d u' = ?d v'"
       using \<open>?d v = ?d v' + 1\<close> \<open>?d v = ?d u\<close>
       by auto
@@ -644,7 +651,7 @@ proof(intro invar_props_intros, goal_cases)
       using assms
       by(fastforce intro!: dist_current_plus_1_new)
     ultimately show ?thesis
-      by (metis le_iff_add order.trans)
+      by \<^marker>\<open>provenance ai\<close> (fastforce intro: order.trans simp: le_iff_add)
   qed
 qed
 
@@ -930,9 +937,25 @@ proof(intro invar_props_intros, goal_cases)
             by (meson dVsI(1) distance_set_0 neighbourhoodI v'(3))
           moreover have "?dSrcsG v' = 0"
             using v'_in_srcs
-            by (metis \<open>distance_set (Graph.digraph_abs G) (t_set srcs) v = distance_set (Graph.digraph_abs G) (t_set srcs) v' + 1\<close> add.commute add.right_neutral dist_set_inf dist_set_mem distance_0 enat_add_left_cancel le_iff_add local.finite order_antisym)
+            by \<^marker>\<open>provenance ai\<close> (fastforce intro: iffD2[OF distance_set_0[where G = "(Graph.digraph_abs G)"]] simp: srcs_in_G)
           then show ?thesis
-            by (metis \<open>distance_set (Graph.digraph_abs G) (t_set srcs) v < distance_set (Graph.digraph_abs (parents bfs_state')) (t_set srcs) v\<close> \<open>distance_set (Graph.digraph_abs G) (t_set srcs) v = distance_set (Graph.digraph_abs G) (t_set srcs) v' + 1\<close> calculation distance_set_neighbourhood leD srcs_invar(1) v'(3))
+            proof \<^marker>\<open>provenance ai\<close> -
+              have v'0a: "distance_set (Graph.digraph_abs (parents bfs_state')) (t_set srcs) v' = 0"
+                using calculation(1) .
+              have v'0b: "distance_set (Graph.digraph_abs G) (t_set srcs) v' = 0"
+                using \<open>?dSrcsG v' = 0\<close> .
+              have dv_eq: "distance_set (Graph.digraph_abs G) (t_set srcs) v = 1"
+                using \<open>distance_set (Graph.digraph_abs G) (t_set srcs) v = distance_set (Graph.digraph_abs G) (t_set srcs) v' + 1\<close>
+                      v'0b
+                by simp
+              have dv'_le: "distance_set (Graph.digraph_abs (parents bfs_state')) (t_set srcs) v \<le> 1"
+                using distance_set_neighbourhood[OF v'(3) srcs_invar(1)] v'0a
+                by simp
+              show ?thesis
+                using \<open>distance_set (Graph.digraph_abs G) (t_set srcs) v < distance_set (Graph.digraph_abs (parents bfs_state')) (t_set srcs) v\<close>
+                      dv_eq dv'_le
+                by simp
+            qed
         next
           case v'_not_in_srcs: False
           have "?dSrcsG v = ?dSrcsG v' + 1"
@@ -1112,24 +1135,28 @@ proof(intro invar_props_intros, goal_cases)
         case 1
 
         moreover have "vwalk_bet (Graph.digraph_abs G) u p v"
-          by (metis \<open>invar_2 bfs_state'\<close> assms(8) bfs_state'_def invar_2_props vwalk_bet_subset)
+        proof \<^marker>\<open>provenance ai\<close> -
+          have "Graph.digraph_abs (parents bfs_state') \<subseteq> Graph.digraph_abs G"
+            using \<open>invar_2 bfs_state'\<close>
+            by (auto elim!: invar_2_props)
+          thus ?thesis
+            using assms(8)
+            by (auto simp: bfs_state'_def intro: vwalk_bet_subset)
+        qed
 
         ultimately have "length p - 1 > distance_set (Graph.digraph_abs G) (t_set srcs) v"
           using \<open>u \<in> t_set srcs\<close> 1
-          apply auto
-          by (metis One_nat_def order_neq_le_trans vwalk_bet_dist_set)
+          by (auto dest: vwalk_bet_dist_set[of "[G]\<^sub>g" u p v "[srcs]\<^sub>s"])
 
         hence "length p - 2 \<ge>  distance_set (Graph.digraph_abs G) (t_set srcs) v"
-          using \<open>length p > 1\<close>  
-          apply (auto simp: eval_nat_numeral)
-          by (metis leD leI Suc_diff_Suc Suc_ile_eq)
+          using \<open>length p > 1\<close> Suc_ile_eq[of "length p - Suc (Suc 0)" "distance_set [G]\<^sub>g [srcs]\<^sub>s v"]
+                Suc_diff_Suc[of "Suc 0" "length p"]
+          by (auto simp: eval_nat_numeral)
         moreover obtain p' v' where "p = p' @ [v', v]"
-          using \<open>length p > 1\<close>
-          apply (auto
-              simp: eval_nat_numeral Suc_le_length_iff Suc_le_eq[symmetric]
-              split: if_splits)
-          by (metis append.right_neutral append_butlast_last_cancel assms(8) length_Cons
-              length_butlast length_tl list.sel(3) list.size(3) nat.simps(3) vwalk_bet_def)
+          using \<open>length p > 1\<close> assms(8)
+          by(cases p rule: rev_cases3)
+            (auto  simp: eval_nat_numeral Suc_le_length_iff Suc_le_eq[symmetric] vwalk_bet_def
+                  split: if_splits)
         have "vwalk_bet (Graph.digraph_abs (parents bfs_state)) u (p' @ [v']) v'"
         proof(rule ccontr, goal_cases)
           case 1
@@ -1140,11 +1167,10 @@ proof(intro invar_props_intros, goal_cases)
           proof(elim vwalk_bet_not_vwalk_bet_elim_2[OF _ "1"], goal_cases)
             case 1
             then show ?case
-              by (metis \<open>distance_set (Graph.digraph_abs G) (t_set srcs) v \<le> enat (length p - 2)\<close> 
-                        \<open>p = p' @ [v', v]\<close> \<open>vwalk_bet (Graph.digraph_abs G) u p v\<close> assms(3)
-                        diff_is_0_eq distance_set_0 invar_2_def le_zero_eq length_append_singleton
-                        list.sel(3) not_less_eq_eq subset_eq v_not_visited vwalk_bet_endpoints(2) 
-                        vwalk_bet_vertex_decompE zero_enat_def)
+              using v_not_visited zero_enat_def \<open>p = p' @[v',v]\<close> not_less_eq_eq[of "2" "Suc (length p')"]
+                \<open>distance_set(Graph.digraph_abs G)(t_set srcs)v \<le> enat(length p - 2)\<close> 
+                \<open>vwalk_bet(Graph.digraph_abs G)u p v\<close> assms(3) distance_set_0[of v "[G]\<^sub>g" "[srcs]\<^sub>s"] 
+              by (auto elim!: invar_2_props vwalk_bet_vertex_decompE[of "[G]\<^sub>g" u "p' @ [v', v]" v p' v' "[v]"])
           next
             case (2 u'' v'')
             moreover hence "u'' \<notin> t_set (current bfs_state')"
@@ -1159,9 +1185,9 @@ proof(intro invar_props_intros, goal_cases)
               by (auto elim: invar_props_elims)
             hence "last (p @ [v']) = v''"
               using that \<open>vwalk_bet (Graph.digraph_abs (parents (BFS_upd1 bfs_state))) u (p' @ [v']) v'\<close>[simplified bfs_state'_def[symmetric]]
-              apply (auto dest: v_in_edge_in_vwalk elim!: vwalk_bet_props intro!: no_outgoing_last)
-               apply (metis "2"(2) last_snoc no_outgoing_last v_in_edge_in_vwalk(2))
-              by (metis "2"(2) last_snoc no_outgoing_last v_in_edge_in_vwalk(2))
+                    "2"(2) no_outgoing_last[of "[parents bfs_state']\<^sub>g" "p' @ [v']" v'']
+                    v_in_edge_in_vwalk(2)[of u'' v'' "p' @ [v']"]
+              by (auto dest: v_in_edge_in_vwalk elim!: vwalk_bet_props intro!: no_outgoing_last)
             hence "v' = v''"
               using that
               by auto
@@ -1345,9 +1371,15 @@ next
                  \<subseteq> (\<lambda>(x,y). {x,y} ) ` ({v. \<exists>y. lookup G v = Some y} \<times>
                                         (\<Union> {t_set N | v N. lookup G v = Some N}))"
     including Graph.adjmap.automation and Graph.vset.set.automation
-    apply (auto simp: Graph.digraph_abs_def Graph.neighbourhood_def image_def
-                split: option.splits)
-    by (metis Graph.graph_invE Graph.vset.set.set_isin graph_inv(1))
+    proof \<^marker>\<open>provenance ai\<close> -
+      have vset_inv_lookup: "\<And>v N. lookup G v = Some N \<Longrightarrow> vset_inv N"
+        using graph_inv(1) by (blast elim: Graph.graph_invE)
+      show ?thesis
+        using vset_inv_lookup
+        by (fastforce simp: Graph.digraph_abs_def Graph.neighbourhood_def image_def
+                             Graph.vset.set.set_isin
+                      split: option.splits)
+    qed
   moreover have "{uu. \<exists>v N. uu = t_set N \<and> lookup G v = Some N} = 
                    ((t_set o the o (lookup G)) ` {v | N v. lookup G v = Some N})"
     by (force simp: image_def)

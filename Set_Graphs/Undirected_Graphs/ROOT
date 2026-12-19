@@ -1,14 +1,14 @@
 session "Undirected_Set_Graphs" = "HOL-Eisbach" +
-  options [document = pdf, document_output = "output"]
 
   sessions
+    AI_Provenance
     "HOL-Data_Structures"
     "Directed_Set_Graphs"
 
   (*directories*)
   
   theories [document=false]
-    Misc
+    Undirected_Graphs_Misc
 
   theories
     Undirected_Set_Graphs
@@ -20,5 +20,5 @@ session "Undirected_Set_Graphs" = "HOL-Eisbach" +
     Pair_Graph_U_Specs
     Directed_Undirected
 
-  document_files
-    "root.tex"
+
+

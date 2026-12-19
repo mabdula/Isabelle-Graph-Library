@@ -2,6 +2,7 @@ session "Dinic" = "HOL-Library" +
   options [document = pdf, document_output = "output"]
 
 sessions
+  AI_Provenance
   Flow_Theory
   Graph_Algorithms_Dev
 
@@ -15,6 +16,8 @@ Compute_Blocking_Simple
 Compute_Blocking_Residual
 Dinic
 Dinic_Instantiation
+Residual_Buckets
+Unit_Flows_Impl
   
 
 document_files

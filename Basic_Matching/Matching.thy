@@ -1,11 +1,17 @@
-(*authors: Mohammad Abdulaziz, Thomas Ammer, Christoph Madlener*)
+(*
+  Author: Mohammad Abdulaziz
+  Author: Thomas Ammer
+  Author: Christoph Madlener
+*)
 section \<open>Basic Theory on Matchings\<close>
 
 theory Matching
   imports Alternating_Lists.Alternating_Lists
-          Directed_Set_Graphs.More_Lists
+          Data_Structures.More_Lists
           Undirected_Set_Graphs.Bipartite
 begin
+
+provenance human
 
 subsection \<open>Misc\<close>
 
@@ -25,8 +31,15 @@ lemma sym_diff_subset:
 lemma card_Int_Diff:
   assumes "finite s" "finite t" 
   shows "card (s - t) + card (s \<inter> t) = card s"
-  using assms
-  by (metis add.commute Int_Diff_Un Int_Diff_disjoint card_Un_disjoint finite_Diff finite_Int)
+proof \<^marker>\<open>provenance ai\<close> -
+    have fin1: "finite (s - t)" using assms(1) by simp
+    have fin2: "finite (s \<inter> t)" using assms(1) by simp
+    have disj: "(s - t) \<inter> (s \<inter> t) = {}" by auto
+    have union_eq: "(s - t) \<union> (s \<inter> t) = s" by auto
+    have "card ((s - t) \<union> (s \<inter> t)) = card (s - t) + card (s \<inter> t)"
+      by (rule card_Un_disjoint[OF fin1 fin2 disj])
+    with union_eq show ?thesis by simp
+  qed
 
 lemma card_symm_diff:
   assumes "finite s" "finite t" "card (t - s) = card (s \<inter> t)"
@@ -97,8 +110,6 @@ definition matching where
   "matching M \<longleftrightarrow> 
      (\<forall>e1 \<in> M. \<forall>e2 \<in> M. e1 \<noteq> e2 \<longrightarrow> e1 \<inter> e2 = {})"
 
-abbreviation "graph_matching G M \<equiv> matching M \<and> M \<subseteq> G"
-
 lemma matchingE:
   "matching M \<Longrightarrow> 
     ((\<And>e1 e2. \<lbrakk>e1 \<in> M; e2 \<in> M; e1 \<noteq> e2\<rbrakk> \<Longrightarrow> e1 \<inter> e2 = {}) \<Longrightarrow> P) \<Longrightarrow> P"
@@ -106,6 +117,25 @@ lemma matchingE:
 
 lemma matchingI:
   "(\<And>e1 e2. \<lbrakk>e1 \<in> M; e2 \<in> M; e1 \<noteq> e2\<rbrakk> \<Longrightarrow> e1 \<inter> e2 = {}) \<Longrightarrow> matching M"
+  by (auto simp: matching_def)
+
+lemma matchingD:
+  "\<lbrakk>matching M; e1 \<in> M; e2 \<in> M; e1 \<noteq> e2\<rbrakk> \<Longrightarrow> e1 \<inter> e2 = {}"
+  by (auto simp: matching_def)
+
+abbreviation "graph_matching G M \<equiv> matching M \<and> M \<subseteq> G"
+
+lemma graph_matchingE:
+  "graph_matching G M \<Longrightarrow> ( \<lbrakk>matching M; M \<subseteq> G\<rbrakk> \<Longrightarrow> P ) \<Longrightarrow> P"
+and graph_matchingI:
+  "\<lbrakk>matching M; M \<subseteq> G\<rbrakk> \<Longrightarrow> graph_matching G M"
+and graph_matchingD:
+  "graph_matching G M \<Longrightarrow> matching M"
+  "graph_matching G M \<Longrightarrow> M \<subseteq> G"
+  by auto
+
+lemma matching_revD:
+  "\<lbrakk>matching M; e1 \<in> M; e2 \<in> M; e1 \<inter> e2 \<noteq> {}\<rbrakk> \<Longrightarrow> e1 = e2"
   by (auto simp: matching_def)
 
 lemma matching_def2:
@@ -122,6 +152,14 @@ lemma doubleton_in_matching:
         "{v2 ,v1} \<in> M \<Longrightarrow> {v3, v1} \<in> M \<Longrightarrow> v2 = v3"
   using assms
   by (fastforce simp: doubleton_eq_iff matching_def2 Vs_def)+
+
+lemma matching_edges_not_eqD:
+  assumes "matching M" "{x1,x2}\<in> M" "{y1,y2}\<in> M" "{x1,x2}\<noteq>{y1,y2}"
+  shows "x1 \<noteq> y1" "x2 \<noteq> y1" "x1 \<noteq> y2" "x2 \<noteq> y2"
+  by (metis assms(1,2,3,4) doubleton_eq_iff doubleton_in_matching)+
+
+lemma matching_singleton: "matching {e}"
+  by(auto intro: matchingI)
 
 lemma degree_matching_in_M:
   assumes "matching M" "v \<in> Vs M"
@@ -195,8 +233,22 @@ lemma matching_graph_mono: "\<lbrakk>graph_matching G M; G \<subseteq> G'\<rbrak
   by(auto simp add: matching_def)
 
 lemma the_match: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> (THE u. {u,v} \<in> M) = u"
-  by (auto intro!: the_equality)
-     (metis doubleton_eq_iff insertI1 matching_unique_match)
+proof \<^marker>\<open>provenance ai\<close> -
+  assume match: "matching M" and edge: "{u,v} \<in> M"
+  show "(THE u. {u,v} \<in> M) = u"
+  proof (rule the_equality)
+    show "{u,v} \<in> M" using edge .
+  next
+    fix u'
+    assume h: "{u',v} \<in> M"
+    have v1: "v \<in> {u',v}" by simp
+    have v2: "v \<in> {u,v}" by simp
+    have eq: "{u',v} = {u,v}"
+      by (rule matching_unique_match[OF match v1 v2 h edge])
+    from eq show "u' = u"
+      by (auto simp: doubleton_eq_iff)
+  qed
+qed
 
 lemma the_match': "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> (THE v. {u,v} \<in> M) = v"
   by (auto dest: the_match edge_commute)
@@ -220,6 +272,17 @@ lemma (in graph_abs) matching_card_vs:
   shows "2 * card G = card (Vs G)"
   using assms graph
   by (auto simp: Vs_def card_2_iff card_partition finite_E dblton_graph_def matching_def)
+
+lemma matching_vertices_double_size:
+  assumes "graph_invar M"
+  assumes "matching M"
+  shows "2 * (card M) = card (Vs M)"
+  by (simp add: assms(1,2) graph_abs.intro graph_abs.matching_card_vs)
+
+lemma even_number_of_matching_verts:
+  "\<lbrakk>matching M; dblton_graph M\<rbrakk> \<Longrightarrow> even ( card (Vs M))"
+  using  dvd_def[of "2" "2 * card M"] matching_vertices_double_size[of M]
+  by fastforce
 
 lemma matching_vertex_disj_union:
   assumes "matching M" "matching M'" "Vs M \<inter> Vs M' = {}"
@@ -263,6 +326,21 @@ proof(rule matchingI, goal_cases)
     using 1 by fast
 qed
 
+lemma matching_image_rev:
+  assumes "matching ((image f) ` M)" "inj_on f (Vs M)"
+  shows "matching M"
+proof(rule matchingI, rule ccontr, goal_cases)
+  case (1 e1 e2)
+  hence f: "f ` e1 \<inter> f ` e2 \<noteq> {}" "f ` e1 \<in> (image f) ` M" "f ` e2 \<in> (image f) ` M"
+        "f ` e1 \<noteq> f ` e2"
+    using "1"(1,2,3) assms(2) Vs_def[of M] Union_upper[of e2 M]
+      Union_upper[of e1 M] inj_on_image_eq_iff[of f "Vs M" e1 e2]
+    by auto
+  have "f ` e1 \<inter> f ` e2 = {}"
+    by (rule matching_def[THEN iffD1, OF assms(1), rule_format, OF f(2,3,4)])
+  thus ?case using f(1) by simp
+qed
+
 lemma matching_image:
   assumes "matching M" "inj_on f (Vs M)"
   shows   "matching ((image f) ` M)"
@@ -290,31 +368,237 @@ proof(rule matchingI, rule ccontr, goal_cases)
     using e1'_inter_e2'_empty x1(1) x2(1) by blast
 qed
 
+lemma matching_image_iff:
+  assumes "inj_on f (Vs M)"
+  shows   "matching ((image f) ` M) \<longleftrightarrow> matching M"
+  using assms matching_image matching_image_rev by blast
+
+lemma graph_matching_image:
+  assumes "graph_matching G M" "inj_on f (Vs M)"
+  shows   "graph_matching ((image f) ` G) ((image f) ` M)"
+  using assms
+  by(auto intro!: graph_matchingI simp add: matching_image)
+
+lemma graph_matching_image_rev:
+  assumes  "graph_matching ((image f) ` G) ((image f) ` M)"  "inj_on f (Vs (G \<union> M))"
+  shows  "graph_matching G M"
+proof-
+  have  "inj_on f (Vs G)"  "inj_on f (Vs M)"
+    using assms(2) by(auto simp add: inj_on_Un vs_union)
+  thus ?thesis
+    using assms
+    by(auto intro!: graph_matchingI matching_image_rev[of f M] simp add: inj_on_lifted_graph_subset)
+qed
+
+lemma graph_matching_image_iff:
+  assumes  "inj_on f (Vs (G \<union> M))"
+  shows  "graph_matching ((image f) ` G) ((image f) ` M) \<longleftrightarrow> graph_matching G M"
+  using assms  Vs_subset[of M M] Vs_subset[of M "G \<union> M"]
+    inj_on_subset matching_image_iff[of f M] inj_on_lifted_graph_subset[of f G M] 
+  by force
+
+lemma graph_matching_union:
+ assumes "graph_matching G M"  "graph_matching G M'"
+         "Vs M \<inter> Vs M' = {}"
+   shows "graph_matching G (M \<union> M')"
+  using matching_vertex_disj_union assms by auto
+
+lemma graph_matching_remove:
+  "\<lbrakk>graph_matching G M; M \<inter> Del = {}\<rbrakk> \<Longrightarrow> graph_matching (G - Del) M" 
+  by blast
+
+lemma remove_matching_edges_Vs:
+  assumes "matching M" "M' \<subseteq> M"
+  shows "Vs (M - M') = Vs M - Vs M'"
+  using  assms(1,2)
+  by(intro remove_disjoint_edges_equality)
+    (auto simp add: Vs_def dest: matching_unique_match)
+
+lemma remove_matching_edge_Vs:
+  assumes "matching M" "e \<in> M"
+  shows "Vs (M - {e}) = Vs M - e"
+  using  assms(1,2)
+  by(subst remove_matching_edges_Vs)
+    (auto simp add: Vs_def dest: matching_unique_match)
+
 lemma matching_remove_vertices:
   "matching M \<Longrightarrow> matching (M \<setminus> X)"
   using remove_vertices_subgraph
   by (auto intro: matching_subgraph)
 
-lemma remove_edge_matching: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> M \<setminus> {u,v} = M - {{u,v}}"
+lemma remove_edge_matching:
+  assumes "matching M" and "{u,v} \<in> M"
+  shows "M \<setminus> {u,v} = M - {{u,v}}"
   unfolding remove_vertices_graph_def
-  by auto (metis empty_iff insert_iff matching_unique_match)+
+proof \<^marker>\<open>provenance ai\<close> (rule set_eqI)
+  fix e
+  show "e \<in> {e \<in> M. e \<inter> {u, v} = {}} \<longleftrightarrow> e \<in> M - {{u, v}}"
+  proof
+    assume "e \<in> {e \<in> M. e \<inter> {u, v} = {}}"
+    then show "e \<in> M - {{u, v}}" by auto
+  next
+    assume "e \<in> M - {{u, v}}"
+    then have eM: "e \<in> M" and ne: "e \<noteq> {u, v}" by auto
+    have "e \<inter> {u, v} = {}"
+    proof (rule ccontr)
+      assume "e \<inter> {u, v} \<noteq> {}"
+      then obtain x where xe: "x \<in> e" and xuv: "x \<in> {u, v}" by blast
+      have "e = {u, v}"
+        by (rule matching_unique_match[OF assms(1) xe xuv eM assms(2)])
+      with ne show False by simp
+    qed
+    with eM show "e \<in> {e \<in> M. e \<inter> {u, v} = {}}" by simp
+  qed
+qed
 
-lemma remove_vertex_matching: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> M \<setminus> {u} = M - {{u,v}}"
+lemma remove_vertex_matching:
+  assumes "matching M" and "{u,v} \<in> M"
+  shows "M \<setminus> {u} = M - {{u,v}}"
   unfolding remove_vertices_graph_def
-  by auto (metis empty_iff insert_iff matching_unique_match)+
+proof \<^marker>\<open>provenance ai\<close> (rule set_eqI)
+  fix e
+  show "e \<in> {e \<in> M. e \<inter> {u} = {}} \<longleftrightarrow> e \<in> M - {{u, v}}"
+  proof
+    assume "e \<in> {e \<in> M. e \<inter> {u} = {}}"
+    then show "e \<in> M - {{u, v}}"
+      by auto
+  next
+    assume "e \<in> M - {{u, v}}"
+    then have eM: "e \<in> M" and ene: "e \<noteq> {u, v}"
+      by blast+
+    have not_u: "u \<notin> e"
+    proof
+      assume ue: "u \<in> e"
+      have "u \<in> {u, v}" by simp
+      then have "e = {u, v}"
+        using matching_unique_match[OF assms(1) ue _ eM assms(2)] by blast
+      with ene show False by simp
+    qed
+    show "e \<in> {e \<in> M. e \<inter> {u} = {}}"
+      using eM not_u by simp
+  qed
+qed
 
-lemma remove_vertex_matching': "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> M \<setminus> {v} = M - {{u,v}}"
+lemma remove_vertex_matching':
+  assumes "matching M" and "{u,v} \<in> M"
+  shows "M \<setminus> {v} = M - {{u,v}}"
   unfolding remove_vertices_graph_def
-  by auto (metis empty_iff insert_iff matching_unique_match)+
+proof \<^marker>\<open>provenance ai\<close> (intro set_eqI iffI)
+  fix e
+  assume lhs: "e \<in> {e \<in> M. e \<inter> {v} = {}}"
+  then have eM: "e \<in> M" and ev: "v \<notin> e"
+    by auto
+  show "e \<in> M - {{u,v}}"
+  proof -
+    have "e \<noteq> {u,v}"
+    proof
+      assume "e = {u,v}"
+      then have "v \<in> e" by simp
+      with ev show False by simp
+    qed
+    then show ?thesis
+      using eM by simp
+  qed
+next
+  fix e
+  assume rhs: "e \<in> M - {{u,v}}"
+  then have eM: "e \<in> M" and ene: "e \<noteq> {u,v}"
+    by simp_all
+  have vnotine: "v \<notin> e"
+  proof (rule ccontr)
+    assume "\<not> v \<notin> e"
+    then have ve: "v \<in> e" by simp
+    then have "e = {u,v}"
+    proof -
+      have "v \<in> {u,v}" by simp
+      then show ?thesis
+        using matching_unique_match[OF assms(1) ve _ eM assms(2)]
+        by blast
+    qed
+    then show False using ene by simp
+  qed
+  show "e \<in> {e \<in> M. e \<inter> {v} = {}}"
+    using eM vnotine by simp
+qed
 
 lemma remove_edge_matching_vs: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M \<setminus> {u,v}) = Vs M - {u,v}"
-  by (auto simp add: remove_edge_matching Vs_def) (metis empty_iff insert_iff matching_unique_match)+
+proof \<^marker>\<open>provenance ai\<close> -
+  assume matching: "matching M" and edge_in: "{u,v} \<in> M"
+  show "Vs (M \<setminus> {u,v}) = Vs M - {u,v}"
+  proof (rule equalityI)
+    show "Vs (M \<setminus> {u,v}) \<subseteq> Vs M - {u,v}"
+    proof (rule subsetI)
+      fix x
+      assume "x \<in> Vs (M \<setminus> {u,v})"
+      then have "x \<in> \<Union>(M \<setminus> {u,v})" by (simp add: Vs_def)
+      then have "\<exists>e. e \<in> M \<setminus> {u,v} \<and> x \<in> e" by blast
+      then obtain e where e_rem: "e \<in> M \<setminus> {u,v}" and x_in_e: "x \<in> e" by blast
+      from e_rem have e_mem: "e \<in> M"
+        unfolding remove_vertices_graph_def by simp
+      have x_in_Vs: "x \<in> Vs M"
+        using e_mem x_in_e by (auto simp: Vs_def)
+      have x_not_uv: "x \<notin> {u,v}"
+      proof
+        assume "x \<in> {u,v}"
+        with x_in_e have "x \<in> e \<inter> {u,v}" by auto
+        then have "e \<inter> {u,v} \<noteq> {}"
+        by blast
+        moreover from e_rem have "e \<inter> {u,v} = {}"
+          unfolding remove_vertices_graph_def by simp
+        ultimately show False by simp
+      qed
+      with x_in_Vs show "x \<in> Vs M - {u,v}" by simp
+    qed
+    show "Vs M - {u,v} \<subseteq> Vs (M \<setminus> {u,v})"
+    proof (rule subsetI)
+      fix x
+      assume "x \<in> Vs M - {u,v}"
+      then have x_in_Vs: "x \<in> Vs M" and x_not_uv: "x \<notin> {u,v}" by simp_all
+      from x_in_Vs have "x \<in> \<Union> M" by (simp add: Vs_def)
+      then have "\<exists>e. e \<in> M \<and> x \<in> e" by blast
+      then obtain e where e_mem: "e \<in> M" and x_in_e: "x \<in> e" by blast
+      have e_ne: "e \<noteq> {u,v}"
+        using x_in_e x_not_uv by blast
+      have e_disjoint: "e \<inter> {u,v} = {}"
+      proof (rule ccontr)
+        assume "e \<inter> {u,v} \<noteq> {}"
+        then obtain z where z_in_e: "z \<in> e" and z_in_uv: "z \<in> {u,v}" by blast
+        have "e = {u,v}"
+          by (rule matching_unique_match[OF matching z_in_e z_in_uv e_mem edge_in])
+        with e_ne show False by simp
+      qed
+      have e_rem: "e \<in> M \<setminus> {u,v}"
+        unfolding remove_vertices_graph_def
+        using e_mem e_disjoint by simp
+      show "x \<in> Vs (M \<setminus> {u,v})"
+        using e_rem x_in_e by (auto simp: Vs_def)
+    qed
+  qed
+qed
 
 lemma remove_vertex_matching_vs: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M \<setminus> {u}) = Vs M - {u,v}"
-  by (metis remove_edge_matching remove_edge_matching_vs remove_vertex_matching)
+proof \<^marker>\<open>provenance ai\<close> -
+  assume matching: "matching M" and edge_in: "{u,v} \<in> M"
+  have vertex_eq: "M \<setminus> {u} = M - {{u,v}}"
+    using matching edge_in by (rule remove_vertex_matching)
+  have vs_eq: "Vs (M - {{u,v}}) = Vs M - {u,v}"
+    using matching edge_in
+    by (simp only: remove_edge_matching[OF matching edge_in, symmetric] remove_edge_matching_vs[OF matching edge_in])
+  show ?thesis
+    by (simp only: vertex_eq vs_eq)
+qed
 
 lemma remove_vertex_matching_vs': "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M \<setminus> {v}) = Vs M - {u,v}"
-  by (metis remove_edge_matching remove_edge_matching_vs remove_vertex_matching')
+proof \<^marker>\<open>provenance ai\<close> -
+  assume matching: "matching M" and edge_in: "{u,v} \<in> M"
+  have vertex_eq: "M \<setminus> {v} = M - {{u,v}}"
+    using matching edge_in by (rule remove_vertex_matching')
+  have vs_eq: "Vs (M - {{u,v}}) = Vs M - {u,v}"
+    using matching edge_in
+    by (simp only: remove_edge_matching[OF matching edge_in, symmetric] remove_edge_matching_vs[OF matching edge_in])
+  show ?thesis
+    by (simp only: vertex_eq vs_eq)
+qed
 
 definition one_sided_matching :: "'a graph \<Rightarrow> 'a graph \<Rightarrow> 'a set \<Rightarrow> bool" where
   "one_sided_matching G M A = ( M \<subseteq> G \<and> (\<forall>a\<in>A. card {e\<in>M. a \<in> e} \<le> 1))"
@@ -391,16 +675,77 @@ lemma neighbours_of_Vs_in_matching_singl:
   assumes "graph_invar G"
   shows "\<exists> v. (neighbours_of_Vs M {x}) = {v}"
 proof -
-  have "\<exists>!e. e \<in> M \<and> x \<in> e"  using matching_def2 assms(2) assms(1)  by metis
+  have "\<exists>!e. e \<in> M \<and> x \<in> e"
+    using assms(1) assms(2) by \<^marker>\<open>provenance ai\<close> (fastforce simp: matching_def2)
   then obtain e where e: " e \<in> M \<and> x \<in> e" by auto
   then have x_one_edge:"\<forall> e' \<in> M. e' \<noteq> e \<longrightarrow> x \<notin> e'" 
     using \<open>\<exists>!e. e \<in> M \<and> x \<in> e\<close> by blast
   have "\<exists>v. (\<exists> e\<in>M. x \<in> e \<and> v\<in>e \<and> x \<noteq> v)"
-    by (metis assms(3) assms(4) dblton_graphE dblton_graph_subset e insertCI)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have eG: "e \<in> G"
+      using e assms(3) by blast
+    have dblton_G: "dblton_graph G"
+      using assms(4) graph_invar_dblton by blast
+    have "\<exists>u w. e = {u, w} \<and> u \<noteq> w"
+      using dblton_G eG by (blast elim: dblton_graphE)
+    then obtain u w where uw: "e = {u, w}" "u \<noteq> w" by blast
+    have "x = u \<or> x = w"
+      using e uw(1) by fastforce
+    then show ?thesis
+    proof
+      assume xu: "x = u"
+      show ?thesis
+      proof (intro exI[of _ w] bexI[of _ e])
+        show "x \<in> e \<and> w \<in> e \<and> x \<noteq> w"
+          using e uw xu by auto
+        show "e \<in> M"
+          using e by blast
+      qed
+    next
+      assume xw: "x = w"
+      show ?thesis
+      proof (intro exI[of _ u] bexI[of _ e])
+        show "x \<in> e \<and> u \<in> e \<and> x \<noteq> u"
+          using e uw xw by auto
+        show "e \<in> M"
+          using e by blast
+      qed
+    qed
+  qed
   then obtain v where "(\<exists> e\<in>M. x\<in> e \<and> v \<in> e \<and> x \<noteq> v)" by auto
   have "\<forall>v'. (\<exists> e\<in>M. x\<in> e \<and> v'\<in>e \<and> x \<noteq> v') \<longrightarrow> v = v'"
-    by (metis \<open>\<exists>e\<in>M. x \<in> e \<and> v \<in> e \<and> x \<noteq> v\<close> assms(3) assms(4) dblton_graphE dblton_graph_subset
-              insertE singletonD x_one_edge) 
+  proof \<^marker>\<open>provenance ai\<close> (rule allI, rule impI)
+    fix v'
+    assume "\<exists> e'\<in>M. x\<in> e' \<and> v'\<in>e' \<and> x \<noteq> v'"
+    then obtain e' where e'_props: "e' \<in> M" "x \<in> e'" "v' \<in> e'" "x \<noteq> v'"
+      by auto
+    have e'_eq: "e' = e"
+      using e'_props(1) e'_props(2) x_one_edge e by blast
+    hence v'_in_e: "v' \<in> e"
+      using e'_props(3) by simp
+    have e_in_G: "e \<in> G"
+      using e assms(3) by blast
+    have dbl: "dblton_graph G"
+      using assms(4) graph_invar_dblton by blast
+    obtain a b where ab: "e = {a, b}" "a \<noteq> b"
+      using e_in_G dbl by (blast elim: dblton_graphE)
+    have x_in: "x \<in> {a, b}"
+      using e ab(1) by simp
+    have v_in_e: "v \<in> e"
+    proof -
+      from \<open>\<exists>e\<in>M. x \<in> e \<and> v \<in> e \<and> x \<noteq> v\<close> obtain e0 where "e0 \<in> M" "x \<in> e0" "v \<in> e0" by blast
+      with x_one_edge e have "e0 = e" by blast
+      then show ?thesis using \<open>v \<in> e0\<close> by simp
+    qed
+    then have v_in: "v \<in> {a, b}"
+      using ab(1) by simp
+    have v'_in: "v' \<in> {a, b}"
+      using v'_in_e ab(1) by simp
+    have xv: "x \<noteq> v"
+      using \<open>\<exists>e\<in>M. x \<in> e \<and> v \<in> e \<and> x \<noteq> v\<close> by blast
+    show "v = v'"
+      using x_in v_in v'_in ab(2) xv e'_props(4) by auto
+  qed
   then have "\<exists>!v. \<exists>e\<in>M. x \<in> e \<and> v \<in> e \<and> x \<noteq> v" 
     using \<open>\<exists>e\<in>M. x \<in> e \<and> v \<in> e \<and> x \<noteq> v\<close> by blast
   then show ?thesis unfolding neighbours_of_Vs_def 
@@ -416,7 +761,18 @@ proof(rule ccontr)
   assume "\<not> y \<notin> neighbours_of_Vs M X"
   then show False 
     unfolding neighbours_of_Vs_def 
-    by (smt (verit) assms insert_iff matching_unique_match mem_Collect_eq singleton_iff)
+  proof \<^marker>\<open>provenance ai\<close> -
+    from \<open>\<not> y \<notin> neighbours_of_Vs M X\<close>[unfolded neighbours_of_Vs_def]
+    obtain u e where hu_X: "u \<in> X" and he_M: "e \<in> M"
+      and hu_ne_y: "u \<noteq> y" and hu_e: "u \<in> e" and hy_e: "y \<in> e"
+      by blast
+    have edge_eq: "e = {x, y}"
+      using matching_unique_match[where v=y, OF assms(1) hy_e _ he_M assms(2)] by simp
+    then have "u \<in> {x, y}" using hu_e by simp
+    then have "u = x \<or> u = y" by (simp add: doubleton_eq_iff)
+    with hu_ne_y have "u = x" by blast
+    then show False using hu_X assms(3) by simp
+  qed
 qed
 
 lemma card_ther_vertex:
@@ -443,13 +799,27 @@ proof -
       unfolding neighbours_of_Vs_def by auto
     then have "e = {x, v}" 
       using assms(1) assms(3) by fastforce
-    then have "v \<notin> neighbours_of_Vs M F" 
-      by (metis assms(2) e insert.hyps(2) vertex_not_in_source_then_not_neighbours_of_Vs)
+    then have "v \<notin> neighbours_of_Vs M F"
+    proof \<^marker>\<open>provenance ai\<close> -
+      have "{x, v} \<in> M" using e \<open>e = {x, v}\<close> by simp
+      then show ?thesis
+        using assms(2) insert.hyps(2)
+        by (meson vertex_not_in_source_then_not_neighbours_of_Vs)
+    qed
     then have  "neighbours_of_Vs M {x} \<inter> neighbours_of_Vs M F = {}" 
       by (simp add: v)
     then have card_sum_u: "card (neighbours_of_Vs M {x}) + card( neighbours_of_Vs M F) = 
                   card (neighbours_of_Vs M {x} \<union> neighbours_of_Vs M F)"
-      by (metis finite_neighbours_of_Vs assms(1) assms(3) card_Un_disjoint)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have fin1: "finite (neighbours_of_Vs M {x})"
+        using finite_neighbours_of_Vs assms(1) assms(3) by blast
+      have fin2: "finite (neighbours_of_Vs M F)"
+        using finite_neighbours_of_Vs assms(1) assms(3) by blast
+      show ?thesis
+        using card_Un_disjoint[OF fin1 fin2
+                \<open>neighbours_of_Vs M {x} \<inter> neighbours_of_Vs M F = {}\<close>]
+        by linarith
+    qed
     have " neighbours_of_Vs M (insert x F) = neighbours_of_Vs M F \<union> neighbours_of_Vs M {x}"
       by (meson neighbours_of_Vs_insert)
     then have 3: "card (neighbours_of_Vs M (insert x F)) = card (neighbours_of_Vs M F) + 1"
@@ -457,9 +827,99 @@ proof -
     have "card (insert x F) = card F + 1"
       by (simp add: insert.hyps(1) insert.hyps(2)) 
     then show  "card (insert x F) = card (neighbours_of_Vs M (insert x F))" using 3
-      by (metis insert.hyps(3) insert.prems insert_subset)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have hF: "F \<subseteq> Vs M"
+        using insert.prems insert_subset by blast
+      have hcardF: "card F = card (neighbours_of_Vs M F)"
+        using insert.hyps(3) hF by blast
+      show ?thesis
+        using \<open>card (insert x F) = card F + 1\<close> hcardF 3 by linarith
+    qed
   qed
 qed
+
+lemma unmatcheds_in_set_delta_card:
+  assumes "matching M" "X \<subseteq> Vs M" "finite (Vs M)" "dblton_graph M"
+  shows "card (X - Vs {uu \<in> M. uu \<subseteq> X}) = card (Delta M X)"
+proof(rule  iffD1[OF bij_betw_iff_card], goal_cases)
+  case 1
+  then show ?case 
+    using assms(2)
+    by(intro rev_finite_subset[OF assms(3)]) auto
+next
+  case 2
+  then show ?case 
+    by (simp add: Delta_finite assms(3) finite_Vs_then_finite)
+next
+  case 3
+  define f where "f =(\<lambda> x. SOME e. e \<in> M \<and> x \<in> e)"
+  show ?case
+  proof(rule exI[of _ f], unfold bij_betw_def, rule, goal_cases)
+    case 1
+    then show ?case 
+    proof(rule inj_onI, goal_cases)
+      case (1 x y)
+      have hlp:"\<exists> e. e \<in> M \<and> x \<in> e"
+        using 1(1) assms(2) vs_member[of x M] subsetD[of X "Vs M" x]
+        by force
+      have fx_prop: "f x \<in> M" "x \<in> f x"
+        using someI_ex[OF hlp] by(auto simp add: f_def)
+      have hlp:"\<exists> e. e \<in> M \<and> y \<in> e"
+        by (meson "1"(2) Diff_iff assms(2) subsetD vs_member)
+      have fy_prop:"f y \<in> M" "y \<in> f y"
+        using someI_ex[OF hlp] by(auto simp add: f_def)
+      obtain a b where ab: "f x = {a, b}"
+        using assms(4) fx_prop(1) by auto
+      hence "a \<in> X \<and> b \<notin> X \<or> a \<notin> X \<and> b \<in> X" 
+        using 1(1,2) fx_prop(1,2) by (auto simp add: vs_member)
+      then show ?case 
+        using fy_prop fx_prop  "1"(1,2,3)by(auto simp add: ab)
+    qed
+  next
+    case 2
+    then show ?case 
+    proof(rule, all \<open>rule\<close>, goal_cases)
+      case (1 e)
+      then obtain x where x: "x \<in> X" "x \<notin> Vs {uu \<in> M. uu \<subseteq> X}" "e = f x" by auto
+      hence ex: "\<exists> e. e \<in> M \<and> x \<in> e" 
+        using assms(2) in_mono[of X "Vs M" x] vs_transport[of x M "{R \<in> M. R \<subseteq> X}"] 
+        by auto
+      have "e \<in> M" "x \<in> e" 
+        using  x(3)  someI_ex[OF ex] by(auto simp add: f_def)
+      moreover obtain a b where "e = {a, b}"
+        using assms(4) calculation(1) by auto
+      ultimately show ?case 
+         using x(1,2) by(auto simp add: Delta_def insert_commute)
+    next
+      case (2 e)
+      then obtain x y where xy: "x \<in> X" "y \<notin> X" "{x, y} \<in> M" "e = {x, y}"
+        by (auto simp add: Delta_def)
+      hence "x \<in> X - Vs {uu \<in> M. uu \<subseteq> X}" 
+        using assms(1) by (auto simp add: vs_member dest: matching_unique_match)
+      moreover have "f x \<in> M" "x \<in> f x"
+        using someI[of "\<lambda> e. e \<in> M \<and> x \<in> e" "{x, y}"] xy
+        by(auto simp add: f_def)
+      moreover hence "f x = {x, y}" 
+        using assms(1) xy(3) disjoint_insert(1)[of "f x" x "{y}"] matchingD[of M "f x" "{x, y}"]
+        by auto
+      ultimately show ?case
+        using xy by auto
+    qed
+  qed
+qed
+
+lemma graph_matching_inter_Vs:
+  "graph_matching G M \<Longrightarrow> graph_matching (G\<lbrakk>X\<rbrakk>) (M\<lbrakk>X\<rbrakk>)"
+  using graph_inter_Vs_subset graph_inter_subset[of M G]
+  by (auto intro!:  matching_subgraph[of M])
+
+lemma matched_vertex_not_in_Vs_of_graph_inter_Vs:
+  assumes "matching M" "e \<in> M" "x \<in> e" "\<not> e \<subseteq> X"
+  shows "x \<notin> Vs (M\<lbrakk>X\<rbrakk>)"
+  using assms
+  by (auto elim!: in_graph_inter_VsE 
+      simp add: vs_member 
+      dest: matching_unique_match)
 
 subsection \<open>Augmenting and Alternating Paths\<close>
 
@@ -705,6 +1165,21 @@ qed
 abbreviation "alt_path M p \<equiv> alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M) (edges_of_path p)"
 abbreviation "rev_alt_path M p \<equiv> alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) (edges_of_path p)"
 
+lemma alt_path_prefix: "alt_path M (p@q) \<Longrightarrow> alt_path M p"
+  by(cases p)
+    (auto dest: alt_list_append_1 
+      simp add: alt_list_empty edges_of_path_append_3[of "_ # _", simplified append.append_Cons])
+
+lemma alt_path_tl_rev_alt_path:
+ "alt_path M p \<Longrightarrow> rev_alt_path M (tl p)"
+  by(cases p rule: list_cases4)
+    (auto intro!: alt_list_tl alt_list.intros simp add: alt_list_step)
+
+lemma rev_alt_path_tl_alt_path:
+ "rev_alt_path M p \<Longrightarrow> alt_path M (tl p)"
+  by(cases p rule: list_cases4)
+    (auto intro!: alt_list_tl alt_list.intros simp add: alt_list_step)
+
 lemma matching_augmenting_path_rev:
   assumes "matching_augmenting_path M p"
   shows "matching_augmenting_path M (rev p)"
@@ -721,13 +1196,26 @@ proof-
     by(auto simp: matching_augmenting_path_def split: if_splits)
 qed
 
+lemma matching_augmenting_path_rev_iff:
+ "matching_augmenting_path M (rev p) \<longleftrightarrow> matching_augmenting_path M p"
+  using matching_augmenting_path_rev by force
+
 lemma aug_paths_are_even:
   assumes "matching_augmenting_path M p"
   shows "even (length p)"
   using assms
   unfolding matching_augmenting_path_def
-  by (metis assms edges_of_path_length' even_add length_greater_0_conv
-            matching_augmenting_path_odd_length odd_one odd_pos)
+proof \<^marker>\<open>provenance ai\<close> -
+  have len_ge_2: "length p \<ge> 2" using assms unfolding matching_augmenting_path_def by auto
+  hence ne: "p \<noteq> []" by auto
+  have odd_edges: "odd (length (edges_of_path p))"
+    using assms matching_augmenting_path_odd_length by blast
+  have len_eq: "length p = length (edges_of_path p) + 1"
+    using ne edges_of_path_length' by simp
+  show ?thesis
+    using len_eq odd_edges
+    by (simp add: even_add)
+qed
 
 lemma odd_alt_path_rev:
   assumes odd_lens: "odd (length p1)" "length p1 \<ge> 2" and alt_paths: "alt_path (-M) p1"
@@ -1015,7 +1503,7 @@ proof-
     by(cases p rule: list_cases3) auto
 qed
 
-lemma verts_of_even_eges:
+lemma verts_of_even_edges:
       "Vs {edges_of_path p ! i | i. i < length p - 1 \<and> even i} = 
        (if even (length p) then set p else set (butlast p))" (is ?ths1)
   and verts_of_odd_edges:
@@ -1296,6 +1784,539 @@ proof(rule, all \<open>rule\<close>, goal_cases)
   qed
 qed
 
+lemma matching_edge_rev_alt_path_cases:
+  assumes preconds: "rev_alt_path M p" "e \<in> M" "dblton_graph M" "matching M"
+    and cases: 
+    "\<And>  u v i. \<lbrakk>p \<noteq>[]; even i; i < length p -1; edges_of_path p ! i = e;
+                       p ! i = u; p ! (i+1) = v; e = {u, v}\<rbrakk> \<Longrightarrow> P "
+    "\<And> u v. \<lbrakk>p \<noteq>[];u = last p; v \<notin> set p; odd (length p); e = {u, v}\<rbrakk> \<Longrightarrow> P "
+    "e \<inter> set p = {} \<Longrightarrow> P"
+  shows P
+proof(cases "e \<inter> set p = {}")
+  case True
+  then show ?thesis 
+    using cases(3) by simp
+next
+  case False
+  then obtain u where u: "u \<in> set p" "u \<in> e" by auto
+  then obtain v where v: "e = {u, v}" "u \<noteq> v"
+    using dblton_graphE preconds(2,3) by blast
+  have p_not_Nil:"p \<noteq> Nil"
+    using u(1) by force
+  have ?thesis
+    if asm:  "v \<notin> set p"
+  proof-
+    have u_last:"u = last p"
+    proof(rule ccontr, goal_cases)
+      case 1
+      then obtain p1 p2 where "p = p1@[u]@p2" "p2 \<noteq> []"
+        using u(1) last_snoc[of _ u] single_in_append[of u] split_list[of u p] by force
+      hence u_p_index: "p!length p1 = u" "length p1 < length p" by auto
+      have "e \<in> set (edges_of_path p)"
+      proof(cases "even (length p1)")
+        case True
+        have index_less:"length p1 + 1 < length p" 
+          using "1" Suc_eq_plus1[of "length p1"] Suc_lessI[of "length p1" "length p"]
+            last_conv_nth[OF p_not_Nil]
+            u_p_index(1,2) diff_Suc_1'[of "length p1"]
+          by fastforce
+        hence "edges_of_path p ! length p1 = {p! length p1, p!(length p1+1)}"
+          by (simp add: edges_of_path_index)
+        moreover hence "{p! length p1, p!(length p1+1)} \<in> M" 
+          using True index_less add_less_cancel_right alternating_list_even_index[OF preconds(1)]
+            edges_of_path_length'[OF p_not_Nil]
+          by force
+        moreover hence "{p! length p1, p!(length p1+1)} = e"
+          using  doubleton_in_matching(1)[OF preconds(4)] preconds(2) u_p_index(1) v(1)
+          by auto
+        ultimately show ?thesis 
+          using  doubleton_eq_iff index_less nth_mem[of "length p1 + 1"]
+            that u_p_index(1) v(1)
+          by (auto simp add: doubleton_eq_iff)
+      next
+        case False
+        hence index_gtr_0:"length p1 > 0" by auto
+        hence "edges_of_path p ! (length p1 - 1) = {p! (length p1 - 1), p! length p1}"
+          by (simp add: edges_of_path_index u_p_index(2))
+        moreover hence "{p! (length p1 - 1), p! length p1} \<in> M" 
+          using False u_p_index(2) Suc_pred'[OF index_gtr_0] edges_of_path_length'[OF p_not_Nil]
+            Suc_eq_plus1[of "length (edges_of_path p)"]
+            Suc_less_eq[of "length p1 - 1" "length (edges_of_path p)"] even_Suc[of "length p1 - 1"]
+            alternating_list_even_index[OF preconds(1),of "length p1 - 1"] 
+          by argo
+        moreover hence "{p! (length p1 - 1), p! length p1} = e"
+          using  doubleton_in_matching(1)[OF preconds(4)] preconds(2) u_p_index(1) v(1)
+          by (auto simp add: insert_commute)
+        ultimately show ?thesis 
+          using  less_imp_diff_less nth_mem that u_p_index(2) v(1)
+          by(auto simp add: doubleton_eq_iff)
+      qed
+      thus False
+        by (simp add: edge_not_in_edges_in_path that v(1))
+    qed
+    moreover have "odd (length p)"
+    proof(rule ccontr, goal_cases)
+      case 1
+      hence "edges_of_path p ! (length p - 2) \<in> M" 
+        using p_not_Nil 
+        by(force intro!:  alternating_list_even_index[OF assms(1)]  diff_less_mono2 Suc_lessI
+            simp add: edges_of_path_length)
+      moreover have "edges_of_path p ! (length p - 2) = {p!(length p - 2), u}" 
+        using 1 u_last p_not_Nil
+        by(subst edges_of_path_index, all \<open>cases p rule: rev_cases\<close>)auto
+      moreover have "{p!(length p - 2), u}= e" 
+        using calculation(1,2) 
+          matching_unique_match[OF preconds(4) u(2) _ preconds(2)]
+        by auto
+      ultimately have "v \<in> set p" 
+        using doubleton_eq_iff  p_not_Nil v(1)
+        by(auto simp add: doubleton_eq_iff)
+      thus False
+        by (simp add: that)
+    qed
+    ultimately show ?thesis
+      using asm
+      by(auto intro!: cases(2)[of _ v] simp add: v(1))
+  qed
+  moreover have ?thesis
+    if asm:  "v \<in> set p"
+  proof-
+    obtain p1 p2 p3 u' v' where ps_split: "p=p1@[u']@p2@[v']@p3" "{u', v'} = {u, v}"
+      using asm u(1) v(2) unfolding in_set_conv_decomp[of u] apply auto
+      unfolding in_set_conv_decomp[of v] by (auto simp add: doubleton_eq_iff)
+    show ?thesis
+    proof(cases "even (length p1)")
+      case True
+      hence "edges_of_path p!length p1 \<in> M"  
+        by(intro alternating_list_even_index[OF assms(1)])
+          (auto simp add: edges_of_path_length ps_split(1))
+      moreover have aa:"edges_of_path p!length p1 = {u', p!(length p1 + 1)}" 
+        by(subst edges_of_path_index)(auto simp add: ps_split)
+      ultimately have "edges_of_path p!length p1 = {u, v}"
+        using ps_split(2)  doubleton_in_matching(1)[of M u'  v'] preconds(2,4) v(1) by simp
+      then show ?thesis 
+        using True p_not_Nil  aa  ps_split(2)[symmetric]
+        by(intro cases(1)[of "length p1" u' v'])
+          (force simp add: ps_split(1) v(1) doubleton_eq_iff)+
+    next
+      case False
+      hence odd_index: "odd (length p1)" by auto
+      hence "edges_of_path p!(length p1 - 1)\<in> M"  
+        by(intro alternating_list_even_index[OF assms(1)])
+          (auto simp add: edges_of_path_length ps_split(1))
+      moreover have aa:"edges_of_path p!(length p1 -1)= {p!(length p1 - 1), u'}" 
+        by(subst edges_of_path_index)(auto simp add: ps_split odd_index)
+      ultimately have "edges_of_path p!(length p1 - 1)= {u, v}"
+        using ps_split(2)  doubleton_in_matching(1)[of M u'  v'] preconds(2,4) v(1)
+        by (simp add: insert_commute)
+      then show ?thesis 
+        using False p_not_Nil  aa  ps_split(2)[symmetric]
+        by(intro cases(1)[of "length p1 - 1" v' u'])
+          (force simp add: ps_split(1) v(1) doubleton_eq_iff)+
+    qed
+  qed
+  ultimately show ?thesis
+    by auto
+qed
+
+text \<open>If we alternatingly pick edges on a distinct path, the collected edges are matchings:\<close>
+
+lemma even_edges_of_distinct_path_are_matching:
+  assumes "distinct p"
+  shows "matching {edges_of_path p ! i | i. Suc i < length p \<and> even i}"
+proof(rule matchingI, goal_cases)
+  case (1 e1 e2)
+      then obtain i j where ij: 
+          "e1 = edges_of_path p ! i" "Suc i < length p" "even i"
+          "e2 = edges_of_path p ! j" "Suc j < length p" "even j" "i \<noteq> j"
+        by blast
+      hence "e1 = {p ! i, p ! Suc i}" "e2 = {p ! j, p ! Suc j}"
+        by (simp add: edges_of_path_index)+
+      then show ?case 
+        using ij(2,3,5-7) assms distinct_indexD[OF assms, of j "Suc i"]
+              distinct_indexD[OF assms, of "Suc j" i]
+      by (auto simp add: nth_append_left nth_eq_iff_index_eq)
+  qed
+
+lemma odd_edges_of_distinct_path_are_matching:
+  assumes "distinct p"
+  shows "matching {edges_of_path p ! i | i. Suc i < length p \<and> odd i}"
+proof(rule matchingI, goal_cases)
+  case (1 e1 e2)
+      then obtain i j where ij: 
+          "e1 = edges_of_path p ! i" "Suc i < length p" "odd i"
+          "e2 = edges_of_path p ! j" "Suc j < length p" "odd j" "i \<noteq> j"
+        by blast
+      hence "e1 = {p ! i, p ! Suc i}" "e2 = {p ! j, p ! Suc j}"
+        by (simp add: edges_of_path_index)+
+      then show ?case 
+        using ij(2,3,5-7) assms distinct_indexD[OF assms, of j "Suc i"]
+              distinct_indexD[OF assms, of "Suc j" i]
+      by (auto simp add: nth_append_left nth_eq_iff_index_eq)
+  qed
+
+lemma in_rev_alt_path_part_of_matching:
+  assumes "rev_alt_path M p" "x \<in> set p" "even (length p)" "length p > 1"
+  obtains e where "e \<in> set (edges_of_path p)" "x \<in> e" "e \<in> M"
+proof(goal_cases)
+  case 1
+  note one = this
+  obtain i where i: "i < length p" "p ! i = x"
+    using assms(2) by(auto simp add: in_set_conv_nth)
+  have i_cases: "\<lbrakk>i = 0 \<Longrightarrow> thesis; \<lbrakk>i > 0; Suc i < length p\<rbrakk> 
+                  \<Longrightarrow> thesis; Suc i = length p \<Longrightarrow> thesis\<rbrakk> \<Longrightarrow> thesis" 
+    using Suc_lessI i(1) by blast
+  show thesis
+  proof(cases rule: i_cases)
+    case 1
+    hence "edges_of_path p ! 0 = {x, p ! 1}" "{x, p ! 1} \<in> set (edges_of_path p)" 
+          "0 < length (edges_of_path p)"
+      using assms(4) edges_of_path_index i(2) 
+      by (auto intro!: exI[of _ 0] simp add: in_set_conv_nth edges_of_path_length)
+    moreover hence "{x, p ! 1} \<in> M" 
+      using assms(1) by(auto dest: alternating_list_even_index)
+    ultimately show ?case 
+      by(auto intro!: one )
+  next
+    case 2
+    hence a1: "edges_of_path p ! i = {x, p ! Suc i}" "{x, p ! Suc i} \<in> set (edges_of_path p)" 
+          "i < length (edges_of_path p)"
+      using assms(4) edges_of_path_index i(2) 
+      by (auto intro!: exI[of _ i] simp add: in_set_conv_nth edges_of_path_length)
+    have a2: "edges_of_path p ! (i -1) = {p ! (i -1) , x}" "{p ! (i -1) , x} \<in> set (edges_of_path p)" 
+          "i - 1< length (edges_of_path p)"
+      using 2 assms(4) i(2) 
+      by (auto intro!: exI[of _ "i - 1"] 
+             simp add: in_set_conv_nth edges_of_path_length edges_of_path_index)
+    have "{p ! (i -1) , x} \<in> M \<or> {x, p ! Suc i} \<in> M"
+      using a1 a2 alternating_list_even_index[OF assms(1), of i] 
+            alternating_list_even_index[OF assms(1), of "i-1"]
+      by (cases "even i") auto
+    then show ?case 
+      using a1 a2 by(auto intro: one)
+  next
+    case 3
+    hence " {p ! (i -1) , x} = edges_of_path p ! (i -1)" "{p ! (i -1) , x} \<in> set (edges_of_path p)" 
+          "i - 1< length (edges_of_path p)"
+      using 3 assms(4) i(2) 
+      by (auto intro!: exI[of _ "i - 1"] 
+             simp add: in_set_conv_nth edges_of_path_length edges_of_path_index)
+    moreover hence "{p ! (i -1) , x} \<in> M"
+      using  "3" assms(3)
+      by(auto intro!: alternating_list_even_index[OF assms(1), of "i- Suc 0"])
+    ultimately show ?case 
+      using one[of "{p ! (i - 1), x}"] by auto
+  qed
+qed
+
+lemma matched_verts_in_rev_alt_path_path_edges:
+  assumes "rev_alt_path M p" "even (length p)" "matching M"
+  shows "{e | e. e \<in> M \<and> e \<inter> set p \<noteq> {}} = 
+         {edges_of_path p ! i | i. Suc i < length p \<and> even i}"
+proof(cases "length p = 0")
+  case False
+  show ?thesis 
+  proof(rule, all \<open>rule\<close>, goal_cases)
+    case (1 e)
+    then obtain i where i: "i < length p" "p ! i \<in> e" "e \<in> M"
+      by auto (metis in_set_conv_nth)
+    hence pi_in_p:"p ! i \<in> set p" 
+      by simp
+    have "1 < length p" 
+      using False assms(2) by presburger
+    then obtain e' where e': "e' \<in> set (edges_of_path p)" "p ! i \<in> e'"  "e' \<in> M"
+      using in_rev_alt_path_part_of_matching[OF assms(1) pi_in_p assms(2)] by blast
+    hence e'_is_e:"e' = e" 
+      using  i(2,3) matching_unique_match[OF assms(3)] by auto
+    then obtain j where  "Suc j < length p" "edges_of_path p ! j = e" 
+      using e' False  Suc_less_eq[of _ "length p - Suc 0"]
+      by (auto simp add: in_set_conv_nth edges_of_path_length)
+    moreover hence "even j" 
+      using alternating_list_odd_index[OF assms(1), of j] e' False Suc_less_eq[of _ "length p - Suc 0"]
+      by(auto simp add: edges_of_path_length e'_is_e) 
+    ultimately show ?case 
+      by auto
+  next
+    case (2 e)
+    then obtain i where "e = edges_of_path p ! i"  "Suc i < length p" "even i" 
+      by auto
+    moreover hence "i < length (edges_of_path p)"
+      by (simp add: edges_of_path_length)
+    ultimately show ?case 
+      by (auto dest: alternating_list_even_index[OF assms(1)] simp add: edges_of_path_index)
+  qed
+qed auto
+
+lemma beginning_of_alt_path_matched_partner_not_in_path: 
+  assumes "matching M" "{v, hd p} \<in> M" "alt_path M p" "odd (length p)"
+          "dblton_graph M" "distinct p"
+    shows "v \<notin> set p"
+proof-
+have rev_alt_path_here:"rev_alt_path M (tl p)"
+  by (simp add: alt_path_tl_rev_alt_path assms(3))
+  have v_not_hp_p:"v \<noteq> hd p"
+    using assms(2,5) by auto
+  show ?thesis
+  proof(rule ccontr, goal_cases)
+    case 1
+    hence len3:"length p \<ge> 3" 
+      using assms(4) v_not_hp_p Suc_leI odd_pos 
+        by(cases p rule: list_cases3)
+          (auto simp add: less_eq_Suc_le)
+      hence "length p > 1" by simp
+       have "v \<in> set (tl p)" 
+        using  "1"  v_not_hp_p by(cases p) auto
+      moreover have "even (length (tl p))" "length p > 1"
+        using assms(4) len3 by(all \<open>cases p\<close>) auto
+      ultimately obtain e where e: "e \<in> set (edges_of_path (tl p))" "v \<in> e" "e \<in> M"
+        using len3 by(elim in_rev_alt_path_part_of_matching[OF rev_alt_path_here, of v]) auto
+      moreover hence "hd p  \<in> e" 
+        using assms(2) matching_unique_match[OF assms(1)] by blast
+      ultimately have "hd p \<in> set (tl p)"
+        using v_in_edge_in_path_gen by force
+      thus False 
+        using assms(4,6) by(cases p) auto
+    qed
+  qed
+
+lemma odd_len_alt_path_matched_vertex_other_vertex:
+  assumes "matching M" "{v, hd p} \<in> M" "alt_path M p" "odd (length p)"
+          "dblton_graph M" "distinct p" "v \<notin> {ua, va}" "{ua, va} \<in> M"  "ua \<in> set p"
+    shows "va \<in> set p"
+proof-
+have rev_alt_path_here:"rev_alt_path M (tl p)"
+  by (simp add: alt_path_tl_rev_alt_path assms(3))
+  have v_not_hp_p:"v \<noteq> hd p"
+    using assms(2,5) by auto
+  have "ua \<in> set (tl p)" 
+    using assms(2,4,7,8,9)  doubleton_eq_iff[of ua v v ua] doubleton_in_matching(1)[OF assms(1), of ua v va]
+    by(cases p) auto
+  moreover hence "even (length (tl p))" "1 < length (tl p)" 
+    using assms(4) by(all \<open>cases p rule: list_cases4\<close>) auto
+  ultimately obtain e where "e \<in> set (edges_of_path (tl p))" "ua \<in> e" "e \<in> M"
+    using  in_rev_alt_path_part_of_matching[OF rev_alt_path_here, of ua] by auto
+  moreover hence "e = {ua, va}"
+    using assms(1,8) matchingD by auto
+  ultimately show ?thesis
+    using edge_not_in_edges_in_path[of ua "tl p" va] by(cases p) auto
+qed
+
+lemma odd_len_alt_path_matching_edge_both_verts:
+  assumes "matching M" "{v, hd p} \<in> M" "alt_path M p" "odd (length p)"
+          "dblton_graph M" "distinct p" "v \<notin> {ua, va}" "{ua, va} \<in> M" 
+    shows "ua \<in> set p \<longleftrightarrow> va \<in> set p"
+  using odd_len_alt_path_matched_vertex_other_vertex[OF assms(1-6)] assms(7,8)
+  by (auto simp add: insert_commute)
+
+lemma alt_path_intersected_with_matching:
+  assumes "matching M" "alt_path M p"
+  shows   "M \<inter> set (edges_of_path p) = {edges_of_path p ! i | i. Suc i < length p \<and> odd i}"
+proof(rule, all \<open>rule\<close>, goal_cases)
+  case (1 e)
+  then obtain i where "Suc i < length p" "edges_of_path p ! i = e" 
+    using gt_zero[of "Suc 0" "length p"] Suc_mono[of _ "length p - Suc 0"]
+    by(auto simp add:   in_set_conv_nth edges_of_path_length)
+  moreover hence "odd i" 
+    using alternating_list_even_index[OF assms(2), of i] 1
+    by(fastforce simp add: edges_of_path_length) 
+  ultimately show ?case
+    by auto
+next
+  case (2 e)
+  then show ?case 
+    using  alternating_list_odd_index[OF assms(2)]
+    by(auto simp add: edges_of_path_length) 
+qed
+
+lemma rev_alt_path_intersected_with_matching:
+  assumes "matching M" "rev_alt_path M p"
+  shows   "M \<inter> set (edges_of_path p) = {edges_of_path p ! i | i. Suc i < length p \<and> even i}"
+proof(rule, all \<open>rule\<close>, goal_cases)
+  case (1 e)
+  then obtain i where "Suc i < length p" "edges_of_path p ! i = e" 
+    using gt_zero[of "Suc 0" "length p"] Suc_mono[of _ "length p - Suc 0"]
+    by(auto simp add:   in_set_conv_nth edges_of_path_length)
+  moreover hence "even i"
+    using alternating_list_odd_index[OF assms(2), of i] 1
+    by(fastforce simp add: edges_of_path_length) 
+  ultimately show ?case
+    by auto
+next
+  case (2 e)
+  then show ?case 
+    by (auto intro!: alternating_list_even_index[OF assms(2)] 
+           simp add: edges_of_path_length)
+qed
+
+lemma graph_augmenting_path_rev_iff:
+  "graph_augmenting_path G M (rev p) = graph_augmenting_path G M p"
+  by (auto simp add: rev_path_is_path_iff matching_augmenting_path_rev_iff)
+
+lemma alt_path_split_off_last:
+  "alt_path M p \<Longrightarrow> alt_path M (butlast p)"
+  using alt_path_prefix 
+  by (cases p rule: rev_cases) auto
+
+lemma rev_of_rev_alt_path_is_alt_path:
+  assumes "rev_alt_path M p" "odd (length p)"
+  shows "alt_path M (rev p)"
+  using assms
+  by(auto intro!: alt_list_rev_even 
+        simp add: edges_of_path_rev[symmetric] edges_of_path_length)
+
+lemma alt_path_vert_is_matched:
+  assumes "alt_path M p" "v \<in> set p" "v \<noteq> hd p" "v \<noteq> last p" "p \<noteq> []"
+  shows "\<exists>e \<in> set (edges_of_path p). v \<in> e \<and> e \<in> M"
+  using assms
+proof(induction "length p" arbitrary: p rule: nat_less_induct)
+  case ass: 1
+  then show ?case
+  proof(cases p)
+    case Nil
+    then show ?thesis
+      using ass.prems
+      by simp
+  next
+    case cons1: (Cons a' p')
+    show ?thesis
+    proof(cases p')
+      case Nil
+      then show ?thesis
+        using ass.prems cons1
+        by simp
+    next
+      case cons2: (Cons a'' p'')
+      then show ?thesis
+        using ass cons1
+        apply (simp add: neq_Nil_conv split: if_splits)
+        apply clarify
+        proof \<^marker>\<open>provenance ai\<close> -
+          fix y ys
+          assume p_eq: "p = a' # a'' # y # ys"
+          assume p'_eq: "p' = a'' # y # ys"
+          assume IH: "\<forall>m<Suc (Suc (length (y # ys))). \<forall>x. m = length x \<longrightarrow> alt_path M x \<longrightarrow> v \<in> set x \<longrightarrow> v \<noteq> hd x \<longrightarrow> v \<noteq> last x \<longrightarrow> (\<exists>y ys. x = y # ys) \<longrightarrow> (\<exists>e\<in>set (edges_of_path x). v \<in> e \<and> e \<in> M)"
+          assume alt: "alt_list (\<lambda>e. e \<notin> M) (\<lambda>e. e \<in> M) ({a', a''} # edges_of_path (a'' # y # ys))"
+          assume v_cases: "v = a'' \<or> v \<in> set (y # ys)"
+          assume v_ne_a': "v \<noteq> a'"
+          assume v_ne_last: "v \<noteq> last (y # ys)"
+          assume p''_eq: "p'' = y # ys"
+          assume no_edge: "\<not> (\<exists>e\<in>set (edges_of_path (a'' # y # ys)). v \<in> e \<and> e \<in> M)"
+          have edge1_not_M: "{a', a''} \<notin> M"
+            using alt by (simp add: alt_list_step)
+          have rev_alt_tail: "alt_list (\<lambda>e. e \<in> M) (\<lambda>e. e \<notin> M) (edges_of_path (a'' # y # ys))"
+            using alt by (simp add: alt_list_step)
+          have "False"
+            using v_cases
+            proof
+              assume v_eq_a'': "v = a''"
+              have "\<exists>e\<in>set (edges_of_path (a'' # y # ys)). a'' \<in> e \<and> e \<in> M"
+              proof (cases ys)
+                case Nil
+                then have "edges_of_path (a'' # y # ys) = [{a'', y}]"
+                  by (simp add: edges_of_path.simps)
+                moreover have "{a'', y} \<in> M"
+                  using rev_alt_tail Nil by (simp add: alt_list_step edges_of_path.simps)
+                ultimately show ?thesis by auto
+              next
+                case (Cons z zs)
+                then have "edges_of_path (a'' # y # ys) = {a'', y} # edges_of_path (y # z # zs)"
+                  by (simp add: edges_of_path.simps)
+                moreover have "{a'', y} \<in> M"
+                  using rev_alt_tail Cons by (simp add: alt_list_step edges_of_path.simps)
+                ultimately show ?thesis by auto
+              qed
+              with no_edge[simplified v_eq_a''] show False by blast
+            next
+              assume v_in_tail: "v \<in> set (y # ys)"
+              show False
+              proof (cases "v = y")
+                case True
+                have "\<exists>e\<in>set (edges_of_path (a'' # y # ys)). y \<in> e \<and> e \<in> M"
+                proof (cases ys)
+                  case Nil
+                  then have "edges_of_path (a'' # y # ys) = [{a'', y}]"
+                    by (simp add: edges_of_path.simps)
+                  moreover have "{a'', y} \<in> M"
+                    using rev_alt_tail Nil by (simp add: alt_list_step edges_of_path.simps)
+                  ultimately show ?thesis by auto
+                next
+                  case (Cons z zs)
+                  then have "edges_of_path (a'' # y # ys) = {a'', y} # edges_of_path (y # z # zs)"
+                    by (simp add: edges_of_path.simps)
+                  moreover have "{a'', y} \<in> M"
+                    using rev_alt_tail Cons by (simp add: alt_list_step edges_of_path.simps)
+                  ultimately show ?thesis by auto
+                qed
+                with no_edge[simplified True] show False by blast
+              next
+                case False
+                then have v_ne_y: "v \<noteq> y" .
+                have v_in_ys: "v \<in> set ys"
+                  using v_in_tail v_ne_y by auto
+                then obtain z zs where ys: "ys = z # zs"
+                  by (cases ys) auto
+                have alt_tail: "alt_path M (y # z # zs)"
+                  using rev_alt_tail ys by (simp add: alt_list_step edges_of_path.simps)
+                have len_lt: "length (y # z # zs) < Suc (Suc (length (y # ys)))"
+                  using ys by simp
+                have v_in_tail2: "v \<in> set (y # z # zs)"
+                  using v_in_ys ys by auto
+                have v_ne_hd_tail: "v \<noteq> hd (y # z # zs)"
+                  using v_ne_y by simp
+                have v_ne_last_tail: "v \<noteq> last (y # z # zs)"
+                  using v_ne_last ys by (simp add: last_ConsR)
+                have nonempty: "\<exists>ya ys'. y # z # zs = ya # ys'"
+                  by simp
+                have "\<exists>e\<in>set (edges_of_path (y # z # zs)). v \<in> e \<and> e \<in> M"
+                  using IH[rule_format, OF len_lt _ alt_tail v_in_tail2 v_ne_hd_tail v_ne_last_tail nonempty]
+                  by force
+                moreover have "set (edges_of_path (y # z # zs)) \<subseteq> set (edges_of_path (a'' # y # z # zs))"
+                  by (auto simp: edges_of_path.simps)
+                ultimately have "\<exists>e\<in>set (edges_of_path (a'' # y # z # zs)). v \<in> e \<and> e \<in> M"
+                  by blast
+                with no_edge[simplified ys] show False by blast
+              qed
+            qed
+          then show "v = a'' \<and> {a', a''} \<in> M" by blast
+        qed
+    qed
+  qed
+qed
+
+lemma alt_path_vert_is_matched':
+  assumes "alt_path M p" "v \<in> set p" "v \<noteq> hd p" "v \<noteq> last p" "p \<noteq> []"
+  shows "v \<in> Vs M"
+  using alt_path_vert_is_matched[OF assms]
+  unfolding Vs_def
+  by auto   
+
+lemma alt_path_image:
+  assumes "inj_on f (Vs M \<union> set p)"
+  shows "alt_path ((`) f ` M) (map f p) \<longleftrightarrow> alt_path M p"
+  unfolding edges_of_path_image
+proof(goal_cases)
+  case 1
+  have "e \<in> set (edges_of_path p) \<Longrightarrow> (f ` e \<notin> (`) f ` M) = (e \<notin> M)" for e
+  proof(goal_cases)
+    case 1
+    hence e_in_p:"e \<subseteq> set p"
+      by (simp add: edges_of_path_subset_path)
+    moreover have "\<lbrakk>f ` e = f ` e'; e' \<in> M\<rbrakk> \<Longrightarrow> e \<in> M" for e'
+    proof(goal_cases)
+      case 1
+      hence "e = e'"
+        using e_in_p assms Vs_def[of M] inj_on_image_eq_iff[of f "Vs M \<union> set p" e e']
+        by auto
+      thus ?thesis
+        using 1 by auto
+    qed
+    ultimately show ?thesis
+      by auto
+  qed
+  thus ?case
+    by(intro alt_list_image) auto
+qed
+
 subsection \<open>Matchings and Optimisation\<close>
 
 subsubsection \<open>Cardinality Matching\<close>
@@ -1370,9 +2391,10 @@ lemma max_card_matchingD:
   by blast
 
 lemma max_card_matchingE:
-  assumes "max_card_matching G M"
-          "\<lbrakk> M \<subseteq> G; matching M; \<And> M'. \<lbrakk>M' \<subseteq> G; matching M'\<rbrakk> \<Longrightarrow> card M' \<le> card M\<rbrakk> \<Longrightarrow> P"
-        shows P
+  assumes 
+   "max_card_matching G M"
+   "\<lbrakk> M \<subseteq> G; matching M; \<And> M'. \<lbrakk>M' \<subseteq> G; matching M'\<rbrakk> \<Longrightarrow> card M' \<le> card M\<rbrakk> \<Longrightarrow> P"
+  shows P
   using assms
   by(auto simp add: max_card_matching_def)
 
@@ -1492,6 +2514,56 @@ lemma perfect_matching_member[iff?]:
   "perfect_matching G M \<longleftrightarrow> matching M \<and> M \<subseteq> G \<and> Vs M = Vs G"
   unfolding perfect_matching_def by auto
 
+subsection \<open>Graph homomorphisms\<close>
+
+text \<open>From the branch \<open>weighted_blossom\<close>, theory \<open>Matching.thy\<close>.\<close>
+
+
+lemma perfect_matching_image:
+  assumes "perfect_matching E M" "inj_on f (Vs E)"
+  shows "perfect_matching ((`) f ` E) ((`) f ` M)"
+  using assms matching_image[of M f] inj_on_subset[of f "Vs E" "Vs M"] Vs_subset[of M E]
+  by (auto simp: perfect_matching_def Vs_image_image)
+
+lemma image_edges_preimage:
+  "perfect_matching ((`) f ` E) Mc \<Longrightarrow> (`) f ` {e \<in> E. f ` e \<in> Mc} = Mc"
+  unfolding perfect_matching_def
+  by blast
+
+lemma sum_preimage_edges:
+  assumes "perfect_matching ((`) f ` E) Mc" "inj_on f (Vs E)"
+  shows "sum (\<lambda>e. w (f ` e)) {e \<in> E. f ` e \<in> Mc} = sum w Mc"
+  using assms sum_image_edges[of f E "{e \<in> E. f ` e \<in> Mc}" w] image_edges_preimage[of f E Mc]
+  by simp
+
+lemma Vs_preimage_edges:
+  assumes "perfect_matching ((`) f ` E) Mc" "inj_on f (Vs E)"
+  shows "Vs E \<subseteq> Vs {e \<in> E. f ` e \<in> Mc}"
+proof
+  fix v
+  assume "v \<in> Vs E"
+  moreover hence "f v \<in> Vs Mc"
+    using assms(1)
+    by (auto simp: perfect_matching_def Vs_image_image)
+  moreover then obtain e where "e \<in> E" "f ` e \<in> Mc" "f v \<in> f ` e"
+    using assms(1)
+    unfolding perfect_matching_def Vs_def
+    by (blast)
+  ultimately show "v \<in> Vs {e \<in> E. f ` e \<in> Mc}"
+    using assms(2)
+    unfolding Vs_def inj_on_def
+    by (blast)
+qed
+
+lemma perfect_matching_preimage:
+  assumes "perfect_matching ((`) f ` E) Mc" "inj_on f (Vs E)"
+  shows "perfect_matching E {e \<in> E. f ` e \<in> Mc}"
+  using assms matching_image_rev[of f "{e \<in> E. f ` e \<in> Mc}"] Vs_preimage_edges[of f E Mc]
+        image_edges_preimage[of f E Mc] Vs_subset[of "{e \<in> E. f ` e \<in> Mc}" E]
+  by (auto simp: perfect_matching_def intro: inj_on_subset)
+
+subsection \<open>Cardinality and optimality of perfect matchings\<close>
+
 lemma (in graph_abs) perfect_matching_is_max_card_matching: 
   assumes perfect: "perfect_matching G M"
   shows "max_card_matching G M"
@@ -1556,8 +2628,23 @@ next
     proof (intro in_remove_verticesI, goal_cases)
       case 2
       then show ?case
-        by (auto simp: vs_member)
-           (metis matching_unique_match maximal_matchingD subsetD)
+      proof \<^marker>\<open>provenance ai\<close> (auto simp: vs_member)
+        fix v e'
+        assume v_in_e: "v \<in> e"
+        assume e'_in_E: "e' \<in> E"
+        assume v_in_e': "v \<in> e'"
+        have e'_in_M: "e' \<in> M"
+          using \<open>E \<subseteq> M\<close> e'_in_E by blast
+        have match: "matching M"
+          using \<open>maximal_matching G M\<close> by (rule maximal_matchingD)
+        have eq: "e = e'"
+          using match v_in_e v_in_e' \<open>e \<in> M\<close> e'_in_M
+          by (rule matching_unique_match)
+        have "u \<in> Vs E"
+          using \<open>u \<in> e\<close> e'_in_E eq by (auto simp: vs_member)
+        with \<open>X = Vs E\<close> show False
+          using \<open>u \<notin> X\<close> by simp
+      qed
     qed blast
 
     with \<open>u \<in> e\<close> show ?thesis
@@ -1571,8 +2658,23 @@ next
     proof (intro in_remove_verticesI, goal_cases)
       case 2
       then show ?case
-        by (auto simp: vs_member)
-           (metis matching_unique_match maximal_matchingD subsetD)
+        proof \<^marker>\<open>provenance ai\<close> (auto simp: vs_member)
+          fix w e'
+          assume w_in_e: "w \<in> e"
+          assume e'_in_E: "e' \<in> E"
+          assume w_in_e': "w \<in> e'"
+          have e'_in_M: "e' \<in> M"
+            using \<open>E \<subseteq> M\<close> e'_in_E by blast
+          have match: "matching M"
+            using \<open>maximal_matching G M\<close> by (rule maximal_matchingD)
+          have eq: "e = e'"
+            using match w_in_e w_in_e' \<open>e \<in> M\<close> e'_in_M
+            by (rule matching_unique_match)
+          have "v \<in> Vs E"
+            using \<open>v \<in> e\<close> e'_in_E eq by (auto simp: vs_member)
+          with \<open>X = Vs E\<close> show False
+            using \<open>v \<notin> X\<close> by simp
+        qed
     qed blast
 
     with \<open>v \<in> e\<close> show ?thesis
@@ -1812,6 +2914,111 @@ lemma perfect_matching_if_projected_to_matched_verts:
   using assms 
   by(fastforce intro!: perfect_matchingI simp add: graph_inter_Vs_def Vs_def)
 
+lemma perfect_maching_card_parity_delta:
+  assumes "X \<subseteq> Vs G" "graph_invar G" "perfect_matching G M"  "finite (Vs G)"
+  shows "(card (Delta M X)) mod 2 = card X mod 2"
+proof -
+  have X_in_M: "X \<subseteq> Vs M"
+    using assms(1) perfect_matchingD(3)[OF assms(3)] 
+    by simp
+  have finiteX: "finite X"
+    using assms(1,4) rev_finite_subset by auto
+  have matching':"matching {e | e. e \<in> M \<and> e \<subseteq> X}"
+    using assms(3) 
+    by (auto intro:matching_subgraph[of M] elim: perfect_matchingE)
+  have degree_one: "\<And> v. v \<in> X \<Longrightarrow> degree M v = 1"
+    using assms(1,3) perfect_matching_member[of G M] degree_matching_in_M[of M]
+    by auto
+  hence sum_deg_is_card: "(\<Sum>v\<in>X. degree M v) = card X" 
+    by (auto simp add:  of_nat_eq_enat)
+  moreover have "(\<Sum>v\<in>X. degree M v) = sum (degree M) (X - Vs {e | e. e \<in> M \<and> e \<subseteq> X}) +
+           sum (degree M) (Vs {e | e. e \<in> M \<and> e \<subseteq> X})"
+    by(rule comm_monoid_add_class.sum.subset_diff)
+      (auto simp add: vs_member finiteX)
+  moreover have  "sum (degree M) (Vs {e | e. e \<in> M \<and> e \<subseteq> X}) 
+                 = sum (degree {e | e. e \<in> M \<and> e \<subseteq> X}) (Vs {e | e. e \<in> M \<and> e \<subseteq> X}) "
+    using assms(3)  matching_unique_match[of M]
+    by(intro comm_monoid_add_class.sum.cong[OF refl])
+      (auto intro!: trans[OF unique_edge_degree_one[where G = M] 
+                  unique_edge_degree_one[where G = "{uu \<in> M. uu \<subseteq> X}", symmetric]] 
+       simp add: vs_member dest!: perfect_matchingD(2))
+  moreover have "sum (degree {e | e. e \<in> M \<and> e \<subseteq> X}) (Vs {e | e. e \<in> M \<and> e \<subseteq> X}) = 
+     2 * card {e | e. e \<in> M \<and> e \<subseteq> X}"
+    using assms(3) 
+    by(subst bigraph_handshaking_lemma)
+      (auto intro!: graph_invar_subset[OF assms(2)] dest: perfect_matching_subgraphD)
+  moreover have "sum (degree M) (X - Vs {e | e. e \<in> M \<and> e \<subseteq> X}) = 
+                 card (Delta M X)"
+  proof-
+    have "card (X - Vs {uu \<in> M. uu \<subseteq> X}) = card (Delta M X)"
+    using assms(2,3,4) X_in_M
+    by(subst unmatcheds_in_set_delta_card)
+      (auto intro!: dblton_graph_subset[of G] elim!: perfect_matchingE)
+  thus ?thesis
+    by(auto simp add: degree_one of_nat_eq_enat)
+qed
+  ultimately show ?thesis
+    using assms(4) by auto presburger
+qed
+
+corollary perfect_maching_odd_set_odd_delta:
+  assumes "X \<subseteq> Vs G" "graph_invar G" "perfect_matching G M" "finite (Vs G)" "odd (card X)"
+  shows "odd (card (Delta M X))"
+  using perfect_maching_card_parity_delta[OF assms(1-4)] assms(5) 
+  by auto
+
+lemma perfect_matching_even_graph:
+  assumes "perfect_matching G M" "dblton_graph G"
+  shows "even (card (Vs G))"
+  using assms(1,2) dvd_triv_left[of "2" "card M"] perfect_matching_card[of G M]
+  by (fastforce simp add: graph_abs_def)
+
+corollary perfect_maching_even_set_even_delta:
+  assumes "X \<subseteq> Vs G" "graph_invar G" "perfect_matching G M" "finite (Vs G)" "even (card X)"
+  shows "even (card (Delta M X))"
+  using perfect_maching_card_parity_delta[OF assms(1-4)] assms(5) 
+  by auto
+
+corollary perfect_maching_odd_set_delta_geq_1:
+  assumes "X \<subseteq> Vs G" "graph_invar G" "perfect_matching G M" "finite (Vs G)" "odd (card X)"
+  shows "card (Delta M X) \<ge> 1"
+  using perfect_maching_odd_set_odd_delta[OF assms] 
+  by presburger
+
+lemma max_card_matching_image_iff:
+  assumes "inj_on f (Vs (G \<union> M))"
+  shows   "max_card_matching ((image f) ` G) ((image f) ` M) \<longleftrightarrow> max_card_matching G M"
+proof-
+  have  inj_M: "inj_on f (Vs M)" and inj_G: "inj_on f (Vs G)"
+    using assms by(auto simp add: inj_on_Un vs_union)
+  have inj_on_G: "G' \<subseteq> G \<Longrightarrow> inj_on ((`) f) G'" for G'
+    using inj_G inj_on_subset[of "(`) f" G G'] inj_on_image[of f G]
+    by(auto simp add: Vs_def)
+  have in_G_matching:"C \<subseteq> G \<Longrightarrow> matching ((`) f ` C) \<longleftrightarrow> matching C" for C 
+    using  inj_G Vs_subset[of C G] inj_on_subset[of f "Vs G" "Vs C"]
+    by(intro matching_image_iff[of f C]) auto
+  show ?thesis
+  proof(rule, goal_cases)
+    case 2
+    then show ?case 
+      using inj_M
+      by(auto intro!: max_card_matchingI inj_on_card_of_image_leqI inj_on_G
+          elim!: max_card_matchingE subset_imageE
+          simp add: max_card_matching_subgraphD matching_image max_card_matchingDs(2)
+          bij_betw_imp_inj_on in_G_matching)
+  next
+    case 1
+    then show ?case
+      using assms max_card_matchingDs(1)[OF 1] graph_matching_image_rev[of f M G]
+      by(auto intro!: max_card_matchingI inj_on_card_of_image_leqI inj_on_G
+          elim!: max_card_matchingE subset_imageE
+          simp add: max_card_matching_subgraphD matching_image max_card_matchingDs(2)
+          bij_betw_imp_inj_on inj_on_lifted_graph_same inj_on_G 
+          image_mono[of _ G "(`) f"] card_image_subst[of "(`) f" _ "(`) f ` _"] 
+          in_G_matching)
+  qed
+qed
+
 subsubsection \<open>Weighted Matchings\<close>
 
 definition "max_weight_matching E w M =
@@ -1934,6 +3141,33 @@ lemma min_weight_max_card_matchingI:
   "\<lbrakk>min_weight_max_card_matching E w M; max_card_matching E M'\<rbrakk> \<Longrightarrow> sum w M' \<ge> sum w M"
   by(auto simp add: min_weight_max_card_matching_def)
 
+lemma neg_min_weight_matching:
+  "min_weight_matching G (\<lambda>e. - w e) M \<longleftrightarrow> max_weight_matching G w M"
+  by (auto simp: min_weight_matching_def max_weight_matching_def sum_negf)
+
+lemma neg_min_weight_max_card_matching:
+  "min_weight_max_card_matching G (\<lambda>e. - w e) M \<longleftrightarrow> max_weight_max_card_matching G w M"
+  by (auto simp: min_weight_max_card_matching_def max_weight_max_card_matching_def sum_negf)
+
+lemma neg_min_weight_perfect_matching:
+  "min_weight_perfect_matching G (\<lambda>e. - w e) M \<longleftrightarrow> max_weight_perfect_matching G w M"
+  by (auto simp: min_weight_perfect_matching_def max_weight_perfect_matching_def sum_negf)
+
+lemma shift_max_card:
+  assumes "min_weight_matching G (\<lambda>d. w d - c) M" "max_card_matching G M"
+  shows "min_weight_max_card_matching G w M"
+proof(rule min_weight_max_card_matchingI[OF assms(2)])
+  fix M'
+  assume "max_card_matching G M'"
+  moreover hence "card M' = card M"
+    by (rule max_card_matchings_same_size[OF _ assms(2)])
+  moreover have "sum (\<lambda>d. w d - c) M \<le> sum (\<lambda>d. w d - c) M'"
+    using assms(1) \<open>max_card_matching G M'\<close>
+    by (auto simp: min_weight_matching_def max_card_matching_def)
+  ultimately show "sum w M \<le> sum w M'"
+    by (simp add: sum_subtractf)
+qed
+
 lemma weighted_matchings_over_coinciding_weights:
   assumes "\<And> e. e \<in> G \<Longrightarrow> w' e = w e"
   shows  "max_weight_matching G w M \<longleftrightarrow> max_weight_matching G w' M"
@@ -1951,6 +3185,18 @@ lemma weighted_matchings_over_coinciding_weights:
                  max_weight_max_card_matchingI min_weight_max_card_matchingI
       simp add: comm_monoid_add_class.sum.cong[OF refl, of _ w' w] subsetD
                 perfect_matching_subgraphD max_card_matching_subgraphD)
+
+lemma min_weight_perfect_matching_cong:
+  assumes "min_weight_perfect_matching E w M" "\<And>e. e \<in> E \<Longrightarrow> w e = w2 e"
+  shows "min_weight_perfect_matching E w2 M"
+proof-
+  have "sum w M' = sum w2 M'" if "perfect_matching E M'" for M'
+    using that assms(2)
+    by (intro sum.cong) (auto simp: perfect_matching_def)
+  thus ?thesis
+    using assms(1)
+    by (auto simp: min_weight_perfect_matching_def)
+qed
 
 (*TODO MOVE*)
 lemma minimiser_of_function_nempty_finite:
@@ -2107,6 +3353,29 @@ lemma obtain_covering_edge:
   by(auto elim!: cover_matchingE 
       simp add: vs_member 
       dest!: subsetD[of X "Vs M" x])
+
+subsection \<open>Graph homomorphisms of weighted matchings\<close>
+
+text \<open>Perfect matchings of minimum weight are preserved under a renaming of the vertices that is
+      injective on the vertices of the graph.\<close>
+
+lemma min_weight_perfect_matching_preimage:
+  assumes "min_weight_perfect_matching ((`) f ` E) w Mc" "inj_on f (Vs E)"
+  shows "min_weight_perfect_matching E (\<lambda>e. w (f ` e)) {e \<in> E. f ` e \<in> Mc}"
+proof(rule min_weight_perfect_matchingI)
+  show "perfect_matching E {e \<in> E. f ` e \<in> Mc}"
+    using assms min_weight_perfect_matchingD(1)
+    by (blast intro: perfect_matching_preimage)
+  fix M2
+  assume "perfect_matching E M2"
+  moreover hence "sum w Mc \<le> sum w ((`) f ` M2)"
+    using assms perfect_matching_image min_weight_perfect_matchingD(2)
+    by (blast)
+  ultimately show "sum (\<lambda>e. w (f ` e)) {e \<in> E. f ` e \<in> Mc} \<le> sum (\<lambda>e. w (f ` e)) M2"
+    using assms sum_image_edges[of f E M2 w] sum_preimage_edges[of f E Mc w]
+          min_weight_perfect_matchingD(1)[of "(`) f ` E" w Mc]
+    by (simp add: perfect_matching_def)
+qed
 
 subsection \<open>Bipartite Matching\<close>
 
@@ -2482,8 +3751,27 @@ proof -
     using assms(2) unfolding cover_matching_def by auto
   have "\<forall> e \<in> G. \<exists> u v. e = {u, v} \<and> (u \<in> A \<and> v \<in> Vs G - A)"
     using assms(1) unfolding partitioned_bipartite_def by auto
-  then have "\<forall>e \<in> M. \<exists> u v. e = {u, v} \<and> (u \<in> A \<and> v \<in> Vs M - A)" 
-    by (metis M_subs Diff_iff edges_are_Vs insert_commute subsetD)
+  then have "\<forall>e \<in> M. \<exists> u v. e = {u, v} \<and> (u \<in> A \<and> v \<in> Vs M - A)"
+    proof \<^marker>\<open>provenance ai\<close> -
+      assume forG: "\<forall>e\<in>G. \<exists>u v. e = {u, v} \<and> u \<in> A \<and> v \<in> Vs G - A"
+      show "\<forall>e \<in> M. \<exists> u v. e = {u, v} \<and> (u \<in> A \<and> v \<in> Vs M - A)"
+      proof
+        fix e
+        assume eM: "e \<in> M"
+        then have eG: "e \<in> G"
+          using M_subs by blast
+        obtain u v where uv: "e = {u, v}" "u \<in> A" "v \<in> Vs G - A"
+          using forG eG by auto
+        have vnotA: "v \<notin> A"
+          using uv(3) by (simp add: Diff_iff)
+        have "{v, u} \<in> M"
+          using eM uv(1) by (simp add: insert_commute)
+        then have vVsM: "v \<in> Vs M"
+          using edges_are_Vs by blast
+        show "\<exists>u v. e = {u, v} \<and> u \<in> A \<and> v \<in> Vs M - A"
+          using uv(1) uv(2) vVsM vnotA by blast
+      qed
+    qed
   then show ?thesis 
     unfolding partitioned_bipartite_def
     using \<open>A \<subseteq> Vs M\<close> \<open>graph_invar M\<close>  by auto

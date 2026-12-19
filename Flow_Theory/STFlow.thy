@@ -1,8 +1,14 @@
+(*
+  Author: Thomas Ammer
+*)
+
 section \<open>Single-Source-Single-Target Flows\<close>
 
 theory STFlow
   imports Decomposition Cost_Optimality
 begin
+
+provenance human
 
 datatype 'b edge_wrapper = is_old: old_edge 'b | new_edge 'b
 
@@ -161,10 +167,19 @@ lemma make_pair'_is_make_pair_of_get_old_edge:
 proof-
   obtain Yr where Yr: "X = old_edge ` Yr" 
     using assms by blast
-  show ?thesis
-    unfolding Yr
-    by (metis (no_types, lifting) case_edge_wrapper_make_pair edge_wrapper.simps(5)
-        flow_network.get_old_edge.simps flow_network_axioms image_cong image_image)
+    have get_old_edge_Yr: "get_old_edge ` (old_edge ` Yr) = Yr"
+      by \<^marker>\<open>provenance ai\<close> (simp add: image_image get_old_edge.simps)
+    have make_pair'_eq: "\<And>x. make_pair' (old_edge x) = make_pair x"
+      by \<^marker>\<open>provenance ai\<close> (simp add: case_edge_wrapper_make_pair[symmetric])
+    have make_pair'_Yr: "make_pair' ` (old_edge ` Yr) = make_pair ` Yr"
+    proof \<^marker>\<open>provenance ai\<close> -
+      have "(make_pair' o old_edge) ` Yr = make_pair ` Yr"
+        by (rule image_cong) (simp_all add: comp_def make_pair'_eq make_pair_function)
+      then show ?thesis
+        by (simp add: image_image)
+    qed
+    show ?thesis
+      unfolding Yr get_old_edge_Yr make_pair'_Yr by \<^marker>\<open>provenance ai\<close> simp
 qed
 
 lemma map_make_pair'_is_make_pair_of_get_old_edge:
@@ -258,7 +273,7 @@ proof(cases "Abs f > 0", goal_cases)
         using 2  props(5) create_edge make_pair
         unfolding network_of_network.delta_plus_def 
         by(auto simp add: fst'_def snd'_def delta_plus_def)
-          (metis eq_fst_iff make_pair'.simps(2))
+          (fastforce simp add: eq_fst_iff create_edge make_pair'.simps)
       moreover have "network_of_network.delta_minus t s v = 
                      insert (new_edge (create_edge t s)) (old_edge ` (delta_minus s))"
         using 2 create_edge make_pair'
@@ -279,7 +294,7 @@ proof(cases "Abs f > 0", goal_cases)
         using 3  props(5)  create_edge make_pair'
         unfolding network_of_network.delta_minus_def 
         by(auto simp add: fst'_def snd'_def delta_minus_def)
-          (metis make_pair'.simps(2) snd_conv)
+          (fastforce simp add: eq_snd_iff create_edge make_pair'.simps)
       moreover have "network_of_network.delta_plus t s v = 
                      insert (new_edge (create_edge t s)) (old_edge ` (delta_plus t))"
         using 3 create_edge make_pair
@@ -363,7 +378,7 @@ proof(cases "Abs f > 0", goal_cases)
     case (1 cs')
     then obtain cs where cs_prop: "cs \<in> set css" " set cs \<subseteq> old_edge ` \<E>"
       "cs' = map network_of_network.get_old_edge cs"
-      by auto (metis set_zip_leftD)
+      by \<^marker>\<open>provenance ai\<close> (auto dest: set_zip_leftD)
     hence cs_further_prop:"network_of_network.flowcycle f' cs"
       "set cs \<subseteq> network_of_network.support t s f'"  "distinct cs"
       using css_ws(4) by auto
@@ -388,7 +403,7 @@ proof(cases "Abs f > 0", goal_cases)
       using cs_prop(3)  cs_prop(2)  make_pair by auto
     moreover hence "make_pair ` set cs' = (id o make_pair') ` set cs " 
       using cs_prop(3)  cs_prop(2)  make_pair 
-      by (metis id_comp list.set_map)
+      by \<^marker>\<open>provenance ai\<close> (subst list.set_map[symmetric], simp add: list.set_map)
     ultimately have "awalk (make_pair ` set cs') (fst (hd cs')) (map make_pair cs') (fst (hd cs'))"
       by(simp only:)
         (fastforce intro!: awalk_image[OF _ _ refl, of "make_pair' ` set cs" "prod.fst (make_pair' (hd cs))"
@@ -397,7 +412,22 @@ proof(cases "Abs f > 0", goal_cases)
       by (meson subset_UNIV subset_mono_awalk)
     moreover hence "(fst (hd cs')) = (snd (last cs'))"
       using awalk_fst_last cs_non_empty(2) 
-      by (metis Nil_is_map_conv last_map make_pair' snd_conv)
+    proof \<^marker>\<open>provenance ai\<close> -
+      assume aw: "awalk UNIV (fst (hd cs')) (map make_pair cs') (fst (hd cs'))"
+        and afl: "\<And>es E u v. es \<noteq> [] \<Longrightarrow> awalk E u es v
+          \<Longrightarrow> prod.fst (hd es) = u \<and> prod.snd (last es) = v"
+        and ne: "cs' \<noteq> []"
+      have mp: "map make_pair cs' \<noteq> []"
+        using ne by simp
+      have "prod.snd (last (map make_pair cs')) = snd (last cs')"
+        by (simp add: last_map ne make_pair')
+      moreover have "prod.snd (last (map make_pair cs')) = fst (hd cs')"
+      proof (rule awalk_fst_last[THEN conjunct2])
+        show "map make_pair cs' \<noteq> []" by (fact mp)
+        show "awalk UNIV (fst (hd cs')) (map make_pair cs') (fst (hd cs'))" by (fact aw)
+      qed
+      ultimately show "fst (hd cs') = snd (last cs')" by simp
+    qed
     moreover have e_E:"e \<in> set cs' \<Longrightarrow> e \<in>\<E>" for e
     proof(goal_cases)
       case 1
@@ -451,7 +481,7 @@ proof(cases "Abs f > 0", goal_cases)
       using css_ws(4) unfolding network_of_network.support_def
       by auto
     then obtain C1 C2 where cs'_split:"cs' = C1@[new_edge (create_edge t s)]@C2" 
-      by (metis in_set_conv_decomp_first single_in_append)
+      by \<^marker>\<open>provenance ai\<close> (force simp: in_set_conv_decomp)
     have C1C2_in_E:"set C1 \<union> set C2 \<subseteq> old_edge ` \<E>"
     proof(rule ccontr)
       assume "\<not> set C1 \<union> set C2 \<subseteq> old_edge ` \<E>"
@@ -499,7 +529,8 @@ proof(cases "Abs f > 0", goal_cases)
       using flowcycle_elt(2) flowcycle_elt(3)  props(5) 
       by(auto simp add:awalk_Cons_iff snd'_def  fst'_def  create_edge' cs'_split )   
     moreover hence C2C1_Nil:"C2@C1 \<noteq> []" 
-      by (metis awalk_ends list.simps(8) props(5))
+      using flowcycle_elt(2) flowcycle_elt(3) props(5) awalk_ends
+      by \<^marker>\<open>provenance ai\<close> (fastforce simp add: awalk_Cons_iff snd'_def fst'_def create_edge' cs'_split list.simps(8))
     ultimately have awalk_C2C1:"awalk (make_pair' ` set (C2@C1)) s (map make_pair' (C2@C1)) t"      
       by(fastforce intro!: subset_mono_awalk'[of UNIV s "(map make_pair' (C2 @ C1))" t])
     moreover have "(make_pair' ` set (C2@C1)) \<subseteq> make_pair ` \<E>"
@@ -507,8 +538,15 @@ proof(cases "Abs f > 0", goal_cases)
     moreover have "(map make_pair' (C2@C1)) = map make_pair (map get_old_edge (C2@C1))"
       using C1C2_in_E  make_pair'  by auto
     ultimately have awalk_in_E: "awalk (make_pair ` \<E> ) s (map make_pair (map get_old_edge (C2@C1))) t"
-      using subset_mono_awalk[of "(make_pair' ` set (C2 @ C1))" s
-          "(map make_pair' (C2 @ C1))" t "make_pair ` \<E>"] by metis
+    proof \<^marker>\<open>provenance ai\<close> -
+      assume A1: "awalk (make_pair' ` set (C2 @ C1)) s (map make_pair' (C2 @ C1)) t"
+        and A2: "make_pair' ` set (C2 @ C1) \<subseteq> make_pair ` \<E>"
+        and A3: "map make_pair' (C2 @ C1) = map make_pair (map get_old_edge (C2 @ C1))"
+      have "awalk (make_pair ` \<E>) s (map make_pair' (C2 @ C1)) t"
+        by (rule subset_mono_awalk[OF A1 A2])
+      thus ?thesis
+        by (simp only: A3)
+    qed
     have "awalk UNIV s (map make_pair ps) t"
       using awalk_in_E ps_is  C2C1_Nil 
       by (fastforce intro!: subset_mono_awalk'[where C=UNIV,simplified])
@@ -609,7 +647,7 @@ proof(cases "Abs f > 0", goal_cases)
           using css_ws(4) unfolding network_of_network.support_def
           by auto
         then obtain C1 C2 where cs'_split:"ps = C1@[new_edge (create_edge t s)]@C2" 
-          by (metis in_set_conv_decomp_first single_in_append)
+          using split_list by \<^marker>\<open>provenance ai\<close> fastforce
         have C1C2_in_E:"set C1 \<union> set C2 \<subseteq> old_edge ` \<E>"
         proof(rule ccontr)
           assume "\<not> set C1 \<union> set C2 \<subseteq> old_edge ` \<E>"
@@ -937,11 +975,90 @@ lemma max_flow_iff_not_resreach:
   shows   "is_max_flow s t f \<longleftrightarrow> \<not> resreach f s t"
   using assms max_flow_no_augpath no_max_flow_resreach_standard_proof by blast
 
+end
+
+text \<open>Hence an \<open>s\<close>-\<open>t\<close> flow is maximum iff there is no walk from \<open>s\<close> to \<open>t\<close>
+in the projection.\<close>
+
+lemma max_flow_iff_no_vwalk:
+  assumes "f is s -- t flow"
+  shows "is_max_flow s t f \<longleftrightarrow>
+    \<not> (\<exists>p. vwalk_bet (to_vertex_pair ` {e | e. e \<in> \<EE> \<and> rcap f e > 0}) s p t)"
+proof-
+  have "s \<in> \<V>" "t \<in> \<V>" "s \<noteq> t"
+    using assms
+    by (auto elim: is_s_t_flowE)
+  then show ?thesis
+    using assms
+    by (simp add: max_flow_iff_not_resreach resreach_iff_vwalk)
+qed
+
+
+text \<open>The amount by which the proof of @{thm flow_network.max_flow_no_augpath} augments.\<close>
+
+definition (in flow_network_spec) aug_amount :: "('edge \<Rightarrow> real) \<Rightarrow> 'edge Redge list \<Rightarrow> real" where
+  "aug_amount f q = (if Rcap f (set q) < PInfty then real_of_ereal (Rcap f (set q)) else 1)"
+
+lemma max_in_class_no_augpath:
+  assumes "f is s -- t flow" "Q f"
+    "\<And>g. \<lbrakk>g is s -- t flow; Q g\<rbrakk> \<Longrightarrow> ex g t \<le> ex f t"
+    "\<And>q. \<lbrakk>augpath f q; distinct q; set q \<subseteq> \<EE>; fstv (hd q) = s; sndv (last q) = t\<rbrakk> \<Longrightarrow>
+       Q (augment_edges f (aug_amount f q) q)"
+  shows "\<not> resreach f s t"
+proof
+  assume reach: "resreach f s t"
+  have props: "isuflow f" "ex f s \<le> 0" "s \<in> \<V>" "t \<in> \<V>" "s \<noteq> t"
+    "\<And>x. \<lbrakk>x \<in> \<V>; x \<noteq> s; x \<noteq> t\<rbrakk> \<Longrightarrow> ex f x = 0"
+    using assms(1) by (auto simp add: is_s_t_flow_def)
+  hence bflow: "isbflow f (\<lambda>v. - ex f v)"
+    by (auto simp add: isbflow_def)
+  obtain p where p_prop: "augpath f p" "fstv (hd p) = s" "sndv (last p) = t" "set p \<subseteq> \<EE>"
+    "p \<noteq> []"
+    using resreach_imp_augpath[of f s t] reach
+    by (auto simp add: augpath_def prepath_def)
+  then obtain q where q_prop: "augpath f q" "fstv (hd q) = s" "sndv (last q) = t" "set q \<subseteq> \<EE>"
+    "distinct q" "q \<noteq> []"
+    by (cases "distinct p")
+      (fastforce elim!: prepath_drop_cycles[of p "set p"] intro!: Min_antimono
+        simp add: Rcap_def augpath_def)+
+  define \<gamma> where "\<gamma> = aug_amount f q"
+  have gamma_geq_0: "0 \<le> \<gamma>"
+    using augpath_def order.order_iff_strict q_prop(1)
+    by (auto intro: real_of_ereal_pos simp add: \<gamma>_def aug_amount_def)
+  moreover hence gamma_soft: "ereal \<gamma> \<le> Rcap f (set q)"
+    using augpath_def order.order_iff_strict q_prop(1)
+    by (auto simp add: ereal_real \<gamma>_def aug_amount_def)
+  ultimately have bflow': "(augment_edges f \<gamma> q) is (\<lambda>v. if v = s then - ex f v + \<gamma>
+                             else if v = t then - ex f v - \<gamma> else - ex f v) flow"
+    using q_prop(4) q_prop(5) props(5)
+    by (auto intro!: augment_path_validness_b_pres_source_target_distinct[OF bflow _ q_prop(1),
+          simplified q_prop(2,3)])
+  moreover have "\<gamma> > 0"
+    using gamma_soft gamma_geq_0
+    by (auto simp add: augpath_rcap q_prop(1) \<gamma>_def aug_amount_def zero_less_real_of_ereal)
+  ultimately have "ex (augment_edges f \<gamma> q) t > ex f t"
+    using props(4,5) by (fastforce simp add: isbflow_def)
+  moreover have "(augment_edges f \<gamma> q) is s -- t flow"
+    using bflow' \<open>0 < \<gamma>\<close> props by (auto simp add: is_s_t_flow_def isbflow_def)
+  moreover have "Q (augment_edges f \<gamma> q)"
+    using assms(4)[OF q_prop(1,5,4,2,3)] by (simp add: \<gamma>_def)
+  ultimately show False
+    using assms(3) by fastforce
+qed
+
+
+context
+  fixes s t::'a
+  assumes s_in_V: "s \<in> \<V>"
+  assumes t_in_V: "t \<in> \<V>"
+  assumes s_neq_t: "s \<noteq> t"
+begin
+
 lemma Rescut_min_cut_max_flow:
   assumes "is_s_t_flow f s t"
     "is_min_cut s t (Rescut f s)"
   shows "is_max_flow s t f" 
-  using assms(2) max_flow_iff_not_resreach[OF assms(1)]
+  using assms(2) max_flow_iff_not_resreach[OF s_in_V t_in_V s_neq_t assms(1)]
   by(auto simp add: is_min_cut_def is_s_t_cut_def Rescut_def)
 
 lemma Rescut_of_max_flow_is_min_cut:
@@ -951,23 +1068,23 @@ proof-
   have stflow: "is_s_t_flow f s t" 
     using assms by(auto elim: is_max_flowE)
   obtain X where min_cutX:"is_min_cut s t X"
-    using min_cut_exists by auto
+    using min_cut_exists[OF s_in_V t_in_V s_neq_t] by auto
   have s_in_Rescut_f_s: "s \<in> Rescut f s"
-    using assms is_s_t_cutE max_flow_Rescut_s_t_cut by blast
+    using assms s_in_V t_in_V s_neq_t is_s_t_cutE max_flow_Rescut_s_t_cut by blast
   have "(\<Sum>x\<in>Rescut f s. ereal (if x = s then ex\<^bsub>f\<^esub> t else if x = t then - ex\<^bsub>f\<^esub> t else 0)) =
     ereal (ex\<^bsub>f\<^esub> t + 0)"
-    using max_flow_Rescut_s_t_cut[OF assms] 
+    using max_flow_Rescut_s_t_cut[OF s_in_V t_in_V s_neq_t assms]
     by(subst insert_Diff[symmetric, OF s_in_Rescut_f_s])
       (auto intro: is_min_cutE[OF min_cutX]
         elim!:  is_s_t_cutE[of s t "(Rescut f s)"] 
         simp add:  comm_monoid_add_class.sum.neutral 
         comm_monoid_add_class.sum.insert_remove[OF finite_Rescut[OF s_in_V]])
   hence "Cap (Rescut f s) = ereal (ex\<^bsub>f\<^esub> t + 0)"
-    using max_flow_Rescut_s_t_cut[OF assms]    
+    using max_flow_Rescut_s_t_cut[OF s_in_V t_in_V s_neq_t assms]
     by(subst flow_saturates_res_cut[symmetric, OF _ Rescut_around_in_V[OF s_in_V]])
       (auto intro: s_t_flow_is_ex_bflow[OF stflow])
   then show ?thesis 
-    using max_flow_Rescut_s_t_cut[OF assms]  max_flow_min_cut(1)[OF assms min_cutX]
+    using max_flow_Rescut_s_t_cut[OF s_in_V t_in_V s_neq_t assms]  max_flow_min_cut(1)[OF s_in_V t_in_V s_neq_t assms min_cutX]
     by(auto intro: is_min_cutE[OF min_cutX] simp add:  is_min_cut_def)
 qed
 
@@ -1004,7 +1121,7 @@ proof(rule set_eqI, all \<open>rule\<close>, goal_cases)
 next
   case (2 x)
   then obtain e where "(e \<in> \<E> \<and> (prod.fst (make_pair e) = x \<or> prod.snd (make_pair e) = x))"
-    by (auto simp add: dVs_def) (metis fst_eqD snd_conv)+
+    by \<^marker>\<open>provenance ai\<close> (auto simp add: dVs_def make_pair_function)
   hence "(old_edge e \<in> old_edge ` \<E> \<and> (prod.fst (make_pair' (old_edge e)) = x \<or> prod.snd (make_pair' (old_edge e)) = x))"
     using make_pair by auto
   then show ?case 
@@ -1391,5 +1508,65 @@ proof-
 qed
 
 end
+
+subsection \<open>Integral Maximum Flows\<close>
+
+text \<open>If all capacities are natural numbers or infinite, and some \<open>s\<close>-\<open>t\<close> cut has finite capacity,
+then there is an integral maximum flow. We obtain this from a generalisation of
+@{thm flow_network.max_flow_no_augpath}: a flow that is maximal within a class of flows closed under
+augmentation along augmenting paths admits no augmenting path.\<close>
+
+lemma integral_max_flow_exists:
+  assumes "s \<in> \<V>" "t \<in> \<V>" "s \<noteq> t"
+    "\<And>e. e \<in> \<E> \<Longrightarrow> \<u> e = PInfty \<or> (\<exists>r \<in> \<int>. \<u> e = ereal r)"
+    "is_s_t_cut s t Y" "Cap Y < PInfty"
+  obtains f where "is_max_flow s t f" "is_integral_flow f"
+proof -
+  have "0 \<le> Cap Y"
+    by (auto intro: sum_nonneg simp add: Cap_def u_non_neg)
+  then obtain c where c: "Cap Y = ereal c"
+    using assms(6) by (cases "Cap Y") auto
+  define Vals where
+    "Vals = {n::int. \<exists>f. (f is s -- t flow) \<and> is_integral_flow f \<and> ex f t = of_int n}"
+  have ex_bound: "0 \<le> ex f t \<and> ex f t \<le> c" if "f is s -- t flow" for f
+    using s_t_flow_excess_s_t[OF that] ex_less_cut_cap[OF assms(1-3,5) that] c that
+    by (auto simp add: is_s_t_flow_def)
+  hence "Vals \<subseteq> {0..\<lfloor>c\<rfloor>}"
+    by (fastforce simp add: Vals_def le_floor_iff)
+  hence fin: "finite Vals"
+    by (rule finite_subset) simp
+  have "0 \<in> Vals"
+    using zero_flow_is_s_t_flow[OF assms(1-3)]
+    by (auto simp add: Vals_def is_integral_flow_def ex_def intro!: exI[of _ "\<lambda>e. 0"])
+  then obtain f where f: "f is s -- t flow" "is_integral_flow f" "ex f t = of_int (Max Vals)"
+    using Max_in[OF fin] by (fastforce simp add: Vals_def)
+  have max: "ex g t \<le> ex f t" if g: "g is s -- t flow" "is_integral_flow g" for g
+  proof -
+    obtain n where n: "ex g t = of_int n"
+      using integral_ex[OF g(2)] Ints_cases by metis
+    hence "n \<in> Vals"
+      using g by (auto simp add: Vals_def)
+    thus ?thesis
+      using fin f(3) n by simp
+  qed
+  have closed: "is_integral_flow (augment_edges f (aug_amount f q) q)" if q: "set q \<subseteq> \<EE>" for q
+  proof (rule augment_edges_integral[OF f(2) _ q])
+    show "aug_amount f q \<in> \<int>"
+    proof (cases "Rcap f (set q) < PInfty")
+      case True
+      then obtain r where "Rcap f (set q) = ereal r" "r \<in> \<int>"
+        using Rcap_integral[OF f(2) assms(4) q] by blast
+      thus ?thesis
+        using True by (simp add: aug_amount_def)
+    qed (simp add: aug_amount_def)
+  qed
+  have "\<not> resreach f s t"
+    using max_in_class_no_augpath[of f s t is_integral_flow] f(1,2) max closed by blast
+  hence "is_max_flow s t f"
+    using no_max_flow_resreach[OF assms(1-3) f(1)] by simp
+  thus ?thesis
+    using that f(2) by blast
+qed
+
 end
 end

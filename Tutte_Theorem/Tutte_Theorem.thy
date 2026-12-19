@@ -1,6 +1,13 @@
+(*
+  Author: Ralitsa Dordjonova
+  Author: Mohammad Abdulaziz
+*)
+
 theory Tutte_Theorem
   imports Odd_Components Cardinality_Sums
 begin
+
+provenance human
 
 definition tutte_condition where
   "tutte_condition G = ( \<forall> X \<subseteq> Vs G. card (odd_comps_in_diff G X) \<le> card X)"
@@ -47,7 +54,12 @@ proof -
     by (simp add: assms(1) finite_odd_comps_in_diff)
   have "{} \<subseteq> G" by auto
   then have "card (odd_comps_in_diff G {}) \<le> card {}" using assms(2) 
-    by (metis card.empty empty_subsetI tutte_conditionE)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "{} \<subseteq> Vs G"
+      by simp
+    then show ?thesis
+      using assms(2) tutte_condition_member by fastforce
+  qed
   then show ?thesis 
     using \<open>finite (odd_comps_in_diff G {})\<close> by auto
 qed
@@ -58,18 +70,73 @@ lemma connected_comp_if_comp_out_empty:
   shows "C \<in> connected_components G"
 proof -
   obtain x where "x \<in> Vs G \<and> x \<in> C"
-    using component_in_E[of C G X] 
-    by (metis assms(1) disjoint_iff_not_equal le_iff_inf odd_components_nonempty)
-  then have "connected_component (graph_diff G X) x = C"
+  proof \<^marker>\<open>provenance ai\<close> -
+    have odd_C: "odd (card C)"
+      using assms diff_odd_compoenent_has_odd_card by blast
+    have C_ne: "C \<noteq> {}"
+    proof
+      assume "C = {}"
+      then have "card C = 0" by simp
+      with odd_C show False by simp
+    qed
+    then obtain c where c_mem: "c \<in> C" by blast
+    have "C \<subseteq> Vs G"
+      using assms component_in_E by blast
+    then have "c \<in> Vs G \<and> c \<in> C"
+      using c_mem by blast
+    then show thesis
+      using that by blast
+  qed
+  then have "connected_component (G \<setminus> X) x = C"
     using odd_comps_in_diff_is_component[of C G X] 
     by (simp add: \<open>C \<in> odd_comps_in_diff G X\<close>)
   have " \<nexists>x y. x \<in> C \<and> y \<in> X \<and> {x, y} \<in> G" 
-    by (metis assms(2) comp_outI insert_absorb insert_commute insert_not_empty)
-  then have "\<forall>x y. {x, y} \<in> G \<and> x \<in> C \<longrightarrow> {x, y} \<in> graph_diff G X"   
+  proof \<^marker>\<open>provenance ai\<close>
+    assume "\<exists>x y. x \<in> C \<and> y \<in> X \<and> {x, y} \<in> G"
+    then obtain x y where xy: "x \<in> C" "y \<in> X" "{x, y} \<in> G" by auto
+    have "{y, x} \<in> comp_out G C X"
+    proof (rule comp_outI)
+      show "{y, x} = {y, x}" by simp
+      show "x \<in> C" using xy(1) by simp
+      show "y \<in> X" using xy(2) by simp
+      show "{y, x} \<in> G" using xy(3) by (simp add: insert_commute)
+    qed
+    then show False using assms(2) by simp
+  qed
+  then have "\<forall>x y. {x, y} \<in> G \<and> x \<in> C \<longrightarrow> {x, y} \<in> (G \<setminus> X)"   
     using assms(1) odd_comps_in_diff_not_in_X 
-    by (metis Int_empty_left disjoint_iff_not_equal graph_diffI insert_disjoint(1))
+  proof \<^marker>\<open>provenance ai\<close> (intro allI impI)
+    fix x y
+    assume "{x, y} \<in> G \<and> x \<in> C"
+    hence edge: "{x, y} \<in> G" and xC: "x \<in> C" by auto
+    have xX: "x \<notin> X"
+      using assms(1) odd_comps_in_diff_not_in_X xC by blast
+    have yX: "y \<notin> X"
+    proof
+      assume "y \<in> X"
+      hence "x \<in> C \<and> y \<in> X \<and> {x, y} \<in> G" using xC edge by blast
+      thus False
+        using \<open>\<nexists>x y. x \<in> C \<and> y \<in> X \<and> {x, y} \<in> G\<close> by blast
+    qed
+    have "{x, y} \<inter> X = {}" using xX yX by blast
+    thus "{x, y} \<in> (G \<setminus> X)" using edge graph_diffI by blast
+  qed
   then have "\<forall>x y. {x, y} \<in> G \<and> x \<in> C \<longrightarrow> y \<in> C" 
-    by (metis assms(1) odd_comps_in_diff_is_component vertices_edges_in_same_component)
+  proof \<^marker>\<open>provenance ai\<close> (intro allI impI)
+    fix x y
+    assume "{x, y} \<in> G \<and> x \<in> C"
+    then have xy_G: "{x, y} \<in> G" and xC: "x \<in> C"
+      by auto
+    have "{x, y} \<in> (G \<setminus> X)"
+      using xy_G xC \<open>\<forall>x y. {x, y} \<in> G \<and> x \<in> C \<longrightarrow> {x, y} \<in> (G \<setminus> X)\<close>
+      by blast
+    then have "y \<in> connected_component (G \<setminus> X) x"
+      by (rule vertices_edges_in_same_component)
+    moreover have "connected_component (G \<setminus> X) x = C"
+      using odd_comps_in_diff_is_component[OF assms(1) xC] .
+    ultimately show "y \<in> C"
+      by simp
+  qed
   have "connected_component G x = C" 
   proof(safe)
     fix y
@@ -83,23 +150,69 @@ proof -
       case False
       then obtain p where p_walk:"walk_betw G x p y"
         using `y \<in> connected_component G x`
-        by (metis  in_con_comp_has_walk )
+        proof \<^marker>\<open>provenance ai\<close> -
+        have yx: "y \<noteq> x"
+          using False by blast
+        show thesis
+        proof (rule in_con_comp_has_walk[OF `y \<in> connected_component G x` yx])
+          fix q
+          assume "walk_betw G x q y"
+          then show thesis by (rule that)
+        qed
+      qed
       then have "hd p \<in> C" 
         by (simp add: \<open>x \<in> Vs G \<and> x \<in> C\<close> walk_between_nonempty_pathD(3))
       then have "path G p" 
         using p_walk unfolding walk_betw_def  by auto
       then have "\<forall>z \<in> set p. z \<in> C"  using `hd p \<in> C`
-        apply (induct p)
-          apply force
-         apply auto[1]
-        by (metis \<open>\<forall>x y. {x, y} \<in> G \<and> x \<in> C \<longrightarrow> y \<in> C\<close> list.sel(1) set_ConsD)
+        proof \<^marker>\<open>provenance ai\<close> (induction p)
+          case path0
+          then show ?case by simp
+        next
+          case (path1 v)
+          then show ?case by simp
+        next
+          case (path2 v v' vs)
+          have "v \<in> C"
+            using path2.prems by simp
+          have "{v, v'} \<in> G"
+            using path2.hyps(1) by blast
+          then have "v' \<in> C"
+            using \<open>v \<in> C\<close> \<open>\<forall>x y. {x, y} \<in> G \<and> x \<in> C \<longrightarrow> y \<in> C\<close> by blast
+          then have "hd (v' # vs) \<in> C"
+            by simp
+          then have "\<forall>z \<in> set (v' # vs). z \<in> C"
+            using path2.IH by blast
+          then show ?case
+            using \<open>v \<in> C\<close> by auto
+        qed
       then show "y \<in> C" 
-        by (metis last_in_set p_walk walk_betw_def)
+        proof \<^marker>\<open>provenance ai\<close> -
+          have "p \<noteq> []"
+            using p_walk by auto
+          have "last p = y"
+            using walk_between_nonempty_pathD(4)[OF p_walk] by simp
+          from \<open>p \<noteq> []\<close> have "last p \<in> set p"
+            by (rule last_in_set)
+          then have "y \<in> set p"
+            using \<open>last p = y\<close> by simp
+          then show ?thesis
+            using \<open>\<forall>z \<in> set p. z \<in> C\<close> by blast
+        qed
     qed   
-  qed (metis \<open>connected_component (graph_diff G X) x = C\<close> 
-      con_comp_subset graph_diff_subset insert_absorb insert_subset)
+next
+  fix y
+  assume "y \<in> C"
+  then have "y \<in> connected_component (G \<setminus> X) x"
+    using \<open>connected_component (G \<setminus> X) x = C\<close> by \<^marker>\<open>provenance ai\<close> simp
+  moreover have "connected_component (G \<setminus> X) x \<subseteq> connected_component G x"
+    by \<^marker>\<open>provenance ai\<close> (rule con_comp_subset) (rule graph_diff_subset)
+  ultimately show "y \<in> connected_component G x" by \<^marker>\<open>provenance ai\<close> auto
+qed
   then show ?thesis 
-    by (metis \<open>x \<in> Vs G \<and> x \<in> C\<close> connected_components_closed' own_connected_component_unique)
+    using \<open>x \<in> Vs G \<and> x \<in> C\<close>
+    unfolding connected_components_def
+    by \<^marker>\<open>provenance ai\<close> blast
 qed
 
 lemma comp_out_nonempty:
@@ -112,15 +225,34 @@ proof(rule ccontr)
   then have "comp_out G C X = {}" by auto
   obtain x where "x \<in> Vs G \<and> x \<in> C"
     using component_in_E[of C G X] assms(2)
-    by (metis odd_components_nonempty subset_empty subset_eq)
-  then have "connected_component (graph_diff G X) x = C"
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "C \<subseteq> Vs G"
+      using component_in_E assms(2) by blast
+    moreover have "C \<noteq> {}"
+      using odd_components_nonempty assms(1) assms(2) by blast
+    ultimately show thesis
+      using that by blast
+  qed
+  then have "connected_component (G \<setminus> X) x = C"
     using odd_comps_in_diff_is_component[of C G X] 
     by (simp add: \<open>C \<in> odd_comps_in_diff G X\<close>)
   have "C \<in> connected_components G" 
     by (meson \<open>comp_out G C X = {}\<close> assms(2) connected_comp_if_comp_out_empty)
-  then have "C \<in> (odd_comps_in_diff G {})" 
-    by (metis assms(2) diff_odd_compoenent_has_odd_card graph_diff_empty 
-        odd_comps_in_diff_are_componentsI2)
+  have "C \<in> (odd_comps_in_diff G {})"
+  proof \<^marker>\<open>provenance ai\<close> -
+    have codd: "odd (card C)"
+      using assms(2) diff_odd_compoenent_has_odd_card by blast
+    obtain v where v: "v \<in> Vs G" "C = connected_component G v"
+      using \<open>C \<in> connected_components G\<close> unfolding connected_components_def by auto
+    have cc: "connected_component G v = connected_component (G \<setminus> {}) v"
+      using graph_diff_empty by (rule arg_cong)
+    have "C = connected_component (G \<setminus> {}) v"
+      using v(2) by simp
+    then have "\<exists>x \<in> Vs G - {}. C = connected_component (G \<setminus> {}) x \<and> odd (card C)"
+      using v(1) codd by blast
+    then show "C \<in> odd_comps_in_diff G {}"
+      using odd_comps_in_diff_are_components[of G "{}"] assms(1) by auto
+  qed
   then show False using odd_components_in_tutte_graph[of G]
     by (simp add: assms  odd_components_in_tutte_graph)
 qed
@@ -135,10 +267,32 @@ proof(rule ccontr)
     by (meson le_less_linear tutte_condition_def)
   then have "X \<subseteq> Vs M" "graph_invar G" "matching M" "M\<subseteq>G" "Vs M = Vs G"
     using \<open>perfect_matching G M\<close> perfect_matchingE assms(2)
-    by metis+ 
+proof \<^marker>\<open>provenance ai\<close> -
+  have pm: "M \<subseteq> G" "matching M" "Vs G = Vs M"
+    using \<open>perfect_matching G M\<close> by (simp add: perfect_matching_def)+
+  have X_sub: "X \<subseteq> Vs G"
+    using \<open>X \<subseteq> Vs G \<and> card (odd_comps_in_diff G X) > card X\<close> by blast
+  show "X \<subseteq> Vs M"
+    using X_sub pm(3) by auto
+  show "graph_invar G"
+    using assms(2) by auto
+  show "matching M"
+    using pm(2) by auto
+  show "M \<subseteq> G"
+    using pm(1) by auto
+  show "Vs M = Vs G"
+    using pm(3) by auto
+qed
   then have "finite (Vs M)" by simp
   have "finite M" 
-    by (metis Vs_def \<open>Vs M = Vs G\<close> \<open>graph_invar G\<close> finite_UnionD)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "finite (Vs G)"
+      using \<open>graph_invar G\<close> by simp
+    then have "finite (Vs M)"
+      using \<open>Vs M = Vs G\<close> by simp
+    then show "finite M"
+      unfolding Vs_def using finite_UnionD by blast
+  qed
   let ?comp_out  = "\<lambda> C. {e. e \<in> M \<and> (\<exists> x y. e = {x,y} \<and> y \<in> C \<and> x \<in> X)}"
   let ?QX = "(odd_comps_in_diff G X)"
   have 2: "\<forall> e\<in> G. card e = 2" 
@@ -152,7 +306,19 @@ proof(rule ccontr)
     have "card (Vs (?comp_out C)) =  sum (\<lambda> e. card e) (?comp_out C)"
       using \<open>finite (Vs M)\<close> \<open>matching M\<close> matching_card_is_sum by fastforce
     also have "\<dots> =  sum (\<lambda> e. 2) (?comp_out C)" 
-      by (smt (verit, del_insts) \<open>M \<subseteq> G\<close> \<open>graph_invar G\<close> card_edge mem_Collect_eq subset_eq sum.cong)
+    proof \<^marker>\<open>provenance ai\<close> (rule sum.cong)
+      show "?comp_out C = ?comp_out C"
+        by simp
+    next
+      fix e
+      assume "e \<in> ?comp_out C"
+      then have "e \<in> M"
+        by simp
+      then have "e \<in> G"
+        using \<open>M \<subseteq> G\<close> by blast
+      then show "card e = 2"
+        using \<open>graph_invar G\<close> card_edge by blast
+    qed
     also have "\<dots> = card (?comp_out C) * 2" by simp  
     ultimately show "\<dots> = card (Vs (?comp_out C))" 
       by presburger
@@ -175,10 +341,54 @@ proof(rule ccontr)
   have "\<forall>C \<in> ?QX. finite ((Vs (?comp_out C)) \<inter> X)" 
     by (meson \<open>X \<subseteq> Vs M\<close> \<open>finite (Vs M)\<close> finite_Int finite_subset)
   have "finite ?QX" 
-    by (metis \<open>X \<subseteq> Vs G \<and> card X < card ?QX\<close> card_eq_0_iff card_gt_0_iff less_imp_triv)
+proof \<^marker>\<open>provenance ai\<close> (rule ccontr)
+    assume "infinite ?QX"
+    then have "card ?QX = 0" by simp
+    then show False
+      using \<open>X \<subseteq> Vs G \<and> card X < card ?QX\<close> by simp
+  qed
   have "\<forall> C1 \<in>?QX. \<forall> C2 \<in> ?QX.  C1 \<noteq> C2 \<longrightarrow> ((Vs (?comp_out C1))) \<inter> ((Vs (?comp_out C2))) = {}"
-    by (smt (verit, del_insts) \<open>matching M\<close> diff_component_disjoint odd_comps_in_diff_not_in_X 
-        disjoint_iff_not_equal doubleton_eq_iff matching_unique_match mem_Collect_eq vs_member)
+  proof \<^marker>\<open>provenance ai\<close> (intro ballI impI)
+    fix C1 C2
+    assume C1_mem: "C1 \<in> ?QX" and C2_mem: "C2 \<in> ?QX" and neq: "C1 \<noteq> C2"
+    show "Vs (?comp_out C1) \<inter> Vs (?comp_out C2) = {}"
+    proof (rule ccontr)
+      assume "Vs (?comp_out C1) \<inter> Vs (?comp_out C2) \<noteq> {}"
+      then obtain z where "z \<in> Vs (?comp_out C1)" and "z \<in> Vs (?comp_out C2)"
+        by auto
+      then obtain e1 where "z \<in> e1" and e1_mem: "e1 \<in> ?comp_out C1"
+        by (meson vs_member_elim)
+      from \<open>z \<in> Vs (?comp_out C2)\<close> obtain e2 where "z \<in> e2" and e2_mem: "e2 \<in> ?comp_out C2"
+        by (meson vs_member_elim)
+      obtain x1 y1 where e1_eq: "e1 = {x1, y1}" and y1_C1: "y1 \<in> C1" and x1_X: "x1 \<in> X"
+        and e1_M: "e1 \<in> M"
+        using e1_mem by auto
+      obtain x2 y2 where e2_eq: "e2 = {x2, y2}" and y2_C2: "y2 \<in> C2" and x2_X: "x2 \<in> X"
+        and e2_M: "e2 \<in> M"
+        using e2_mem by auto
+      have C1_disj_X: "C1 \<inter> X = {}"
+        using C1_mem odd_comps_in_diff_not_in_X by blast
+      have C2_disj_X: "C2 \<inter> X = {}"
+        using C2_mem odd_comps_in_diff_not_in_X by blast
+      have y2_notX: "y2 \<notin> X"
+        using C2_disj_X y2_C2 by blast
+      have "e1 \<inter> e2 \<noteq> {}"
+        using \<open>z \<in> e1\<close> \<open>z \<in> e2\<close> by auto
+      with \<open>matching M\<close> e1_M e2_M have "e1 = e2"
+        unfolding matching_def by blast
+      with e1_eq e2_eq have pair_eq: "{x1, y1} = {x2, y2}"
+        by simp
+      have "x1 \<noteq> y2"
+        using x1_X y2_notX by blast
+      with pair_eq have xy_eq: "x1 = x2 \<and> y1 = y2"
+        by (auto simp: doubleton_eq_iff)
+      then have "y1 \<in> C1 \<inter> C2"
+        using y1_C1 y2_C2 by auto
+      moreover have "C1 \<inter> C2 = {}"
+        using C1_mem C2_mem neq by (rule diff_component_disjoint)
+      ultimately show False by simp
+    qed
+  qed
   then have "\<forall> C1 \<in>?QX. \<forall> C2 \<in> ?QX. 
     C1 \<noteq> C2 \<longrightarrow> ((Vs (?comp_out C1)) \<inter> X) \<inter> ((Vs (?comp_out C2)) \<inter> X) = {}"   
     by blast
@@ -187,8 +397,17 @@ proof(rule ccontr)
     using union_card_is_sum[of "?QX" ?f] `\<forall>C \<in> ?QX. finite ((Vs (?comp_out C)) \<inter> X)`
       `finite ?QX`  by presburger
   then  have "sum (\<lambda> C. card ((Vs (?comp_out C)) \<inter> X)) ?QX \<le> card X" 
-    by (metis (no_types, lifting) \<open>(\<Union>C \<in>?QX. ((Vs (?comp_out C)) \<inter> X)) \<subseteq> X\<close> 
-        \<open>X \<subseteq> Vs M\<close> \<open>finite (Vs M)\<close> card_mono finite_subset)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have fin_X: "finite X"
+      using finite_subset[OF \<open>X \<subseteq> Vs M\<close> \<open>finite (Vs M)\<close>] .
+    have le_card: "card (\<Union>C \<in>?QX. ((Vs (?comp_out C)) \<inter> X)) \<le> card X"
+      using card_mono[OF fin_X \<open>(\<Union>C \<in>?QX. ((Vs (?comp_out C)) \<inter> X)) \<subseteq> X\<close>] .
+    show ?thesis
+      using le_card
+        \<open>card (\<Union>C \<in>?QX. ((Vs (?comp_out C)) \<inter> X)) = 
+    sum (\<lambda> C. card (Vs (?comp_out C) \<inter> X)) ?QX\<close>
+      by simp
+  qed
   then have "sum (\<lambda> C. card (?comp_out C)) ?QX \<le> card X" 
     using \<open>\<forall> C \<in> ?QX. card ((Vs (?comp_out C)) \<inter> X) = card (?comp_out C)\<close> by auto
   then have "\<forall> C \<in> ?QX. finite (?comp_out C)" 
@@ -210,22 +429,69 @@ proof(rule ccontr)
         then have "e \<inter> X = {}" 
           using \<open>C \<in> odd_comps_in_diff G X\<close> \<open>{e \<in> M. \<exists>x y. e = {x, y} \<and> y \<in> C \<and> x \<in> X} = {}\<close>
             assms_edge(1) assms_edge(5) odd_comps_in_diff_not_in_X by blast
-        then have "e \<in> (graph_diff G X)" 
+        then have "e \<in> (G \<setminus> X)" 
           using \<open>M \<subseteq> G\<close> \<open>e \<in> M\<close> 
           by (simp add: graph_diffI subsetD)
         then have "x \<in> C"
-          by (metis \<open>C \<in> odd_comps_in_diff G X\<close> \<open>e = {x, y}\<close> assms_edge(5) 
-                   connected_components_member_sym odd_comps_in_diff_is_component
-                   vertices_edges_in_same_component)
+          proof \<^marker>\<open>provenance ai\<close> -
+            have "{x, y} \<in> (G \<setminus> X)"
+              using \<open>e \<in> (G \<setminus> X)\<close> \<open>e = {x, y}\<close> by simp
+            then have "y \<in> connected_component (G \<setminus> X) x"
+              by (rule vertices_edges_in_same_component)
+            then have "connected_component (G \<setminus> X) y = connected_component (G \<setminus> X) x"
+              by (rule connected_components_member_eq)
+            moreover have "connected_component (G \<setminus> X) y = C"
+              by (rule odd_comps_in_diff_is_component[OF \<open>C \<in> odd_comps_in_diff G X\<close> assms_edge(5)])
+            ultimately have "connected_component (G \<setminus> X) x = C"
+              by simp
+            have xin: "x \<in> connected_component (G \<setminus> X) x"
+              by (rule in_own_connected_component)
+            then show "x \<in> C"
+              using \<open>connected_component (G \<setminus> X) x = C\<close> by simp
+          qed
         then show "y \<in> {}"  using \<open>x \<notin> C\<close> by auto
       qed
       have " ((Vs M) \<inter> C) = C" 
-        by (metis Int_absorb1 \<open>C \<in> odd_comps_in_diff G X\<close> \<open>Vs M = Vs G\<close> component_in_E)
+      proof \<^marker>\<open>provenance ai\<close> -
+        have "C \<subseteq> Vs G"
+          using \<open>C \<in> odd_comps_in_diff G X\<close> component_in_E by blast
+        then show ?thesis
+          using \<open>Vs M = Vs G\<close> by blast
+      qed
       have "card ((Vs M) \<inter> C) = sum (\<lambda> e. card (e \<inter> C)) M"
         using matching_int_card_is_sum[of M M C]  `matching M`  \<open>finite (Vs M)\<close> by blast
       then have "even (card C)" 
         using \<open>Vs M \<inter> C = C\<close>
-        by (smt (verit) "2" \<open>M \<subseteq> G\<close> e_in_C dvd_sum even_numeral odd_card_imp_not_empty subset_eq)
+        proof \<^marker>\<open>provenance ai\<close> -
+          have card_eq: "card C = sum (\<lambda>e. card (e \<inter> C)) M"
+            using \<open>card (Vs M \<inter> C) = sum (\<lambda> e. card (e \<inter> C)) M\<close> \<open>Vs M \<inter> C = C\<close> by simp
+          have dvd_each: "\<And>e. e \<in> M \<Longrightarrow> 2 dvd card (e \<inter> C)"
+          proof -
+            fix e
+            assume eM: "e \<in> M"
+            from e_in_C eM have "e \<inter> C = {} \<or> e \<inter> C = e"
+              by blast
+            then show "2 dvd card (e \<inter> C)"
+            proof
+              assume "e \<inter> C = {}"
+              then show ?thesis by simp
+            next
+              assume eC: "e \<inter> C = e"
+              from eM \<open>M \<subseteq> G\<close> have "e \<in> G"
+                by blast
+              with "2" have "card e = 2"
+                by blast
+              with eC show ?thesis
+                by simp
+            qed
+          qed
+          have "2 dvd sum (\<lambda>e. card (e \<inter> C)) M"
+            using dvd_sum[OF dvd_each] .
+          with card_eq have "2 dvd card C"
+            by simp
+          then show ?thesis
+            by presburger
+        qed
       then show False 
         using diff_odd_compoenent_has_odd_card[of C G X] \<open>C \<in> ?QX\<close> by auto
     qed
@@ -246,7 +512,20 @@ lemma odd_comps_in_diff_connected:
   assumes "C \<in> (odd_comps_in_diff G X)" 
   shows "\<exists>x y. x \<in> C \<and> y \<in> X \<and> {x, y} \<in> G"
   using comp_out_nonempty[of G C X] 
-  by (smt (verit, best) Collect_empty_eq assms(1) assms(2) assms(3) comp_out_def insert_commute)
+proof \<^marker>\<open>provenance ai\<close> -
+  have "comp_out G C X \<noteq> {}"
+    using assms comp_out_nonempty[of G C X] by blast
+  then obtain e where "e \<in> comp_out G C X"
+    by blast
+  then have "e \<in> G \<and> (\<exists>x y. e = {x, y} \<and> y \<in> C \<and> x \<in> X)"
+    by (simp add: comp_out_member)
+  then obtain x y where xy: "e = {x, y}" "y \<in> C" "x \<in> X" "e \<in> G"
+    by auto
+  then have "{y, x} \<in> G"
+    by (simp add: insert_commute)
+  then show ?thesis
+    using xy by blast
+qed
 
 definition barrier where
   "barrier G X = ( X \<noteq> {} \<and> card (odd_comps_in_diff G X) = card X)"
@@ -256,13 +535,13 @@ lemma diff_components_finite:
   shows "finite (odd_comps_in_diff G X)" 
   unfolding odd_comps_in_diff_def
 proof(safe)
-  have "finite (connected_components (graph_diff G (X)))"
+  have "finite (connected_components (G \<setminus> X))"
     by (meson Vs_subset assms finite_con_comps finite_subset graph_diff_subset)
-  have "  (odd_components (graph_diff G X)) \<subseteq> connected_components (graph_diff G X)"
+  have "  (odd_components (G \<setminus> X)) \<subseteq> connected_components (G \<setminus> X)"
     unfolding odd_components_def connected_components_def 
     using odd_componentE by fastforce
-  then show "finite  (odd_components (graph_diff G (X)))" 
-    using \<open>finite (connected_components (graph_diff G (X)))\<close> finite_subset by blast
+  then show "finite  (odd_components (G \<setminus> X))" 
+    using \<open>finite (connected_components (G \<setminus> X))\<close> finite_subset by blast
   have "finite (Vs G)"          
     by (simp add: assms)
   have "finite  {{v} |v. v \<in> Vs G}"
@@ -296,26 +575,26 @@ proof(safe)
 qed
 
 lemma new_components_subset_of_old_one:
-  assumes "C' \<in> odd_comps_in_diff (component_edges (graph_diff G X) C) Y"
-  shows "C' \<subseteq> Vs (component_edges (graph_diff G X) C)"
-  using component_in_E[of C' "(component_edges (graph_diff G X) C)" "Y"]   
+  assumes "C' \<in> odd_comps_in_diff (component_edges (G \<setminus> X) C) Y"
+  shows "C' \<subseteq> Vs (component_edges (G \<setminus> X) C)"
+  using component_in_E[of C' "(component_edges (G \<setminus> X) C)" "Y"]   
   using assms by blast
 
 lemma new_components_in_old_one:
   assumes "graph_invar G"
   assumes "X \<subseteq> Vs G"
   assumes "C \<in> (odd_comps_in_diff G X)"
-  shows " Vs  (component_edges (graph_diff G X) C) \<subseteq> C" 
+  shows " Vs  (component_edges (G \<setminus> X) C) \<subseteq> C" 
 proof
   fix x
-  assume "x \<in> Vs (component_edges (graph_diff G X) C)"
-  then have "\<exists>e. e \<in> (component_edges (graph_diff G X) C) \<and> x\<in>e"
+  assume "x \<in> Vs (component_edges (G \<setminus> X) C)"
+  then have "\<exists>e. e \<in> (component_edges (G \<setminus> X) C) \<and> x\<in>e"
     by (meson vs_member_elim)
-  then obtain e where " e \<in> (component_edges (graph_diff G X) C) \<and> x\<in>e" by auto
+  then obtain e where " e \<in> (component_edges (G \<setminus> X) C) \<and> x\<in>e" by auto
   then have "e \<subseteq> C" unfolding component_edges_def  
     by auto
   then show "x\<in>C" 
-    using \<open>e \<in> component_edges (graph_diff G X) C \<and> x \<in> e\<close> by auto
+    using \<open>e \<in> component_edges (G \<setminus> X) C \<and> x \<in> e\<close> by auto
 qed
 
 lemma new_components_intersection_old_is_empty:
@@ -324,18 +603,25 @@ lemma new_components_intersection_old_is_empty:
   assumes "C \<in> (odd_comps_in_diff G X)"
   assumes "Y \<subseteq> C"
   shows "(odd_comps_in_diff G X - {C}) \<inter> 
- odd_comps_in_diff (component_edges (graph_diff G X) C) Y= {}" 
+ odd_comps_in_diff (component_edges (G \<setminus> X) C) Y= {}" 
 proof(rule ccontr)
   assume "(odd_comps_in_diff G X - {C}) \<inter>
-    odd_comps_in_diff (component_edges (graph_diff G X) C) Y \<noteq> {}"
+    odd_comps_in_diff (component_edges (G \<setminus> X) C) Y \<noteq> {}"
   then obtain C' where C':"C' \<in> (odd_comps_in_diff G X - {C}) \<inter>
-    odd_comps_in_diff (component_edges (graph_diff G X) C) Y"
+    odd_comps_in_diff (component_edges (G \<setminus> X) C) Y"
     by (meson ex_in_conv)
   then have "C' \<subseteq> C" using new_components_in_old_one[of G X C]
       new_components_subset_of_old_one[of C' G X C Y] assms(1-3)
      by auto
   have "\<forall>C'\<in>odd_comps_in_diff G X - {C}. C' \<inter> C = {}" 
-    by (metis DiffD2  assms(3) diff_component_disjoint insert_Diff insert_iff)
+  proof \<^marker>\<open>provenance ai\<close>
+    fix C'
+    assume "C' \<in> odd_comps_in_diff G X - {C}"
+    then have C'_in: "C' \<in> odd_comps_in_diff G X" and C'_neq: "C' \<noteq> C"
+      by auto
+    then show "C' \<inter> C = {}"
+      using assms(1) assms(3) diff_component_disjoint by fastforce
+  qed
   have "C' \<inter> C = {}" 
     by (meson IntD1 C' \<open>\<forall>C'\<in>odd_comps_in_diff G X - {C}. C' \<inter> C = {}\<close>)
   then have "C' = {}" 
@@ -354,28 +640,50 @@ lemma max_barrier_add_vertex_empty_odd_components:
   assumes "\<forall> Y \<in> {Z. Z \<subseteq> Vs G \<and> barrier G Z}. Y \<noteq> X \<longrightarrow> \<not> (X \<subseteq> Y)"
   assumes "C \<in> (odd_comps_in_diff G X)"
   assumes "x \<in> C"
-  shows "odd_comps_in_diff (component_edges (graph_diff G X) C) {x} = {}" (is "?docX = {}")
+  shows "odd_comps_in_diff (component_edges (G \<setminus> X) C) {x} = {}" (is "?docX = {}")
 proof(rule ccontr)
   assume asm: "?docX \<noteq> {}"
   have "{x} \<noteq> {}" 
     by simp
   have odd_diffUn:"odd_comps_in_diff G (X \<union> {x}) =
- odd_comps_in_diff G X - {C} \<union> odd_comps_in_diff (component_edges (graph_diff G X) C) {x}"
+ odd_comps_in_diff G X - {C} \<union> odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}"
     using add_subset_change_odd_components[of G X C "{x}"] assms by auto
-  have "graph_invar (component_edges (graph_diff G X) C)" 
-    by (smt (verit) Connected_Components.component_edges_subset assms(1) graph_diff_subset graph_invar_subset)
+  have "graph_invar (component_edges (G \<setminus> X) C)" 
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "component_edges (G \<setminus> X) C \<subseteq> (G \<setminus> X)"
+      using Connected_Components.component_edges_subset by blast
+    moreover have "(G \<setminus> X) \<subseteq> G"
+      using graph_diff_subset by blast
+    ultimately have "component_edges (G \<setminus> X) C \<subseteq> G"
+      by (rule subset_trans)
+    then show ?thesis
+      using assms(1) graph_invar_subset by meson
+  qed
   have "finite ?docX" 
-    using diff_components_finite[of "(component_edges (graph_diff G X) C)"]
-    using \<open>graph_invar (component_edges (graph_diff G X) C)\<close> by blast
+    using diff_components_finite[of "(component_edges (G \<setminus> X) C)"]
+    using \<open>graph_invar (component_edges (G \<setminus> X) C)\<close> by blast
   then have "card ?docX \<ge> 1" 
     by (simp add: Suc_leI asm card_gt_0_iff)
   have "card (odd_comps_in_diff G (X\<union>{x})) \<le> card (X\<union>{x})"
-    using assms(2) unfolding tutte_condition_def 
-    by (metis Un_insert_right assms(3) assms(6) assms(7) boolean_algebra_cancel.sup0 component_in_E 
-        insert_subset subsetD)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "C \<subseteq> Vs G"
+      using assms(6) component_in_E by blast
+    then have "x \<in> Vs G"
+      using assms(7) by blast
+    then have "X \<union> {x} \<subseteq> Vs G"
+      using assms(3) by blast
+    then show "card (odd_comps_in_diff G (X\<union>{x})) \<le> card (X\<union>{x})"
+      using assms(2) tutte_conditionE by blast
+  qed
   then have "card (odd_comps_in_diff G (X\<union>{x}))\<le> card X +1" 
-    by (metis One_nat_def Un_insert_right  add.right_neutral add_Suc_right assms(1) assms(3) 
-        boolean_algebra_cancel.sup0 card.insert finite_subset insert_absorb trans_le_add1)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "card (X \<union> {x}) \<le> card X + card {x}"
+      by (rule card_Un_le)
+    then have "card (odd_comps_in_diff G (X \<union> {x})) \<le> card X + card {x}"
+      using \<open>card (odd_comps_in_diff G (X \<union> {x})) \<le> card (X \<union> {x})\<close> by linarith
+    then show "card (odd_comps_in_diff G (X \<union> {x})) \<le> card X + 1"
+      by simp
+  qed
   have "card (odd_comps_in_diff G X) = card X" 
     using assms(4) barrier_def by blast
   have "card ((odd_comps_in_diff G X) - {C}) = card X - 1" 
@@ -385,80 +693,197 @@ proof(rule ccontr)
   then have "card (odd_comps_in_diff G (X\<union>{x})) \<le> card ((odd_comps_in_diff G X) - {C}) + 2"
     using \<open>card (odd_comps_in_diff G X - {C}) = card X - 1\<close> by presburger
   then have card2: "card (odd_comps_in_diff G X - {C} \<union> 
-             odd_comps_in_diff (component_edges (graph_diff G X) C) {x})
+             odd_comps_in_diff (component_edges (G \<setminus> X) C) {x})
             \<le> card ((odd_comps_in_diff G X) - {C}) + 2" 
     using odd_diffUn by auto
   have "\<forall>C' \<in> (odd_comps_in_diff G X - {C}). C' \<inter> C = {}"
-    by (metis DiffD1 DiffD2  assms(6) diff_component_disjoint insert_iff)
+  proof \<^marker>\<open>provenance ai\<close> (intro ballI)
+    fix C'
+    assume "C' \<in> odd_comps_in_diff G X - {C}"
+    then have C'_in: "C' \<in> odd_comps_in_diff G X" and C'_neq: "C' \<noteq> C"
+      by auto
+    show "C' \<inter> C = {}"
+      using diff_component_disjoint [OF C'_in assms(6) C'_neq] .
+  qed
   then have "Vs (odd_comps_in_diff G X - {C}) \<inter> C = {}" 
-    by (smt (verit, ccfv_SIG) Int_ac(3) Vs_def assms(1) assms(6)
-        diff_component_disjoint disjoint_iff_not_equal insert_Diff insert_partition)
-  then have "card ?docX \<le> 2" 
-    by (smt (verit, ccfv_SIG) Int_lower2 Nat.le_diff_conv2 Un_upper1 
-        card2 \<open>finite ?docX\<close> add.commute assms(1-4,6-7) card_Un_disjoint card_mono diff_add_inverse 
-        diff_components_finite finite_Diff finite_Un insert_subset le_antisym nat_le_linear
-        new_components_intersection_old_is_empty)
+    unfolding Vs_def
+    by \<^marker>\<open>provenance ai\<close> blast
+  have \<^marker>\<open>provenance ai\<close> "card ?docX \<le> 2"
+  proof -
+    have "finite (odd_comps_in_diff G X - {C})"
+      using diff_components_finite[OF assms(1)] by blast
+    moreover have "(odd_comps_in_diff G X - {C}) \<inter> ?docX = {}"
+      using new_components_intersection_old_is_empty[of G X C "{x}"] assms(1,3,6,7) by simp
+    ultimately have "card (odd_comps_in_diff G X - {C} \<union> ?docX) =
+                     card (odd_comps_in_diff G X - {C}) + card ?docX"
+      using \<open>finite ?docX\<close> by (simp add: card_Un_disjoint)
+    then show ?thesis
+      using card2 by linarith
+  qed
   show False
   proof(cases "card ?docX = 2")
     case True
-    then have "card (odd_comps_in_diff G (X\<union>{x})) = card X + 1" 
-      using  new_components_intersection_old_is_empty[of G X C "{x}"] 
-      by (smt (verit, best) Int_lower2 Nat.add_diff_assoc Nat.add_diff_assoc2 One_nat_def Suc_leI 
-          \<open>1 \<le> card (odd_comps_in_diff (component_edges (graph_diff G X) C) {x})\<close> 
-          \<open>Vs (odd_comps_in_diff G X - {C}) \<inter> C = {}\<close> 
-          \<open>card (odd_comps_in_diff G X - {C}) = card X - 1\<close> 
-         odd_diffUn \<open>finite (odd_comps_in_diff (component_edges (graph_diff G X) C) {x})\<close> 
-          assms(1) assms(2) assms(3) assms(4) assms(6) assms(7) barrier_def card_Un_disjoint
-          card_gt_0_iff diff_add_inverse2 finite_Diff finite_subset insert_subsetI one_add_one)
+    have "card (odd_comps_in_diff G (X\<union>{x})) = card X + 1"
+    proof \<^marker>\<open>provenance ai\<close> -
+      have Ysub: "{x} \<subseteq> C"
+        using assms(7) by simp
+      have disjAB: "(odd_comps_in_diff G X - {C}) \<inter>
+                     odd_comps_in_diff (component_edges (G \<setminus> X) C) {x} = {}"
+        using new_components_intersection_old_is_empty[OF assms(1) assms(3) assms(6) Ysub] .
+      have finA: "finite (odd_comps_in_diff G X - {C})"
+        using diff_components_finite[OF assms(1)] by simp
+      have finB: "finite (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x})"
+        using \<open>finite (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x})\<close> .
+      have cardA: "card (odd_comps_in_diff G X - {C}) = card X - 1"
+        using \<open>card (odd_comps_in_diff G X - {C}) = card X - 1\<close> .
+      have cardXge1: "1 \<le> card X"
+      proof -
+        have ne: "odd_comps_in_diff G X \<noteq> {}"
+          using assms(6) by blast
+        have fin: "finite (odd_comps_in_diff G X)"
+          using diff_components_finite[OF assms(1)] .
+        have "1 \<le> card (odd_comps_in_diff G X)"
+          using ne fin by (simp add: card_gt_0_iff Suc_leI)
+        then show ?thesis
+          using \<open>card (odd_comps_in_diff G X) = card X\<close> by simp
+      qed
+      have arith_fact: "(card X - 1) + 2 = card X + 1"
+      proof (cases "card X")
+        case 0
+        then show ?thesis using cardXge1 by simp
+      next
+        case (Suc n)
+        then show ?thesis by simp
+      qed
+      have "card (odd_comps_in_diff G (X \<union> {x}))
+          = card (odd_comps_in_diff G X - {C} \<union>
+                  odd_comps_in_diff (component_edges (G \<setminus> X) C) {x})"
+        using odd_diffUn by simp
+      also have "\<dots> = card (odd_comps_in_diff G X - {C})
+          + card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x})"
+        using card_Un_disjoint[OF finA finB disjAB] .
+      also have "\<dots> = (card X - 1) + 2"
+        using cardA True by simp
+      also have "\<dots> = card X + 1"
+        using arith_fact by simp
+      finally show "card (odd_comps_in_diff G (X \<union> {x})) = card X + 1" .
+    qed
     then have "card (odd_comps_in_diff G (X\<union>{x})) = card (X\<union>{x})" 
-      by (metis One_nat_def Un_insert_right \<open>card (odd_comps_in_diff G X) = card X\<close> 
-          add.right_neutral add_Suc_right assms(1) assms(3) card.insert finite_subset 
-          insert_absorb sup_bot_right)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have "C \<inter> X = {}"
+        using assms(6) odd_comps_in_diff_not_in_X by blast
+      then have "x \<notin> X"
+        using assms(7) by blast
+      have "finite (Vs G)"
+        by (simp add: assms(1))
+      then have "finite X"
+        using assms(3) finite_subset by blast
+      then have "card (X \<union> {x}) = card X + card {x}"
+        using card_Un_disjoint[of X "{x}"] \<open>x \<notin> X\<close> by auto
+      then have "card (X \<union> {x}) = card X + 1"
+        by simp
+      with \<open>card (odd_comps_in_diff G (X\<union>{x})) = card X + 1\<close>
+      show "card (odd_comps_in_diff G (X\<union>{x})) = card (X\<union>{x})"
+        by simp
+    qed
     then have "barrier G (X\<union>{x})"
       by (simp add: barrier_def)
     have "X \<subseteq> (X\<union>{x})" 
       by auto
-    then show ?thesis using assms(5) `barrier G (X\<union>{x})`  
-      by (metis (no_types, lifting) One_nat_def Un_subset_iff 
-          \<open>card (odd_comps_in_diff G (X \<union> {x})) = card X + 1\<close> diff_is_0_eq'
-          \<open>card (odd_comps_in_diff G (X \<union> {x})) \<le> card (X \<union> {x})\<close> assms(3,6-7) 
-          component_in_E diff_add_inverse insert_Diff insert_is_Un mem_Collect_eq nat.simps(3))
+    have "C \<inter> X = {}"
+      using assms(6) odd_comps_in_diff_not_in_X by \<^marker>\<open>provenance ai\<close> blast
+    then have "x \<notin> X"
+      using assms(7) by \<^marker>\<open>provenance ai\<close> blast
+    then have neq: "X \<union> {x} \<noteq> X"
+      by \<^marker>\<open>provenance ai\<close> blast
+    have "X \<union> {x} \<subseteq> Vs G"
+      using assms(3) assms(6) assms(7) component_in_E by \<^marker>\<open>provenance ai\<close> blast
+    then have "X \<union> {x} \<in> {Z. Z \<subseteq> Vs G \<and> barrier G Z}"
+      using \<open>barrier G (X \<union> {x})\<close> by \<^marker>\<open>provenance ai\<close> simp
+    then have "\<not> X \<subseteq> X \<union> {x}"
+      using assms(5)[rule_format, of "X \<union> {x}"] neq by \<^marker>\<open>provenance ai\<close> blast
+    then show ?thesis
+      using \<open>X \<subseteq> (X \<union> {x})\<close> by \<^marker>\<open>provenance ai\<close> blast
   next
     case False
-    then have " card (odd_comps_in_diff (component_edges(graph_diff G X) C) {x})  = 1" 
-      using \<open>1 \<le> card (odd_comps_in_diff (component_edges (graph_diff G X) C) {x})\<close> 
-            \<open>card (odd_comps_in_diff (component_edges (graph_diff G X) C) {x}) \<le> 2\<close> by linarith
-    then have "\<exists>!C'. C' \<in> (odd_comps_in_diff (component_edges(graph_diff G X) C) {x})"
-      by (metis card_1_singletonE empty_iff insert_iff)
+    then have " card (odd_comps_in_diff (component_edges(G \<setminus> X) C) {x})  = 1" 
+      using \<open>1 \<le> card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x})\<close> 
+            \<open>card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}) \<le> 2\<close> by linarith
+    then have "\<exists>!C'. C' \<in> (odd_comps_in_diff (component_edges(G \<setminus> X) C) {x})"
+proof \<^marker>\<open>provenance ai\<close> -
+        obtain C' where "odd_comps_in_diff (component_edges (G \<setminus> X) C) {x} = {C'}"
+          using \<open>card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}) = 1\<close>
+          by (rule card_1_singletonE)
+        then show ?thesis by auto
+      qed
     have "(odd_comps_in_diff G X - {C}) \<inter> 
-          odd_comps_in_diff (component_edges (graph_diff G X) C) {x} = {}"
+          odd_comps_in_diff (component_edges (G \<setminus> X) C) {x} = {}"
       using  new_components_intersection_old_is_empty[of G X C "{x}"] assms 
       by simp
-    then have "Vs (component_edges(graph_diff G X) C) = C" 
-      by (smt (verit, best) IntI Nat.add_diff_assoc2 One_nat_def Suc_leI Un_insert_right 
-         \<open>card (odd_comps_in_diff (component_edges (graph_diff G X) C) {x}) = 1\<close>
-         \<open>card (odd_comps_in_diff G X - {C}) = card X - 1\<close> \<open>card (odd_comps_in_diff G X) = card X\<close>
-        odd_diffUn \<open>finite (odd_comps_in_diff (component_edges (graph_diff G X) C) {x})\<close> 
-        add.right_neutral add_Suc_right assms(1) assms(3) assms(6) assms(7) 
-        boolean_algebra_cancel.sup0 card.empty card.insert card_Un_disjoint card_gt_0_iff 
-        component_in_E diff_add_inverse2 diff_components_finite diff_is_0_eq'
-        diff_odd_component_parity odd_comps_in_diff_not_in_X empty_iff finite_Diff insert_subset
-        nat_le_linear odd_card_imp_not_empty odd_one subsetD)
+    then have "Vs (component_edges(G \<setminus> X) C) = C" 
+    proof \<^marker>\<open>provenance ai\<close> -
+      have C_odd_comp: "C \<in> odd_components (G \<setminus> X)"
+      proof (rule ccontr)
+        assume "C \<notin> odd_components (G \<setminus> X)"
+        then have "C \<in> singl_in_diff G X"
+          using assms(6) unfolding odd_comps_in_diff_def by blast
+        then obtain v where v: "C = {v}"
+          unfolding singl_in_diff_def by blast
+        have ce_empty: "component_edges (G \<setminus> X) C = {}"
+        proof (rule ccontr)
+          assume "component_edges (G \<setminus> X) C \<noteq> {}"
+          then obtain e where e: "e \<in> component_edges (G \<setminus> X) C" by blast
+          then have e_sub: "e \<subseteq> C" unfolding component_edges_def by blast
+          have e_in_gd: "e \<in> (G \<setminus> X)" using e unfolding component_edges_def by blast
+          have "e = {} \<or> e = {v}" using e_sub v by blast
+          then have card_le1: "card e \<le> 1" by auto
+          have e_in_G: "e \<in> G" using e_in_gd graph_diff_subset by blast
+          have card_eq2: "card e = 2" using assms(1) e_in_G card_edge by blast
+          show False using card_le1 card_eq2 by simp
+        qed
+        then have Vs_empty: "Vs (component_edges (G \<setminus> X) C) = {}"
+          by (simp add: Vs_def)
+        have "\<exists>D. D \<in> odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}"
+          using asm by (simp add: ex_in_conv)
+        then obtain D where D: "D \<in> odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}"
+          by blast
+        have D_sub: "D \<subseteq> Vs (component_edges (G \<setminus> X) C)"
+          using D component_in_E by blast
+        then have D_empty: "D = {}" using Vs_empty by blast
+        have D_nonempty: "D \<noteq> {}"
+          using D \<open>graph_invar (component_edges (G \<setminus> X) C)\<close> odd_components_nonempty by blast
+        show False using D_empty D_nonempty by blast
+      qed
+      have C_cc: "C \<in> connected_components (G \<setminus> X)"
+        using C_odd_comp
+        by (auto simp: odd_components_def odd_component_def connected_components_def)
+      have "Vs (component_edges (G \<setminus> X) C) = C"
+        using vs_connected_component[OF graph_invar_remove_vertices[OF assms(1)] C_cc] by simp
+      then show ?thesis .
+    qed
     then show ?thesis 
-      by (smt (verit, ccfv_threshold) IntI Nat.add_diff_assoc2 One_nat_def Suc_leI Un_insert_right 
-         \<open>(odd_comps_in_diff G X - {C}) \<inter> 
-          odd_comps_in_diff (component_edges (graph_diff G X) C) {x} = {}\<close> 
-          \<open>card (odd_comps_in_diff (component_edges (graph_diff G X) C) {x}) = 1\<close> 
-          \<open>card (odd_comps_in_diff G X - {C}) = card X - 1\<close> \<open>card (odd_comps_in_diff G X) = card X\<close> 
-          \<open>odd_comps_in_diff G (X \<union> {x}) = odd_comps_in_diff G X - {C} \<union> 
-          odd_comps_in_diff (component_edges (graph_diff G X) C) {x}\<close>
-          \<open>finite (odd_comps_in_diff (component_edges (graph_diff G X) C) {x})\<close> 
-          add_Suc_right assms(1) assms(2) assms(3) assms(6) assms(7) boolean_algebra_cancel.sup0 
-          card.empty card.insert card_Un_disjoint card_gt_0_iff component_in_E diff_add_inverse2 
-          diff_components_finite diff_is_0_eq' diff_odd_component_parity odd_comps_in_diff_not_in_X 
-          empty_iff finite_Diff insert_subset le_iff_add odd_card_imp_not_empty odd_one subsetD 
-          tutte_condition_def)
-  qed
+    proof \<^marker>\<open>provenance ai\<close> -
+      have inv: "graph_invar (component_edges (G \<setminus> X) C)"
+        using \<open>graph_invar (component_edges (G \<setminus> X) C)\<close> by simp
+      have Vs_eq: "Vs (component_edges (G \<setminus> X) C) = C"
+        using \<open>Vs (component_edges (G \<setminus> X) C) = C\<close> by simp
+      have docX_card: "card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}) = 1"
+        using \<open>card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}) = 1\<close> by simp
+      have subset_x: "{x} \<subseteq> Vs (component_edges (G \<setminus> X) C)"
+        using assms(7) Vs_eq by blast
+      have parity: "even (card (odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}) + card {x})
+                    = even (card (Vs (component_edges (G \<setminus> X) C)))"
+        using diff_odd_component_parity_sum[OF inv subset_x] by simp
+      have card_eq: "card (Vs (component_edges (G \<setminus> X) C)) = card C"
+        using Vs_eq by simp
+      have card_x: "card {x} = 1"
+        by simp
+      have "even (card C)"
+        using parity card_eq docX_card card_x by presburger
+      moreover have "odd (card C)"
+        using assms(6) diff_odd_compoenent_has_odd_card by blast
+      ultimately show False by presburger
+    qed  qed
 qed
 
 lemma max_barrier_add_vertex_doesnt_increase_odd_components:
@@ -474,9 +899,9 @@ proof -
   have "{x} \<noteq> {}" 
     by simp
   have 1: "odd_comps_in_diff G (X \<union> {x}) =
- odd_comps_in_diff G X - {C} \<union> odd_comps_in_diff (component_edges (graph_diff G X) C) {x}"
+ odd_comps_in_diff G X - {C} \<union> odd_comps_in_diff (component_edges (G \<setminus> X) C) {x}"
     using add_subset_change_odd_components[of G X C "{x}"] assms by auto
-  let ?docX = "odd_comps_in_diff (component_edges (graph_diff G X) C) {x}"
+  let ?docX = "odd_comps_in_diff (component_edges (G \<setminus>X) C) {x}"
   have "?docX = {}" 
     by (simp add: assms max_barrier_add_vertex_empty_odd_components)
   then show " odd_comps_in_diff G (X \<union> {x}) = odd_comps_in_diff G X - {C}"
@@ -485,31 +910,25 @@ qed
 
 lemma component_edges_same_in_diff:
   assumes "C \<in> odd_comps_in_diff G X"
-  shows  "(component_edges (graph_diff G X) C) = (component_edges G C)"
+  shows  "(component_edges (G \<setminus> X) C) = (component_edges G C)"
 proof - 
-  have "\<forall>e \<subseteq> C. e \<in> G \<longrightarrow> e \<in> graph_diff G X"
+  have "\<forall>e \<subseteq> C. e \<in> G \<longrightarrow> e \<in> G \<setminus> X"
   proof(safe)
     fix e
     assume "e \<subseteq> C" "e \<in> G"
     then have "e \<inter> X = {}" 
       using assms odd_comps_in_diff_not_in_X by blast
-    then show "e \<in> graph_diff G X" unfolding graph_diff_def 
+    then show "e \<in> G \<setminus>X" unfolding graph_diff_def 
       by (simp add: \<open>e \<in> G\<close>)
   qed
   then show ?thesis      unfolding component_edges_def 
     by (meson graph_diff_subset subsetD)
 qed
 
-lemma graph_diff_trans:
-  assumes "graph_invar G"
-  shows "graph_diff G (X\<union>Y) = graph_diff (graph_diff G X) Y"
-  unfolding graph_diff_def
-  by (simp add: inf_sup_distrib1)
-
 lemma vertices_of_edges_in_component_same:
   assumes "graph_invar G"
   assumes "X \<subseteq> Vs G"
-  assumes "C \<in> odd_components (graph_diff G X)"
+  assumes "C \<in> odd_components (G \<setminus> X)"
   shows " Vs (component_edges G C) = C"
 proof(safe)
   {
@@ -527,32 +946,76 @@ proof(safe)
   }
   fix x
   assume "x \<in> C"
-  then have "x \<in> Vs (graph_diff G X) \<and> connected_component (graph_diff G X) x = C \<and> odd (card C)"
+  then have "x \<in> Vs (G \<setminus> X) \<and> connected_component (G \<setminus> X) x = C \<and> odd (card C)"
     by (meson assms(3) odd_component_def odd_component_is_component odd_componentsE 
         odd_components_elem_in_E subsetD)
-  then obtain e where "x \<in> e \<and> e \<in> (graph_diff G X)" 
+  then obtain e where "x \<in> e \<and> e \<in> (G \<setminus> X)" 
     by (meson vs_member_elim)
-  have "graph_invar  (graph_diff G X)"
-    by (simp add: assms(1) graph_invar_diff)
+  have "graph_invar  (G \<setminus> X)"
+    by (simp add: assms(1) graph_invar_remove_vertices)
   then obtain x' y where  " e = {x', y}"
-    using `x \<in> e \<and> e \<in> (graph_diff G X)`
+    using `x \<in> e \<and> e \<in> (G \<setminus> X)`
     by blast
-  then have "connected_component (graph_diff G X) x' = C" 
-    by (metis \<open>x \<in> Vs (graph_diff G X) \<and> connected_component (graph_diff G X) x = C \<and> odd (card C)\<close> 
-        \<open>x \<in> e \<and> e \<in> graph_diff G X\<close> connected_components_member_eq insert_iff singletonD 
-        vertices_edges_in_same_component)
-  then have "connected_component (graph_diff G X) y = C" using ` e = {x', y}`
-    by (metis  \<open>x \<in> e \<and> e \<in> graph_diff G X\<close> connected_components_member_eq
-        vertices_edges_in_same_component)
+  then have "connected_component (G \<setminus> X) x' = C" 
+proof \<^marker>\<open>provenance ai\<close> -
+  from \<open>x \<in> e \<and> e \<in> (G \<setminus> X)\<close> \<open>e = {x', y}\<close> have "x = x' \<or> x = y"
+    by auto
+  then show "connected_component (G \<setminus> X) x' = C"
+  proof
+    assume "x = x'"
+    then show ?thesis
+      using \<open>x \<in> Vs (G \<setminus> X) \<and> connected_component (G \<setminus> X) x = C \<and> odd (card C)\<close>
+      by simp
+  next
+    assume "x = y"
+    have e_in: "e \<in> (G \<setminus> X)" and x_in_e: "x \<in> e"
+      using \<open>x \<in> e \<and> e \<in> (G \<setminus> X)\<close> by auto
+    have x'_in_e: "x' \<in> e" and y_in_e: "y \<in> e"
+      using \<open>e = {x', y}\<close> by auto
+    have "{x', y} \<in> (G \<setminus> X)"
+      using e_in \<open>e = {x', y}\<close> by simp
+    then have "y \<in> connected_component (G \<setminus> X) x'"
+      by (rule vertices_edges_in_same_component)
+    then have "x \<in> connected_component (G \<setminus> X) x'"
+      using \<open>x = y\<close> by simp
+    then have "connected_component (G \<setminus> X) x = connected_component (G \<setminus> X) x'"
+      by (auto dest: connected_components_member_eq)
+    then show ?thesis
+      using \<open>x \<in> Vs (G \<setminus> X) \<and> connected_component (G \<setminus> X) x = C \<and> odd (card C)\<close>
+      by simp
+  qed
+qed
+  then have "connected_component (G \<setminus> X) y = C" using ` e = {x', y}`
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "e \<in> (G \<setminus> X)"
+      using \<open>x \<in> e \<and> e \<in> (G \<setminus> X)\<close> by simp
+    then have "{x', y} \<in> (G \<setminus> X)"
+      using \<open>e = {x', y}\<close> by simp
+    then have "y \<in> connected_component (G \<setminus> X) x'"
+      by (rule vertices_edges_in_same_component)
+    then have "connected_component (G \<setminus> X) y = connected_component (G \<setminus> X) x'"
+      by (auto dest: connected_components_member_eq)
+    then show ?thesis
+      using \<open>connected_component (G \<setminus> X) x' = C\<close> by simp
+  qed
   then have "e \<subseteq> C" 
-    by (metis \<open>connected_component (graph_diff G X) x' = C\<close> \<open>e = {x', y}\<close> 
-        \<open>x \<in> e \<and> e \<in> graph_diff G X\<close> connected_components_member_sym insert_subset singletonD 
-        subsetI vertices_edges_in_same_component)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "x' \<in> connected_component (G \<setminus> X) x'"
+      by (rule in_own_connected_component)
+    then have "x' \<in> C"
+      using \<open>connected_component (G \<setminus> X) x' = C\<close> by simp
+    moreover have "y \<in> connected_component (G \<setminus> X) y"
+      by (rule in_own_connected_component)
+    then have "y \<in> C"
+      using \<open>connected_component (G \<setminus> X) y = C\<close> by simp
+    ultimately show "e \<subseteq> C"
+      using \<open>e = {x', y}\<close> by auto
+  qed
   then have "e \<in> (component_edges G C)" unfolding component_edges_def 
-    using \<open>e = {x', y}\<close> \<open>x \<in> e \<and> e \<in> graph_diff G X\<close> graph_diff_subset insert_Diff insert_subset 
+    using \<open>e = {x', y}\<close> \<open>x \<in> e \<and> e \<in> G \<setminus> X\<close> graph_diff_subset insert_Diff insert_subset 
     by fastforce
   then show "x \<in> Vs  (component_edges G C)" 
-    using \<open>x \<in> e \<and> e \<in> graph_diff G X\<close> by blast
+    using \<open>x \<in> e \<and> e \<in> G \<setminus> X\<close> by blast
 qed
 
 
@@ -561,15 +1024,15 @@ lemma possible_connected_vertices_in_expanded_graph_intersection:
   assumes "X \<subseteq> Vs G"
   assumes "C \<in> odd_comps_in_diff G X"
   assumes "x' \<in> C"
-  assumes "{connected_component (graph_diff G X) x', {y'}} \<in> M'"
+  assumes "{connected_component (G \<setminus> X) x', {y'}} \<in> M'"
   assumes "matching M'" 
   assumes "y' \<in> X"
-  shows " Vs {{c. \<exists>e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x}
-     |x y. y\<in> X \<and> {connected_component (graph_diff G X) x, {y}} \<in> M'} \<inter> C =
-    {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x'}" 
+  shows " Vs {{c. \<exists>e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x}
+     |x y. y\<in> X \<and> {connected_component (G \<setminus> X) x, {y}} \<in> M'} \<inter> C =
+    {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x'}" 
     (is "Vs ?Z2 \<inter> C = ?C'")
 proof
-  have 1:"connected_component (graph_diff G X) x' = C" 
+  have 1:"connected_component (G \<setminus> X) x' = C" 
     by (simp add: assms(1) assms(3) assms(4) odd_comps_in_diff_is_component)
   show "Vs ?Z2 \<inter> C \<subseteq> ?C'"
   proof
@@ -579,33 +1042,33 @@ proof
       by (meson IntD1 vs_member_elim)
     then obtain C' where C':"C' \<in> ?Z2 \<and> z \<in> C'" by blast
     then have "\<exists>x1 y1. C' = {c . \<exists> e. e \<in> G \<and> e = {c, y1}  \<and> c \<notin> X
-                     \<and> c \<in> connected_component (graph_diff G X) x1} \<and> y1 \<in> X
-        \<and> {connected_component (graph_diff G X) x1, {y1}} \<in> M'" by auto
+                     \<and> c \<in> connected_component (G \<setminus> X) x1} \<and> y1 \<in> X
+        \<and> {connected_component (G \<setminus> X) x1, {y1}} \<in> M'" by auto
     then obtain x1 y1 where x1y1:"C' = {c . \<exists> e. e \<in> G \<and> e = {c, y1}  \<and> c \<notin> X
-                     \<and> c \<in> connected_component (graph_diff G X) x1}  \<and> y1 \<in> X
-        \<and> {connected_component (graph_diff G X) x1, {y1}} \<in> M'" by auto
-    then have " z \<in> connected_component (graph_diff G X) x1"
+                     \<and> c \<in> connected_component (G \<setminus> X) x1}  \<and> y1 \<in> X
+        \<and> {connected_component (G \<setminus> X) x1, {y1}} \<in> M'" by auto
+    then have " z \<in> connected_component (G \<setminus> X) x1"
       using C' by auto
-    then have " connected_component (graph_diff G X) z = connected_component (graph_diff G X) x1"
-      by (metis (no_types, lifting) connected_components_member_eq)
+    then have " connected_component (G \<setminus> X) z = connected_component (G \<setminus> X) x1"
+      by \<^marker>\<open>provenance ai\<close> (rule connected_components_member_eq)
     then have 2:"C' = {c . \<exists> e. e \<in> G \<and> e = {c, y1}  \<and> c \<notin> X
-                     \<and> c \<in> connected_component (graph_diff G X) z}  \<and> y1 \<in> X
-        \<and> {connected_component (graph_diff G X) z, {y1}} \<in> M'" 
+                     \<and> c \<in> connected_component (G \<setminus> X) z}  \<and> y1 \<in> X
+        \<and> {connected_component (G \<setminus> X) z, {y1}} \<in> M'" 
       using x1y1 by presburger
-    have "connected_component (graph_diff G X) x' = C" 
+    have "connected_component (G \<setminus> X) x' = C" 
       by (simp add: 1)
-    then have 3:"connected_component (graph_diff G X) z = connected_component (graph_diff G X) x'"
+    then have 3:"connected_component (G \<setminus> X) z = connected_component (G \<setminus> X) x'"
       using asmz connected_components_member_eq by force
-    then have 4:"{connected_component (graph_diff G X) z, {y1}} \<inter>
-                    {connected_component (graph_diff G X) x', {y'}} \<noteq> {}"
+    then have 4:"{connected_component (G \<setminus> X) z, {y1}} \<inter>
+                    {connected_component (G \<setminus> X) x', {y'}} \<noteq> {}"
       by simp
     have "matching M'" 
       using assms(6) by blast 
-    then have "{connected_component (graph_diff G X) z, {y1}} = 
-               {connected_component (graph_diff G X) x', {y'}}"
+    then have "{connected_component (G \<setminus> X) z, {y1}} = 
+               {connected_component (G \<setminus> X) x', {y'}}"
       by (meson 2 4 assms(5) matching_def)
     then have "y1 = y'" 
-      by (metis (full_types) 3 doubleton_eq_iff)
+      using 3 by \<^marker>\<open>provenance ai\<close> (auto simp: doubleton_eq_iff)
     then have "C' = ?C'" 
       using 2 3 by presburger
     then show "z \<in> ?C'" 
@@ -615,111 +1078,41 @@ proof
   proof
     fix z
     assume asmz:"z \<in> ?C'"
-    then have ex1:"\<exists>e. e \<in> G \<and> e = {z, y'} \<and> z \<notin> X \<and> z \<in> connected_component (graph_diff G X) x'"
+    then have ex1:"\<exists>e. e \<in> G \<and> e = {z, y'} \<and> z \<notin> X \<and> z \<in> connected_component (G \<setminus> X) x'"
       by blast
     then have "z \<in> C"
       by (simp add: 1)
-    then have "{connected_component (graph_diff G X) z, {y'}} \<in> M'" 
+    then have "{connected_component (G \<setminus> X) z, {y'}} \<in> M'" 
       using ex1 assms(5) connected_components_member_eq by force
     have "?C' \<in> ?Z2"
     proof(safe)
-      have " {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x'} =
-          {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x'}" 
+      have " {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x'} =
+          {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x'}" 
         by blast
       then have "{c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> 
-            c \<in> connected_component (graph_diff G X) x'} =
-          {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x'} 
-          \<and>  y' \<in> X \<and> {connected_component (graph_diff G X) x', {y'}} \<in> M'" 
+            c \<in> connected_component (G \<setminus> X) x'} =
+          {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x'} 
+          \<and>  y' \<in> X \<and> {connected_component (G \<setminus> X) x', {y'}} \<in> M'" 
         using assms(5) 
         using assms(7) by blast
       then show " \<exists>x y. {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> 
-                  c \<in> connected_component (graph_diff G X) x'} =
-          {c. \<exists>e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x}
-           \<and> y \<in> X \<and> {connected_component (graph_diff G X) x, {y}} \<in> M'" 
+                  c \<in> connected_component (G \<setminus> X) x'} =
+          {c. \<exists>e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x}
+           \<and> y \<in> X \<and> {connected_component (G \<setminus> X) x, {y}} \<in> M'" 
         using Collect_cong by auto
     qed
     then show "z \<in> Vs ?Z2 \<inter> C" 
-      by (metis (no_types, lifting) IntI \<open>z \<in> C\<close> asmz vs_member_intro)
-  qed
-qed
-
-lemma subset_graph_finite:
-  assumes "finite A"
-  shows "finite {{X, Y}| X Y.  X \<subseteq> A \<and> Y \<subseteq> A}" (is "finite ?UA")
-proof -
-  have "finite {(X, Y) |X Y. X \<subseteq> A \<and> Y \<subseteq> A}"
-    using assms by auto
-  let ?f = "(\<lambda>(X, Y). {{X, Y}})" 
-  have "{{X, Y}| X Y.  X \<subseteq> A \<and> Y \<subseteq> A} =  (\<Union>a\<in>{(X, Y) |X Y. X \<subseteq> A \<and> Y \<subseteq> A}. ?f a)"
-  proof(safe)
-  qed (auto)
-  then show ?thesis 
-    using \<open>finite {(X, Y) |X Y. X \<subseteq> A \<and> Y \<subseteq> A}\<close> by auto
-qed
-
-lemma union_of_set_finite:
-  assumes "finite A"
-  assumes "\<forall>a \<in> A. finite a"
-  shows "finite (\<Union>A)" 
-  using assms(1) assms(2) by blast
-
-lemma new_component_subset_old:
-  assumes "graph_invar G"
-  assumes "Y \<subseteq> X"
-  shows "connected_component (graph_diff G X) u \<subseteq> connected_component (graph_diff G Y) u"
-  by (metis assms(1) assms(2) con_comp_subset graph_diff_subset graph_diff_trans subset_Un_eq)
-
-lemma new_component_is_old:
-  assumes "graph_invar G"
-  assumes "Y \<subseteq> X"
-  assumes "\<forall>y\<in>connected_component (graph_diff G Y) u. y \<notin> X"
-  shows "connected_component (graph_diff G X) u = connected_component (graph_diff G Y) u"
-proof
-  show "connected_component (graph_diff G Y) u \<subseteq> connected_component (graph_diff G X) u"
-  proof 
-    fix y
-    assume asmy:"y \<in> connected_component (graph_diff G Y) u" 
-    then have "y \<notin> X" 
-      using assms(3) by blast
-    have "y = u \<or> (\<exists>p. walk_betw (graph_diff G Y) u p y)" 
-      by (meson \<open>y \<in> connected_component (graph_diff G Y) u\<close> in_con_comp_has_walk)
-    show "y \<in> connected_component (graph_diff G X) u"
-    proof(cases "y = u")
-      case True
-      then show ?thesis 
-        using \<open>y \<in> connected_component (graph_diff G Y) u\<close> assms(3) 
-        by (simp add: in_own_connected_component)
-    next
-      case False
-      then obtain p where p: "walk_betw (graph_diff G Y) y p u" 
-        by (meson \<open>y = u \<or> (\<exists>p. walk_betw (graph_diff G Y) u p y)\<close> walk_symmetric)
-      have 1:"set (edges_of_path p) \<subseteq> (graph_diff G Y)" 
-        by (meson p path_edges_subset walk_between_nonempty_pathD(1))
-      have "\<forall>x\<in>set p. x \<in>  connected_component (graph_diff G Y) u" 
-        by (metis p asmy connected_components_member_eq path_subset_conn_comp subsetD 
-            walk_between_nonempty_pathD)
-      then have "\<forall>x\<in>set p. x \<notin> X" 
-        using assms(3) by blast
-      have "set (edges_of_path p) \<subseteq> (graph_diff G X)" 
-      proof
-        fix e
-        assume asme:"e \<in> set (edges_of_path p)" 
-        then have "e \<inter> X = {}" 
-          by (meson Int_emptyI \<open>\<forall>x\<in>set p. x \<notin> X\<close> v_in_edge_in_path_gen)
-        then show "e \<in>  (graph_diff G X)" 
-          by (metis (mono_tags, lifting) asme 1 graph_diff_def mem_Collect_eq subsetD)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have zZ2: "?C' \<in> ?Z2" by fact
+      show "z \<in> Vs ?Z2 \<inter> C"
+      proof (rule IntI)
+        show "z \<in> Vs ?Z2"
+          using asmz zZ2 by (rule vs_member_intro)
+        show "z \<in> C"
+          by (fact \<open>z \<in> C\<close>)
       qed
-      then have "walk_betw (graph_diff G X) y p u" 
-        by (smt (z3) False One_nat_def Suc_1 Suc_leI Suc_lessI p diff_is_0_eq'
-            edges_of_path.simps(1) edges_of_path_Vs edges_of_path_length empty_iff
-            empty_set in_edges_of_path last_in_set length_pos_if_in_set neq0_conv 
-            path_edges_of_path_refl path_subset subset_empty walk_betw_def)
-      then show ?thesis 
-        by (meson connected_components_member_sym has_path_in_connected_component)
     qed
   qed
-  show "connected_component (graph_diff G X) u \<subseteq> connected_component (graph_diff G Y) u" 
-    by (simp add: assms(1) assms(2) new_component_subset_old)
 qed
 
 lemma every_el_in_barrier_connected:
@@ -735,20 +1128,83 @@ proof
   proof(rule ccontr)
     assume "\<not> (\<exists>y\<in>Vs G - X.  {x, y} \<in> G)"
     then have "\<forall>e \<in> G. x \<in> e \<longrightarrow> e \<subseteq> X"
-      by (smt (verit) Diff_iff \<open>x \<in> X\<close> assms(1) dblton_graphE insert_Diff insert_commute insert_iff
-              subset_eq vs_member_intro)
-    have diff_same:"(graph_diff G X) = (graph_diff G (X - {x}))"
+      proof \<^marker>\<open>provenance ai\<close> (intro ballI impI)
+        fix e
+        assume "e \<in> G" and "x \<in> e"
+        have card_e: "card e = 2"
+          using assms(1) \<open>e \<in> G\<close> card_edge by blast
+        have fin_e: "finite e"
+        proof (rule ccontr)
+          assume "infinite e"
+          then have "card e = 0" by simp
+          with card_e show False by simp
+        qed
+        have "card (e - {x}) = card e - 1"
+          using fin_e \<open>x \<in> e\<close> by (simp add: card_Diff_singleton)
+        also have "\<dots> = 1"
+          using card_e by simp
+        finally have "card (e - {x}) = 1" .
+        then obtain y where y_def: "e - {x} = {y}"
+          by (rule card_1_singletonE)
+        have e_eq: "e = {x, y}"
+        proof -
+          have "insert x (e - {x}) = e"
+            using \<open>x \<in> e\<close> by (rule insert_Diff)
+          then show ?thesis
+            using y_def by simp
+        qed
+        have y_in_VsG: "y \<in> Vs G"
+        proof -
+          have "y \<in> e" using e_eq by simp
+          then show ?thesis using \<open>e \<in> G\<close> by (meson vs_member_intro)
+        qed
+        have "y \<in> X"
+        proof (rule ccontr)
+          assume "y \<notin> X"
+          then have "y \<in> Vs G - X"
+            using y_in_VsG by blast
+          then show False
+            using \<open>\<not> (\<exists>y\<in>Vs G - X.  {x, y} \<in> G)\<close> e_eq \<open>e \<in> G\<close> by blast
+        qed
+        then show "e \<subseteq> X"
+          using e_eq \<open>x \<in> X\<close> by blast
+      qed
+    have diff_same:"(G \<setminus> X) = (G \<setminus> (X - {x}))"
       unfolding graph_diff_def 
       using \<open>\<forall>e\<in>G. x \<in> e \<longrightarrow> e \<subseteq> X\<close> assms(1) by fastforce
-    then have "odd_components (graph_diff G X) = odd_components (graph_diff G (X - {x}))"
+    then have "odd_components (G \<setminus> X) = odd_components (G \<setminus> (X - {x}))"
       by presburger
     have "(singl_in_diff G X) \<union> {{x}} = singl_in_diff G (X-{x})"
-      unfolding singl_in_diff_def
-      apply safe 
-        apply (simp add: diff_same)+
-       apply (metis Diff_iff diff_same \<open>x \<in> X\<close> assms(3) subsetD vs_graph_diff)
-      using diff_same apply fastforce
-      done
+    proof \<^marker>\<open>provenance ai\<close> -
+      have x_notin_diff: "x \<notin> Vs (G \<setminus> X)"
+      proof
+        assume "x \<in> Vs (G \<setminus> X)"
+        then obtain e where e1: "e \<in> (G \<setminus> X)" and e2: "x \<in> e"
+          by (meson vs_member_elim)
+        have e_props: "e \<in> G \<and> e \<inter> X = {}"
+          using e1 by (auto simp: graph_diff_def)
+        then have "e \<subseteq> X"
+          using \<open>\<forall>e\<in>G. x \<in> e \<longrightarrow> e \<subseteq> X\<close> e2 by blast
+        then have "e = {}"
+          using e_props by blast
+        then show False using e2 by blast
+      qed
+      have x_in_VsG: "x \<in> Vs G"
+        using \<open>x \<in> X\<close> assms(3) by blast
+      have subset1: "singl_in_diff G X \<subseteq> singl_in_diff G (X - {x})"
+        using diff_same by (auto simp: singl_in_diff_def)
+      have mem_x: "{x} \<in> singl_in_diff G (X - {x})"
+        using x_in_VsG x_notin_diff diff_same by (force simp: singl_in_diff_def)
+      have subset2: "singl_in_diff G (X - {x}) \<subseteq> singl_in_diff G X \<union> {{x}}"
+        using diff_same by (auto simp: singl_in_diff_def)
+      show "(singl_in_diff G X) \<union> {{x}} = singl_in_diff G (X-{x})"
+      proof (rule equalityI)
+        show "singl_in_diff G X \<union> {{x}} \<subseteq> singl_in_diff G (X - {x})"
+          using subset1 mem_x by blast
+        show "singl_in_diff G (X - {x}) \<subseteq> singl_in_diff G X \<union> {{x}}"
+          using subset2 by blast
+      qed
+    qed
     then have "(odd_comps_in_diff G X) \<union> {{x}} = odd_comps_in_diff G (X-{x})" 
       unfolding odd_comps_in_diff_def using diff_same by auto
     then have 2:"card (odd_comps_in_diff G (X-{x})) = card ((odd_comps_in_diff G X) \<union> {{x}})" 
@@ -757,15 +1213,36 @@ proof
       using \<open>x \<in> X\<close> odd_comps_in_diff_not_in_X by blast
     then have "card (odd_comps_in_diff G (X-{x})) = 
         card (odd_comps_in_diff G X) + card {{x}}" 
-      by (metis 2 assms(1) card_Un_disjoint diff_components_finite finite.emptyI finite.insertI)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have fin_odd: "finite (odd_comps_in_diff G X)"
+        using diff_components_finite[OF assms(1)] .
+      have fin_single: "finite {{x}}"
+        by simp
+      have "card ((odd_comps_in_diff G X) \<union> {{x}}) =
+            card (odd_comps_in_diff G X) + card {{x}}"
+        using fin_odd fin_single \<open>(odd_comps_in_diff G X) \<inter> {{x}} = {}\<close> card_Un_disjoint
+        by blast
+      with 2 show ?thesis by simp
+    qed
     then have 3:"card (odd_comps_in_diff G (X-{x})) = card X + 1" 
-      by (metis One_nat_def assms(4) barrier_def card.empty card.insert finite.emptyI 
-          insert_absorb insert_not_empty)
+      by \<^marker>\<open>provenance ai\<close> (simp add: assms(4)[unfolded barrier_def])
     have "card (odd_comps_in_diff G (X-{x})) \<le> card (X-{x})" 
-      by (metis \<open>x \<in> X\<close> assms(2) assms(3) insert_Diff insert_subset tutte_condition_def)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have "X - {x} \<subseteq> Vs G"
+        using assms(3) by blast
+      from tutte_conditionE[OF assms(2) this] show ?thesis .
+    qed
     then show False 
-      by (metis One_nat_def 3 card.empty card_Diff1_le card_gt_0_iff diff_add_inverse diff_is_0_eq' 
-          le_trans zero_less_Suc)
+    proof \<^marker>\<open>provenance ai\<close> -
+      have le1: "card (X - {x}) \<le> card X"
+        by (rule card_Diff1_le)
+      have le2: "card (odd_comps_in_diff G (X - {x})) \<le> card (X - {x})"
+      proof (rule tutte_conditionE)
+        show "tutte_condition G" using assms(2) .
+        show "X - {x} \<subseteq> Vs G" using assms(3) by blast
+      qed
+      from 3 le1 le2 show False by linarith
+    qed
   qed
 qed
 
@@ -818,16 +1295,19 @@ proof -
     using union_card_is_sum[of "{a. {a} \<in> A}" ?f] 
     using 1 2 by presburger
   then have "card (\<Union>x\<in>{a. {a} \<in> A}. ?f x) = card {a. {a} \<in> A}" 
-    by (metis (no_types, lifting) One_nat_def card.empty card.insert card_eq_sum empty_iff 
-        finite.intros(1) sum.cong)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have card_f: "\<forall>x. card (?f x) = 1"
+      by simp
+    have "sum (\<lambda>x. card (?f x)) {a. {a} \<in> A} = sum (\<lambda>x. (1::nat)) {a. {a} \<in> A}"
+      using card_f by simp
+    also have "\<dots> = card {a. {a} \<in> A}"
+      using 1 by fastforce
+    finally show ?thesis
+      using \<open>card (\<Union>x\<in>{a. {a} \<in> A}. ?f x) = sum (\<lambda>x. (card (?f x))) {a. {a} \<in> A}\<close> by simp
+  qed
   then show "card A = card {a. {a} \<in> A}" 
     using \<open>A = (\<Union>x\<in>{a. {a} \<in> A}. {{x}})\<close> by simp
 qed
-
-lemma vertices_path_in_component:
-  assumes "walk_betw G u p v"
-  shows "\<forall>x\<in> set p. x \<in> connected_component G u"
-  by (metis assms path_subset_conn_comp subsetD walk_between_nonempty_pathD(1,3))
 
 lemma tutte2:
   assumes "graph_invar G"
@@ -845,7 +1325,18 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       then obtain x y where "x \<in> Vs G \<and> y \<in> Vs G \<and> x \<noteq> y" 
         by (meson card_2_iff')
       then have "{x, y} =  Vs G" using True 
-        by (smt (verit, best) card_2_iff doubleton_eq_iff insert_absorb insert_iff)
+      proof \<^marker>\<open>provenance ai\<close> -
+        have xy_facts: "x \<in> Vs G" "y \<in> Vs G" "x \<noteq> y"
+          using \<open>x \<in> Vs G \<and> y \<in> Vs G \<and> x \<noteq> y\<close> by auto
+        have sub: "{x, y} \<subseteq> Vs G"
+          using xy_facts by auto
+        have card_eq: "card {x, y} = card (Vs G)"
+          using xy_facts True by simp
+        have fin: "finite (Vs G)"
+          using less.prems(1) by simp
+        from fin sub card_eq show "{x, y} =  Vs G"
+          by (rule card_subset_eq)
+      qed
       have "\<forall> e \<in> G. e = {x, y}"
       proof
         fix e
@@ -876,10 +1367,36 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       then show ?thesis
       proof(cases "card (Vs G) = 1")
         case True
-        then show ?thesis 
-          apply(elim card_1_singletonE)
-          by (metis edges_are_Vs graph_invar_edgeD graph_invar_vertex_edgeE' less.prems(1)
-                    singleton_iff)
+        then show ?thesis
+        proof \<^marker>\<open>provenance ai\<close> -
+          obtain x where x: "Vs G = {x}"
+            using True card_1_singletonE by blast
+          then have "x \<in> Vs G" by simp
+          then obtain e where e: "e \<in> G" "x \<in> e"
+            by (meson vs_member_elim)
+          have "card e = 2"
+            using e(1) less.prems(1) card_edge by blast
+          then obtain a b where ab: "e = {a, b}" "a \<noteq> b"
+            using card_2_iff[THEN iffD1] by blast
+          obtain y where y: "e = {x, y}" "y \<noteq> x"
+          proof -
+            from ab e(2) consider (is_a) "x = a" | (is_b) "x = b" by auto
+            then show thesis
+            proof cases
+              case is_a
+              with ab show thesis by (intro that[of b]) simp_all
+            next
+              case is_b
+              with ab show thesis by (intro that[of a]) (simp_all add: insert_commute)
+            qed
+          qed
+          have yx: "{y, x} \<in> G"
+            using e(1) y(1) by (simp add: insert_commute)
+          then have "y \<in> Vs G"
+            using edges_are_Vs by blast
+          then have "y = x" using x by simp
+          then show ?thesis using y(2) by blast
+        qed
       next
         case False
         then have "card (Vs G) = 0" 
@@ -897,21 +1414,24 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       assume "odd (card (Vs G))"
       have " {} \<subseteq> G" by auto
       then have "card (odd_comps_in_diff G {}) \<le> card {}" 
-        by (metis "less.prems"(2) bot.extremum card.empty tutte_condition_def)
+        by \<^marker>\<open>provenance ai\<close> (simp add: less.prems(1,2) odd_components_in_tutte_graph)
       then have card0:"card (odd_comps_in_diff G {}) = 0"
         by simp
-      have "graph_diff G {} = G" 
+      have "G \<setminus> {} = G" 
         by (simp add: graph_diff_def)
       then have "(singl_in_diff G {}) = {}" 
         unfolding singl_in_diff_def 
         by simp
       then have "odd_comps_in_diff G {} = odd_components G"
-        unfolding odd_comps_in_diff_def using `graph_diff G {} = G`
+        unfolding odd_comps_in_diff_def using `G \<setminus> {} = G`
         by simp
       then have "card (odd_components G) \<ge> 1"
         using `odd (card (Vs G))`
-        by (metis even_zero le_less_linear less.prems(1) less_one
-            odd_components_eq_modulo_cardinality)
+      proof \<^marker>\<open>provenance ai\<close> -
+        show "card (odd_components G) \<ge> 1"
+          using odd_components_eq_modulo_cardinality[OF less.prems(1)] \<open>odd (card (Vs G))\<close>
+          by presburger
+      qed
       then show False
         using card0 \<open>odd_comps_in_diff G {} = odd_components G\<close> by force
     qed
@@ -920,51 +1440,146 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       by (meson bot.extremum insert_subsetI tutte_condition_def)
     then  have "\<forall>x \<in> (Vs G). even (card {x} - card (odd_comps_in_diff G {x}))" 
       using `even (card (Vs G))` diff_odd_component_parity
-      by (metis "less.prems"(1) bot.extremum insert_subsetI)
+      proof \<^marker>\<open>provenance ai\<close> (intro ballI)
+        fix x
+        assume xV: "x \<in> Vs G"
+        have xsub: "{x} \<subseteq> Vs G"
+          using xV by simp
+        have cardx: "card {x} = 1"
+          by simp
+        have le1: "card (odd_comps_in_diff G {x}) \<le> card {x}"
+          using 1[THEN bspec, OF xV] by simp
+        have par: "even (card {x} - card (odd_comps_in_diff G {x})) = even (card (Vs G))"
+          using diff_odd_component_parity[OF less.prems(1) xsub le1] by simp
+        then show "even (card {x} - card (odd_comps_in_diff G {x}))"
+          using `even (card (Vs G))` by simp
+      qed
     then have 21:"\<forall>x \<in> (Vs G).card (odd_comps_in_diff G {x}) = 1"
-      by (metis One_nat_def Suc_leI 1 antisym_conv card.empty card.insert dvd_diffD empty_iff 
-          finite.emptyI not_less odd_card_imp_not_empty odd_one zero_order(2))
+      proof \<^marker>\<open>provenance ai\<close> -
+        assume even_card: "\<forall>x \<in> Vs G. even (card {x} - card (odd_comps_in_diff G {x}))"
+        {
+          fix x
+          assume x_in: "x \<in> Vs G"
+          have card_x: "card {x} = 1" by simp
+          have le_fact: "card (odd_comps_in_diff G {x}) \<le> card {x}"
+            using 1 x_in by blast
+          have even_fact: "even (card {x} - card (odd_comps_in_diff G {x}))"
+            using even_card x_in by blast
+          have "card (odd_comps_in_diff G {x}) = 1"
+            using card_x le_fact even_fact by presburger
+        }
+        then show ?thesis by blast
+      qed
     then have "\<forall>x \<in> (Vs G). barrier G {x}"
-      by (metis barrier_def insert_not_empty is_singleton_altdef is_singleton_def)
+      proof \<^marker>\<open>provenance ai\<close> -
+        {
+          fix x
+          assume "x \<in> Vs G"
+          then have "card (odd_comps_in_diff G {x}) = 1"
+            using 21 by blast
+          moreover have "card {x} = 1"
+            by simp
+          ultimately have "barrier G {x}"
+            unfolding barrier_def by simp
+        }
+        then show ?thesis by blast
+      qed
+    then have barrier_singletons: "\<forall>x \<in> Vs G. barrier G {x}" .
     then have exBarr:"\<exists> X \<subseteq> Vs G. barrier G X" 
-      by (metis "less.prems"(1) False Suc_leI card.empty finite.simps insertCI insert_is_Un 
-          le_less_linear nat.simps(3) sup_ge1 zero_order(2))
+      proof \<^marker>\<open>provenance ai\<close> -
+        have "card (Vs G) > 2"
+          using False by simp
+        then have "Vs G \<noteq> {}"
+          by auto
+        then obtain x where x_in: "x \<in> Vs G"
+          by blast
+        then have "barrier G {x}"
+          using barrier_singletons by blast
+        moreover have "{x} \<subseteq> Vs G"
+          using x_in by blast
+        ultimately show ?thesis
+          by blast
+      qed
     let ?B = "{X. X \<subseteq> Vs G \<and> barrier G X}"
     have "finite (Vs G)" 
       by (simp add: "less.prems"(1))
     then  have "finite ?B" by auto
     then  have "\<exists>X \<in> ?B. \<forall> Y \<in> ?B. Y \<noteq> X \<longrightarrow> \<not> (X \<subseteq> Y)" 
-      by (metis (no_types, lifting) exBarr empty_iff finite_has_maximal mem_Collect_eq)
+      proof \<^marker>\<open>provenance ai\<close> -
+  have finVs: "finite (Vs G)"
+    using less.prems(1) by simp
+  have Bsub: "?B \<subseteq> Pow (Vs G)"
+    by auto
+  have finPow: "finite (Pow (Vs G))"
+    using finVs by simp
+  have fin: "finite ?B"
+    by (rule finite_subset[OF Bsub finPow])
+  obtain X0 where X0facts: "X0 \<subseteq> Vs G" "barrier G X0"
+    using exBarr by blast
+  have X0B: "X0 \<in> ?B"
+    using X0facts by simp
+  have Bne: "?B \<noteq> {}"
+    using X0B by blast
+  obtain m where mB: "m \<in> ?B" and mmax: "\<forall>b\<in>?B. m \<subseteq> b \<longrightarrow> m = b"
+    using finite_has_maximal[OF fin Bne] by blast
+  have "\<forall>Y\<in>?B. Y \<noteq> m \<longrightarrow> \<not> (m \<subseteq> Y)"
+    using mmax by auto
+  then show "\<exists>X\<in>?B. \<forall>Y\<in>?B. Y \<noteq> X \<longrightarrow> \<not> (X \<subseteq> Y)"
+    using mB by blast
+      qed
     then obtain X where X_max:"X \<in> ?B \<and> ( \<forall> Y \<in> ?B. Y \<noteq> X \<longrightarrow> \<not> (X \<subseteq> Y))"
       by meson
     then have X_barr:"X \<subseteq> Vs G \<and> barrier G X" 
       by auto
     then have "card (odd_comps_in_diff G X) = card X" 
       unfolding barrier_def by auto
-    have "even_components (graph_diff G X) = {}"
+    have "even_components (G \<setminus> X) = {}"
     proof(rule ccontr)
-      assume " even_components (graph_diff G X) \<noteq> {}"
-      then obtain C where C:"C \<in>  even_components (graph_diff G X)" 
+      assume " even_components (G \<setminus> X) \<noteq> {}"
+      then obtain C where C:"C \<in>  even_components (G \<setminus> X)" 
         by auto
-      then have 2: "\<exists>v\<in>Vs (graph_diff G X). connected_component (graph_diff G X) v = C"
+      then have 2: "\<exists>v\<in>Vs (G \<setminus> X). connected_component (G \<setminus> X) v = C"
         by (simp add:  even_components_def)
+      then obtain v0 where v0: "v0 \<in> Vs (G \<setminus> X)"
+                           "connected_component (G \<setminus> X) v0 = C"
+        by \<^marker>\<open>provenance ai\<close> blast
+      then have "v0 \<in> C"
+        using in_own_connected_component by \<^marker>\<open>provenance ai\<close> (simp add: v0(2)[symmetric])
       then obtain v where "v \<in> C"
-        by (smt (verit) even_components_def in_own_connected_component mem_Collect_eq)
-      then have comp_C:"connected_component (graph_diff G X) v = C"
-        by (metis 2 connected_components_member_eq)
+        by \<^marker>\<open>provenance ai\<close> blast
+      then have comp_C:"connected_component (G \<setminus> X) v = C"
+      proof \<^marker>\<open>provenance ai\<close> -
+        obtain u where u1: "u \<in> Vs (G \<setminus> X)" and u2: "connected_component (G \<setminus> X) u = C"
+          using 2 by blast
+        have "v \<in> connected_component (G \<setminus> X) u"
+          using u2 \<open>v \<in> C\<close> by simp
+        then show "connected_component (G \<setminus> X) v = C"
+          using u2 connected_components_member_eq by fastforce
+      qed
       have 6:"singl_in_diff G X \<subseteq> singl_in_diff G (X \<union> {v})"
       proof
         fix xs
         assume "xs \<in> singl_in_diff G X"
-        then have "\<exists>x. xs = {x} \<and> x \<in> Vs G \<and> x \<notin> X \<and> x \<notin> Vs (graph_diff G X)" 
+        then have "\<exists>x. xs = {x} \<and> x \<in> Vs G \<and> x \<notin> X \<and> x \<notin> Vs (G \<setminus> X)" 
           unfolding singl_in_diff_def by auto
-        then obtain x where x:"xs = {x} \<and> x \<in> Vs G \<and> x \<notin> X \<and> x \<notin> Vs (graph_diff G X)" 
+        then obtain x where x:"xs = {x} \<and> x \<in> Vs G \<and> x \<notin> X \<and> x \<notin> Vs (G \<setminus> X)" 
           by presburger
         then have "x \<notin> X \<union> {v}" 
-          by (metis UnE 2 \<open>v \<in> C\<close> in_connected_component_in_edges singletonD)
-        have "x \<notin> Vs (graph_diff G X)" 
+        proof \<^marker>\<open>provenance ai\<close> -
+          obtain v' where v': "v' \<in> Vs (G \<setminus> X)" "connected_component (G \<setminus> X) v' = C"
+            using 2 by blast
+          have "v \<in> connected_component (G \<setminus> X) v'"
+            using v'(2) \<open>v \<in> C\<close> by blast
+          then have "v \<in> Vs (G \<setminus> X) \<or> v = v'"
+            using v'(1) in_connected_component_in_edges by fastforce
+          then have "v \<in> Vs (G \<setminus> X)"
+            using v'(1) by auto
+          then show "x \<notin> X \<union> {v}"
+            using x by blast
+        qed
+        have "x \<notin> Vs (G \<setminus> X)" 
           by (simp add: x)
-        then have "x \<notin> Vs (graph_diff G (X \<union> {v}))" 
+        then have "x \<notin> Vs (G \<setminus> (X \<union> {v}))" 
           unfolding graph_diff_def
           by (simp add: vs_member)
         then have "{x} \<in> singl_in_diff G (X \<union> {v})" 
@@ -973,45 +1588,108 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         then show "xs \<in> singl_in_diff G (X \<union> {v})" 
           by (simp add: x)
       qed
-      have sub_diff:"graph_diff G (X\<union>{v}) \<subseteq> graph_diff G X"
+      have sub_diff:"G \<setminus> (X\<union>{v}) \<subseteq> G \<setminus> X"
         unfolding graph_diff_def
         by (simp add: Collect_mono)
-      have "odd_components (graph_diff G X) \<subseteq> odd_components (graph_diff G (X \<union> {v}))"
+      have "odd_components (G \<setminus> X) \<subseteq> odd_components (G \<setminus> (X \<union> {v}))"
       proof
         fix C'
-        assume C':"C' \<in> odd_components (graph_diff G X)"
-        then have "\<exists>x \<in> Vs (graph_diff G X).
-                   connected_component (graph_diff G X) x = C' \<and> odd (card C')"
+        assume C':"C' \<in> odd_components (G \<setminus> X)"
+        then have "\<exists>x \<in> Vs (G \<setminus> X).
+                   connected_component (G \<setminus> X) x = C' \<and> odd (card C')"
           unfolding odd_components_def odd_component_def by blast
-        then  obtain x where odd_x:"x \<in> Vs (graph_diff G X) \<and> 
-                                    connected_component (graph_diff G X) x = C' \<and> odd (card C')"
+        then  obtain x where odd_x:"x \<in> Vs (G \<setminus> X) \<and> 
+                                    connected_component (G \<setminus> X) x = C' \<and> odd (card C')"
           by auto
         then have "x \<notin> C" 
-          by (smt (verit) C connected_components_member_eq even_components_def mem_Collect_eq)
+using connected_components_member_eq C unfolding even_components_def
+        by \<^marker>\<open>provenance ai\<close> fastforce
         then have "x \<noteq> v" 
           using \<open>v \<in> C\<close> by blast
-        then have "\<exists>e \<in> (graph_diff G X). x \<in> e" 
+        then have "\<exists>e \<in> (G \<setminus> X). x \<in> e" 
           by (meson odd_x vs_member_elim)
-        then obtain e where e: "e \<in> (graph_diff G X) \<and> x \<in> e" by auto
+        then obtain e where e: "e \<in> (G \<setminus> X) \<and> x \<in> e" by auto
         then have "e \<subseteq> C'" 
-          using edge_subset_component graph_invar_diff[OF less.prems(1)] less.prems(1) odd_x
+          using edge_subset_component graph_invar_remove_vertices[OF less.prems(1)] less.prems(1) odd_x
           by (meson edge_subset_component)
-        then have 3:"e \<in> component_edges (graph_diff G X) C'"
+        then have 3:"e \<in> component_edges (G \<setminus> X) C'"
           unfolding component_edges_def 
           using e graph_diffE less.prems(1) 
           by blast
-        have C'indiff:"\<forall>z \<in> C'. z \<in>  Vs (graph_diff G (X \<union> {v}))"
+        have C'indiff:"\<forall>z \<in> C'. z \<in>  Vs (G \<setminus> (X \<union> {v}))"
         proof
           fix z
           assume "z \<in> C'" 
           have "z \<noteq> v"
-            by (metis \<open>x \<notin> C\<close> \<open>z \<in> C'\<close> comp_C connected_components_member_sym odd_x)
-          then have "z \<notin> C" 
-            by (metis 2 \<open>x \<notin> C\<close> \<open>z \<in> C'\<close> connected_components_member_eq 
-                in_own_connected_component odd_x)
+          proof \<^marker>\<open>provenance ai\<close> (rule ccontr)
+            assume "\<not> z \<noteq> v"
+            then have "z = v" by simp
+            then have "v \<in> C'" using \<open>z \<in> C'\<close> by simp
+            have x_comp: "connected_component (G \<setminus> X) x = C'"
+              using odd_x by simp
+            then have "v \<in> connected_component (G \<setminus> X) x"
+              using \<open>v \<in> C'\<close> by simp
+            then have "connected_component (G \<setminus> X) v = connected_component (G \<setminus> X) x"
+              by (rule connected_components_member_eq)
+            also have "\<dots> = C'"
+              using x_comp by simp
+            finally have "connected_component (G \<setminus> X) v = C'" .
+            moreover have "connected_component (G \<setminus> X) v = C"
+              using comp_C by simp
+            ultimately have "C = C'" by simp
+            have "x \<in> connected_component (G \<setminus> X) x"
+              by (rule in_own_connected_component)
+            then have "x \<in> C'"
+              using x_comp by simp
+            then have "x \<in> C"
+              using \<open>C = C'\<close> by simp
+            then show False
+              using \<open>x \<notin> C\<close> by simp
+          qed
+          have "z \<notin> C"
+          proof \<^marker>\<open>provenance ai\<close> (rule ccontr)
+            assume "\<not> z \<notin> C"
+            then have zC: "z \<in> C" by blast
+            have compx: "connected_component (G \<setminus> X) x = C'"
+              using odd_x by blast
+            have compz1: "connected_component (G \<setminus> X) z = C'"
+              using compx \<open>z \<in> C'\<close> connected_components_member_eq by fastforce
+            have compz2: "connected_component (G \<setminus> X) z = C"
+              using zC comp_C connected_components_member_eq by fastforce
+            have "C' = C"
+              using compz1 compz2 by simp
+            then have "x \<in> C"
+              using compx in_own_connected_component by fastforce
+            then show False
+              using \<open>x \<notin> C\<close> by blast
+          qed
           have "\<exists>e \<in> G. e \<inter> X = {} \<and> z \<in> e" 
-            by (smt (z3) odd_x  \<open>z \<in> C'\<close> graph_diff_def in_connected_component_in_edges
-                mem_Collect_eq vs_member)
+        proof \<^marker>\<open>provenance ai\<close> -
+          have x_in: "x \<in> Vs (G \<setminus> X)"
+            using odd_x by blast
+          have C'_eq: "connected_component (G \<setminus> X) x = C'"
+            using odd_x by blast
+          have z_in_Vs: "z \<in> Vs (G \<setminus> X)"
+          proof (cases "z = x")
+            case True
+            then show ?thesis
+              using x_in by simp
+          next
+            case False
+            have z_in_cc: "z \<in> connected_component (G \<setminus> X) x"
+              using C'_eq \<open>z \<in> C'\<close> by simp
+            have "z \<in> Vs (G \<setminus> X) \<or> x = z"
+              by (rule in_connected_component_in_edges[OF z_in_cc])
+            then show ?thesis
+              using False by auto
+          qed
+          then obtain e where e: "z \<in> e" "e \<in> (G \<setminus> X)"
+            by (meson vs_member_elim)
+          then have "e \<in> G \<and> e \<inter> X = {}"
+            unfolding graph_diff_def by auto
+          then show ?thesis
+            using e by blast
+        qed
           then obtain e where e: "e\<in>G \<and>  e \<inter> X = {} \<and> z \<in> e" by auto
           have "v \<notin> e" 
           proof(rule ccontr)
@@ -1020,10 +1698,14 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
               by auto
             then have "e = {z, v}"
               using `graph_invar G` `z \<noteq> v` e by fastforce
-            then have "e \<in> (graph_diff G X)"
+            then have "e \<in> (G \<setminus> X)"
               using e graph_diff_def by auto
-            then have "z \<in> connected_component (graph_diff G X) v"
-              by (metis \<open>e = {z, v}\<close> in_con_comp_insert insert_Diff insert_commute)
+            then have "z \<in> connected_component (G \<setminus> X) v"
+            proof \<^marker>\<open>provenance ai\<close> -
+              have "{v, z} \<in> (G \<setminus> X)"
+                using \<open>e = {z, v}\<close> \<open>e \<in> (G \<setminus> X)\<close> by (simp add: insert_commute)
+              from vertices_edges_in_same_component[OF this] show ?thesis .
+            qed
             then have "z \<in> C" 
               by (simp add: comp_C)
             then show False 
@@ -1031,20 +1713,25 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           qed
           then have "e \<in> G \<and> e \<inter> (X \<inter> {v}) = {} \<and> z \<in> e" 
             using e by blast
-          then have "e \<in> graph_diff G (X\<union>{v})" unfolding graph_diff_def
+          then have "e \<in> G \<setminus> (X\<union>{v})" unfolding graph_diff_def
             using e \<open>v \<notin> e\<close> by blast
-          then show "z\<in> Vs (graph_diff G (X \<union> {v}))" 
+          then show "z\<in> Vs (G \<setminus> (X \<union> {v}))" 
             using e by blast
         qed
-        have "\<forall>z \<in> C'. z \<in> connected_component (graph_diff G (X\<union>{v})) x"
+        have "\<forall>z \<in> C'. z \<in> connected_component (G \<setminus> (X\<union>{v})) x"
         proof
           fix z
           assume "z\<in>C'"
-          then have "\<exists>p. walk_betw (graph_diff G X) x p z"
-            by (metis in_connected_component_has_walk odd_x) 
-          then obtain p where p: "walk_betw (graph_diff G X) x p z"
+          then have "\<exists>p. walk_betw (G \<setminus> X) x p z"
+          proof \<^marker>\<open>provenance ai\<close> -
+            have "z \<in> connected_component (G \<setminus> X) x"
+              using odd_x \<open>z \<in> C'\<close> by auto
+            then show "\<exists>p. walk_betw (G \<setminus> X) x p z"
+              using odd_x by (blast intro: in_connected_component_has_walk)
+          qed
+          then obtain p where p: "walk_betw (G \<setminus> X) x p z"
             by auto
-          have "walk_betw (graph_diff G (X\<union>{v})) x p z"
+          have "walk_betw (G \<setminus> (X\<union>{v})) x p z"
           proof(rule nonempty_path_walk_between)
             show "p \<noteq> []" 
               using p by auto
@@ -1054,125 +1741,238 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
             show "last p = z"
               using p
               by (simp add: walk_between_nonempty_pathD(4))
-            have "path (graph_diff G X) p" 
+            have "path (G \<setminus> X) p" 
               by (meson p walk_betw_def)
-            have 5:"graph_invar (graph_diff G X)" 
-              using graph_invar_diff less.prems(1) by fastforce
-            then have 4:"C' \<in> connected_components (graph_diff G X)" 
+            have 5:"graph_invar (G \<setminus> X)" 
+              using graph_invar_remove_vertices less.prems(1) by fastforce
+            then have 4:"C' \<in> connected_components (G \<setminus> X)" 
               by (simp add: C' components_is_union_even_and_odd)
             have "hd p \<in> C'" 
-              by (metis \<open>hd p = x\<close> in_own_connected_component odd_x)
-            have "(component_edges (graph_diff G X) C') \<noteq> {}" 
+            proof \<^marker>\<open>provenance ai\<close> -
+              have eq: "connected_component (G \<setminus> X) x = C'"
+                using odd_x by simp
+              have "x \<in> connected_component (G \<setminus> X) x"
+                by (rule in_own_connected_component)
+              with eq have "x \<in> C'" by simp
+              then show ?thesis
+                using \<open>hd p = x\<close> by simp
+            qed
+            have "(component_edges (G \<setminus> X) C') \<noteq> {}" 
               using 3 by auto
-            then have "path (component_edges (graph_diff G X) C')  p" 
-              by (simp add: 4 5 \<open>hd p \<in> C'\<close> \<open>path (graph_diff G X) p\<close> path_in_comp_edges)
-            have "component_edges (graph_diff G X) C' = 
-                  component_edges (graph_diff G (X \<union> {v})) C'"
+            then have "path (component_edges (G \<setminus> X) C')  p" 
+              by (simp add: 4 5 \<open>hd p \<in> C'\<close> \<open>path (G \<setminus> X) p\<close> path_in_comp_edges)
+            have "component_edges (G \<setminus> X) C' = 
+                  component_edges (G \<setminus> (X \<union> {v})) C'"
             proof(safe)
               { 
                 fix e
-                assume asme:"e \<in> component_edges (graph_diff G X) C'"
+                assume asme:"e \<in> component_edges (G \<setminus> X) C'"
                 then have "e \<subseteq> C'" 
                   unfolding component_edges_def
                   by blast
-                then have "e \<in> graph_diff G X" 
+                then have "e \<in> G \<setminus> X" 
                   using asme Connected_Components.component_edges_subset by blast
                 have "v \<notin> e" 
-                  by (metis \<open>e \<subseteq> C'\<close> \<open>x \<notin> C\<close> comp_C connected_components_member_sym odd_x subsetD)
+                proof \<^marker>\<open>provenance ai\<close>
+                  assume "v \<in> e"
+                  then have "v \<in> C'" using \<open>e \<subseteq> C'\<close> by blast
+                  moreover have "connected_component (G \<setminus> X) x = C'" using odd_x by blast
+                  ultimately have "v \<in> connected_component (G \<setminus> X) x" by blast
+                  then have "x \<in> connected_component (G \<setminus> X) v"
+                    by (rule connected_components_member_sym)
+                  then have "x \<in> C" using comp_C by blast
+                  then show False using \<open>x \<notin> C\<close> by blast
+                qed
                 then have "e \<inter> (X \<union> {v}) = {}" 
-                  by (metis Un_insert_right \<open>e \<in> graph_diff G X\<close> disjoint_insert(1) 
-                      graph_diffE sup_bot.right_neutral)
-                then have "e \<in> graph_diff G (X \<union> {v})" 
-                  by (meson \<open>e \<in> graph_diff G X\<close> graph_diffE graph_diffI)
-                then show "e \<in> (component_edges (graph_diff G (X\<union>{v})) C')" 
+                  proof \<^marker>\<open>provenance ai\<close> -
+                    have "e \<inter> X = {}"
+                      using \<open>e \<in> (G \<setminus> X)\<close> by (simp add: graph_diff_def)
+                    thus "e \<inter> (X \<union> {v}) = {}"
+                      using \<open>v \<notin> e\<close> by blast
+                  qed
+                then have "e \<in> (G \<setminus> (X \<union> {v}))" 
+                  by \<^marker>\<open>provenance ai\<close> (meson \<open>e \<in> (G \<setminus> X)\<close> graph_diffE graph_diffI)
+                then show "e \<in> (component_edges (G \<setminus> (X\<union>{v})) C')" 
                   unfolding component_edges_def 
-                  using \<open>e \<in> graph_diff G X\<close> \<open>e \<subseteq> C'\<close> \<open>graph_invar (graph_diff G X)\<close>
+                  using \<open>e \<in> G \<setminus> X\<close> \<open>e \<subseteq> C'\<close> \<open>graph_invar (G \<setminus> X)\<close>
                   by blast
               }
               fix e
-              assume asme:"e \<in> component_edges (graph_diff G (X \<union> {v})) C'"
+              assume asme:"e \<in> component_edges (G \<setminus> (X \<union> {v})) C'"
               then have "e \<subseteq> C'" unfolding component_edges_def
                 by blast
-              then have "e \<in> (graph_diff G (X\<union>{v}))" 
+              then have "e \<in> (G \<setminus> (X\<union>{v}))" 
                 using asme Connected_Components.component_edges_subset by blast
               then have "e \<inter> X = {}" 
                 unfolding graph_diff_def by blast
-              then have "e \<in> (graph_diff G X)"
+              then have "e \<in> (G \<setminus> X)"
                 unfolding graph_diff_def 
-                using \<open>e \<in> graph_diff G (X \<union> {v})\<close> graph_diff_subset by blast
-              then show "e \<in> component_edges (graph_diff G X) C'"
+                using \<open>e \<in> G \<setminus> (X \<union> {v})\<close> graph_diff_subset by blast
+              then show "e \<in> component_edges (G \<setminus> X) C'"
                 unfolding component_edges_def  
-                using \<open>e \<subseteq> C'\<close> \<open>graph_invar (graph_diff G X)\<close> by blast
+                using \<open>e \<subseteq> C'\<close> \<open>graph_invar (G \<setminus> X)\<close> by blast
             qed
-            then show "path (graph_diff G (X \<union> {v})) p"
-              using `path (component_edges (graph_diff G X) C')  p` 
-              by (metis Connected_Components.component_edges_subset path_subset)
+            then show "path (G \<setminus> (X \<union> {v})) p"
+              using `path (component_edges (G \<setminus> X) C')  p` 
+            proof \<^marker>\<open>provenance ai\<close> -
+              have "path (component_edges (G \<setminus> (X \<union> {v})) C') p"
+                using \<open>path (component_edges (G \<setminus> X) C') p\<close>
+                      \<open>component_edges (G \<setminus> X) C' = component_edges (G \<setminus> (X \<union> {v})) C'\<close>
+                by simp
+              moreover have "component_edges (G \<setminus> (X \<union> {v})) C' \<subseteq> (G \<setminus> (X \<union> {v}))"
+                using Connected_Components.component_edges_subset by blast
+              ultimately show "path (G \<setminus> (X \<union> {v})) p"
+                using path_subset by blast
+            qed
           qed
-          then show "z \<in> connected_component (graph_diff G (X \<union> {v})) x" 
+          then show "z \<in> connected_component (G \<setminus> (X \<union> {v})) x" 
             by (simp add: has_path_in_connected_component)
         qed
-        then have "C' \<subseteq> connected_component (graph_diff G (X \<union> {v})) x"
+        then have "C' \<subseteq> connected_component (G \<setminus> (X \<union> {v})) x"
           by blast
-        have "connected_component (graph_diff G (X \<union> {v})) x \<subseteq> C'"
+        have "connected_component (G \<setminus> (X \<union> {v})) x \<subseteq> C'"
         proof
           fix z
-          assume "z \<in> connected_component (graph_diff G (X \<union> {v})) x"
-          then have "\<exists>p. walk_betw (graph_diff G (X \<union> {v})) x p z" 
+          assume "z \<in> connected_component (G \<setminus> (X \<union> {v})) x"
+          then have "\<exists>p. walk_betw (G \<setminus> (X \<union> {v})) x p z" 
             by (meson C'indiff e \<open>e \<subseteq> C'\<close> in_connected_component_has_walk subsetD)
-          then obtain p where p:"walk_betw (graph_diff G (X\<union>{v})) x p z"
+          then obtain p where p:"walk_betw (G \<setminus> (X\<union>{v})) x p z"
             by auto
-          then have "path (graph_diff G (X \<union> {v})) p" 
+          then have "path (G \<setminus> (X \<union> {v})) p" 
             by (meson walk_betw_def)
-          then have "path (graph_diff G X) p" 
+          then have "path (G \<setminus> X) p" 
             using sub_diff path_subset by blast
-          then have "walk_betw (graph_diff G X) x p z" 
+          then have "walk_betw (G \<setminus> X) x p z" 
             by (meson sub_diff p walk_subset)
           then show "z \<in> C'" 
             using odd_x
             by (meson has_path_in_connected_component)
         qed
-        then have "C' = connected_component (graph_diff G (X \<union> {v})) x" 
-          using \<open>C' \<subseteq> connected_component (graph_diff G (X \<union> {v})) x\<close> by blast
-        then show "C' \<in> odd_components (graph_diff G (X \<union> {v}))"
+        then have "C' = connected_component (G \<setminus> (X \<union> {v})) x" 
+          using \<open>C' \<subseteq> connected_component (G \<setminus> (X \<union> {v})) x\<close> by blast
+        then show "C' \<in> odd_components (G \<setminus> (X \<union> {v}))"
           unfolding odd_components_def odd_component_def
           using C'indiff e \<open>e \<subseteq> C'\<close> odd_x by fastforce
       qed
       then have odd_sub:"odd_comps_in_diff G X \<subseteq> odd_comps_in_diff G (X \<union> {v})"
-        by (metis 6 odd_comps_in_diff_def sup.mono)
+        unfolding odd_comps_in_diff_def
+        using 6
+        by \<^marker>\<open>provenance ai\<close> (rule Un_mono)
       show False
-      proof(cases "\<exists>x \<in> (C-{v}). x \<notin> Vs (graph_diff G (X \<union> {v}))")
+      proof(cases "\<exists>x \<in> (C-{v}). x \<notin> Vs (G \<setminus> (X \<union> {v}))")
         case True
-        then  obtain x where x:"x \<in> (C-{v}) \<and> (x \<notin> Vs (graph_diff G (X \<union> {v})))"
+        then  obtain x where x:"x \<in> (C-{v}) \<and> (x \<notin> Vs (G \<setminus> (X \<union> {v})))"
           by auto
         then have "x \<in> Vs G"
-          by (metis DiffD1 Diff_insert_absorb Vs_subset 2 connected_component_subset 
-              graph_diff_subset subset_Diff_insert)
-        then have "x \<notin> X \<and> x \<notin> Vs (graph_diff G (X\<union>{v}))" 
-          by (metis "2" DiffD1 connected_component_subset insert_Diff subsetD 
-              subset_Diff_insert vs_graph_diff x)
+          proof \<^marker>\<open>provenance ai\<close> -
+            have xC: "x \<in> C" and xv: "x \<noteq> v"
+              using x by auto
+            then have cc: "x \<in> connected_component (G \<setminus> X) v"
+              using comp_C by simp
+            then have "x \<in> Vs (G \<setminus> X) \<or> v = x"
+              by (rule in_connected_component_in_edges)
+            then have xin: "x \<in> Vs (G \<setminus> X)"
+              using xv by auto
+            have sub: "Vs (G \<setminus> X) \<subseteq> Vs G"
+              using graph_diff_subset by (rule Vs_subset)
+            from sub xin show ?thesis
+              by (rule subsetD)
+          qed
+        have "x \<notin> X \<and> x \<notin> Vs (G \<setminus> (X\<union>{v}))"
+          proof \<^marker>\<open>provenance ai\<close> (rule conjI)
+            have xC: "x \<in> C"
+              using x by auto
+            moreover have xv: "x \<noteq> v"
+              using x by auto
+            ultimately have "x \<in> connected_component (G \<setminus> X) v"
+              using comp_C by blast
+            then have "x \<in> Vs (G \<setminus> X) \<or> v = x"
+              by (rule in_connected_component_in_edges)
+            then have "x \<in> Vs (G \<setminus> X)"
+              using xv by auto
+
+            then obtain e where e: "e \<in> (G \<setminus> X)" "x \<in> e"
+              by (meson vs_member_elim)
+            then have "e \<inter> X = {}"
+              by (simp add: graph_diff_def)
+            then show "x \<notin> X"
+              using e(2) by blast
+          next
+            show "x \<notin> Vs (G \<setminus> (X \<union> {v}))"
+              using x by blast
+          qed
         then have "{x} \<in> singl_in_diff G (X \<union> {v})" 
           unfolding singl_in_diff_def
           using x \<open>x \<in> Vs G\<close> by auto
-        have "x \<in> Vs (graph_diff G X)" 
-          by (metis "2" Diff_iff in_connected_component_in_edges x)
+        have "x \<in> Vs (G \<setminus> X)" 
+        proof \<^marker>\<open>provenance ai\<close> -
+          have "x \<in> C" using x by auto
+          obtain u where u1: "u \<in> Vs (G \<setminus> X)"
+            and u2: "connected_component (G \<setminus> X) u = C"
+            using 2 by auto
+          show "x \<in> Vs (G \<setminus> X)"
+          proof (cases "x = u")
+            case True
+            then show ?thesis using u1 by simp
+          next
+            case False
+            have "x \<in> connected_component (G \<setminus> X) u"
+              using u2 \<open>x \<in> C\<close> by simp
+            then have "x \<in> Vs (G \<setminus> X) \<or> u = x"
+              by (rule in_connected_component_in_edges)
+            then show ?thesis using False by auto
+          qed
+        qed
         then have "{x} \<notin> singl_in_diff G (X)" 
           unfolding singl_in_diff_def by blast
-        have "{x} \<notin> odd_components (graph_diff G X)" 
-          using C unfolding odd_components_def odd_component_def even_components_def
-          by (smt (verit, best) DiffD1 connected_components_member_eq insert_compr mem_Collect_eq x)
+        have "{x} \<notin> odd_components (G \<setminus> X)" 
+        proof \<^marker>\<open>provenance ai\<close> (rule notI)
+          assume asm: "{x} \<in> odd_components (G \<setminus> X)"
+          then obtain w where w: "w \<in> Vs (G \<setminus> X)" "connected_component (G \<setminus> X) w = {x}"
+            unfolding odd_components_def odd_component_def by auto
+          have "w \<in> connected_component (G \<setminus> X) w"
+            by (rule in_own_connected_component)
+          with w(2) have "w = x" by simp
+          with w(2) have wx: "connected_component (G \<setminus> X) x = {x}" by simp
+          have xC: "x \<in> C" and xv: "x \<noteq> v"
+            using x by blast+
+          have xin: "x \<in> connected_component (G \<setminus> X) v"
+            using xC comp_C by simp
+          then have "connected_component (G \<setminus> X) x = connected_component (G \<setminus> X) v"
+            using connected_components_member_eq by fastforce
+          with comp_C have "connected_component (G \<setminus> X) x = C" by simp
+          with wx have "C = {x}" by simp
+          with \<open>v \<in> C\<close> xv show False by blast
+        qed
         then have "{x} \<notin> odd_comps_in_diff G X" 
           unfolding odd_comps_in_diff_def
           using \<open>{x} \<notin> singl_in_diff G X\<close> by force
         then have 9:"odd_comps_in_diff G X \<subset> odd_comps_in_diff G (X \<union> {v})" 
           unfolding odd_comps_in_diff_def 
-          by (metis UnCI \<open>{x} \<in> singl_in_diff G (X \<union> {v})\<close> odd_comps_in_diff_def odd_sub psubsetI)
-        have 7:"finite (connected_components (graph_diff G (X \<union> {v})))"
+        proof \<^marker>\<open>provenance ai\<close> -
+          have inv:"{x} \<in> odd_comps_in_diff G (X \<union> {v})"
+            using \<open>{x} \<in> singl_in_diff G (X \<union> {v})\<close>
+            unfolding odd_comps_in_diff_def by blast
+          show "odd_components (G \<setminus> X) \<union> singl_in_diff G X
+                \<subset> odd_components (G \<setminus> (X \<union> {v})) \<union> singl_in_diff G (X \<union> {v})"
+          proof (rule psubsetI)
+            show "odd_components (G \<setminus> X) \<union> singl_in_diff G X
+                  \<subseteq> odd_components (G \<setminus> (X \<union> {v})) \<union> singl_in_diff G (X \<union> {v})"
+              by (rule odd_sub[unfolded odd_comps_in_diff_def])
+            show "odd_components (G \<setminus> X) \<union> singl_in_diff G X
+                  \<noteq> odd_components (G \<setminus> (X \<union> {v})) \<union> singl_in_diff G (X \<union> {v})"
+              using inv[unfolded odd_comps_in_diff_def]
+                \<open>{x} \<notin> odd_comps_in_diff G X\<close>[unfolded odd_comps_in_diff_def]
+              by blast
+          qed
+        qed
+        have 7:"finite (connected_components (G \<setminus> (X \<union> {v})))"
           by (meson "less.prems"(1) Vs_subset finite_con_comps finite_subset graph_diff_subset)
-        have "odd_components (graph_diff G (X \<union> {v})) 
-              \<subseteq> connected_components (graph_diff G (X \<union> {v}))"
+        have "odd_components (G \<setminus> (X \<union> {v})) 
+              \<subseteq> connected_components (G \<setminus> (X \<union> {v}))"
           unfolding odd_components_def connected_components_def odd_component_def
           by blast
-        then have 8:"finite (odd_components (graph_diff G (X \<union> {v})))" 
+        then have 8:"finite (odd_components (G \<setminus> (X \<union> {v})))" 
           using 7 finite_subset by blast
         have "finite ( singl_in_diff G (X \<union> {v}))" 
           by (metis diff_components_finite finite_Un less.prems(1) odd_comps_in_diff_def)
@@ -1204,9 +2004,9 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           by (metis X_max 10 sup.strict_order_iff sup_ge1)
       next
         case False
-        let ?Cs = "connected_components (graph_diff G (X \<union> {v}))"
-        assume "\<not> (\<exists>x\<in>C - {v}. x \<notin> Vs (graph_diff G (X \<union> {v})))"
-        then have "\<forall>x\<in>C - {v}. x \<in> Vs (graph_diff G (X \<union> {v}))" 
+        let ?Cs = "connected_components (G \<setminus> (X \<union> {v}))"
+        assume "\<not> (\<exists>x\<in>C - {v}. x \<notin> Vs (G \<setminus> (X \<union> {v})))"
+        then have "\<forall>x\<in>C - {v}. x \<in> Vs (G \<setminus> (X \<union> {v}))" 
           by auto
         have "\<exists> C' \<in> ?Cs.C' \<subseteq> (C-{v}) \<and> odd (card C')"
         proof(rule ccontr)
@@ -1217,11 +2017,11 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
             by fastforce
           then have "\<forall> C' \<in> ?Cs. C' \<subseteq> (C-{v}) \<longrightarrow> (\<exists>x y. {x, y} \<subseteq> C')"
             by (metis connected_comp_nempty empty_subsetI equals0I insert_subset)
-          have "\<forall> C' \<in> ?Cs. C' \<subseteq> (C-{v}) \<longrightarrow> component_edges (graph_diff G (X \<union> {v})) C' \<noteq> {}"
+          have "\<forall> C' \<in> ?Cs. C' \<subseteq> (C-{v}) \<longrightarrow> component_edges (G \<setminus> (X \<union> {v})) C' \<noteq> {}"
           proof
             fix C'
             assume asmC':"C' \<in> ?Cs"
-            show " C' \<subseteq> (C-{v}) \<longrightarrow> component_edges (graph_diff G (X \<union> {v})) C' \<noteq> {}"
+            show " C' \<subseteq> (C-{v}) \<longrightarrow> component_edges (G \<setminus> (X \<union> {v})) C' \<noteq> {}"
             proof
               assume "C' \<subseteq> C - {v}"
               have "(card C') \<noteq> 1" 
@@ -1231,11 +2031,11 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
                     is_singletonI' is_singleton_altdef)
               then obtain x y where xy:"{x, y} \<subseteq> C' \<and> x \<noteq> y"
                   by auto
-              then have "y \<in> connected_component (graph_diff G (X \<union> {v})) x" 
+              then have "y \<in> connected_component (G \<setminus> (X \<union> {v})) x" 
                 by (metis asmC' connected_components_closed' insert_subset)
-              then obtain p where p_walk: "walk_betw (graph_diff G (X \<union> {v})) x p y"
+              then obtain p where p_walk: "walk_betw (G \<setminus> (X \<union> {v})) x p y"
                 by (metis in_con_comp_has_walk xy)
-              then have "path (graph_diff G (X \<union> {v})) p"
+              then have "path (G \<setminus> (X \<union> {v})) p"
                 by (meson walk_betw_def)
               have "p \<noteq> []"
                 using p_walk by auto
@@ -1246,15 +2046,15 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
                 by (metis One_nat_def Suc_1 Suc_leI \<open>p \<noteq> []\<close> antisym_conv1 append.simps(1) 
                     diff_add_inverse2 diff_less hd_Cons_tl last_snoc length_0_conv lessI 
                     less_Suc0 list.size(4) not_le xy)
-              then have 11:"{x, hd (tl p)} \<in> (graph_diff G (X \<union> {v}))" 
+              then have 11:"{x, hd (tl p)} \<in> (G \<setminus> (X \<union> {v}))" 
                 by (metis One_nat_def Suc_1 Suc_pred \<open>hd p = x \<and> last p = y\<close> \<open>p \<noteq> []\<close>
-                    \<open>path (graph_diff G (X \<union> {v})) p\<close> hd_Cons_tl length_greater_0_conv length_tl 
+                    \<open>path (G \<setminus> (X \<union> {v})) p\<close> hd_Cons_tl length_greater_0_conv length_tl 
                     lessI list.size(3) not_le path_2)
               then have "hd (tl p) \<in> C'"
                 by (metis asmC' connected_components_closed' in_con_comp_insert insert_Diff insert_subset xy) 
               then have "{x, hd (tl p)} \<subseteq> C'" 
                 using \<open>{x, y} \<subseteq> C' \<and> x \<noteq> y\<close> by blast
-              then show "component_edges (graph_diff G (X \<union> {v})) C' \<noteq> {}" 
+              then show "component_edges (G \<setminus> (X \<union> {v})) C' \<noteq> {}" 
                 by (smt (verit) 11 component_edges_def empty_Collect_eq)
             qed
           qed
@@ -1264,11 +2064,11 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
             proof
               fix x
               assume "x \<in> C - {v}"
-              then have 12:"connected_component (graph_diff G X) x = C" 
+              then have 12:"connected_component (G \<setminus> X) x = C" 
                 by (metis DiffD1 comp_C connected_components_member_eq)
-              then have "\<exists> C'. C' = connected_component (graph_diff G (X \<union> {v})) x"
+              then have "\<exists> C'. C' = connected_component (G \<setminus> (X \<union> {v})) x"
                 by blast
-              then obtain C' where C':"C' = connected_component (graph_diff G (X \<union> {v})) x" by auto
+              then obtain C' where C':"C' = connected_component (G \<setminus> (X \<union> {v})) x" by auto
               then have "C' \<subseteq> C - {v}" 
                 by (metis Diff_empty False Un_insert_right Un_upper1 12 \<open>x \<in> C - {v}\<close> 
                     connected_component_subset less.prems(1) new_component_subset_old subsetD 
@@ -1313,12 +2113,12 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           then show False 
             using \<open>even (card (C - {v}))\<close> by blast
         qed
-        then obtain C' where C':"C'\<in>connected_components (graph_diff G (X \<union> {v})) \<and>
+        then obtain C' where C':"C'\<in>connected_components (G \<setminus> (X \<union> {v})) \<and>
                                  C' \<subseteq> C - {v} \<and> odd (card C')" by auto
-        then have 17:"C' \<in> odd_components (graph_diff G (X \<union> {v}))" 
+        then have 17:"C' \<in> odd_components (G \<setminus> (X \<union> {v}))" 
           unfolding odd_components_def odd_component_def 
           by (smt (verit, del_insts) CollectI connected_comp_has_vert)
-        have "C' \<notin> odd_components (graph_diff G X)" 
+        have "C' \<notin> odd_components (G \<setminus> X)" 
           using odd_comps_in_diffI1[OF 17] 
           unfolding singl_in_diff_def odd_comps_in_diff_def
           by (metis C' Diff_empty comp_C connected_comp_has_vert connected_components_member_eq
@@ -1330,17 +2130,17 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
               insert_subset mem_Collect_eq order_trans)
         then have "C' \<notin> odd_comps_in_diff G X"  
           unfolding odd_comps_in_diff_def
-          using \<open>C' \<notin> odd_components (graph_diff G X)\<close> by force
+          using \<open>C' \<notin> odd_components (G \<setminus> X)\<close> by force
         then have 20:"odd_comps_in_diff G X \<subset> odd_comps_in_diff G (X \<union> {v})" 
           unfolding odd_comps_in_diff_def 
           by (metis UnCI 17 odd_sub odd_comps_in_diff_def psubsetI)
-        have 18:"finite (connected_components (graph_diff G (X \<union> {v})))"
+        have 18:"finite (connected_components (G \<setminus> (X \<union> {v})))"
           by (meson "less.prems"(1) Vs_subset finite_con_comps finite_subset graph_diff_subset)
-        have "odd_components (graph_diff G (X \<union> {v}))
-              \<subseteq> connected_components (graph_diff G (X \<union> {v}))"
+        have "odd_components (G \<setminus> (X \<union> {v}))
+              \<subseteq> connected_components (G \<setminus> (X \<union> {v}))"
           unfolding odd_components_def odd_component_def connected_components_def 
           by blast
-        then have 19:"finite (odd_components (graph_diff G (X \<union> {v})))" 
+        then have 19:"finite (odd_components (G \<setminus> (X \<union> {v})))" 
           using 18 finite_subset by blast
         have "finite ( singl_in_diff G (X \<union> {v}))" 
           by (metis diff_components_finite finite_Un less.prems(1) odd_comps_in_diff_def)
@@ -1372,27 +2172,27 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       qed
     qed
     then have 22:"{C. \<exists>x \<in> Vs G - X. C =
-                   connected_component (graph_diff G X) x \<and> even (card C)} = {}"
+                   connected_component (G \<setminus> X) x \<and> even (card C)} = {}"
       unfolding even_components_def 
       by (smt (verit, ccfv_threshold) Collect_empty_eq One_nat_def card.empty card.insert
           connected_components_notE_singletons empty_iff finite.emptyI odd_one)
     have 84:"odd_comps_in_diff G X = 
-          {C. \<exists>x \<in> Vs G - X. C = connected_component (graph_diff G X) x \<and> odd (card C)}" 
+          {C. \<exists>x \<in> Vs G - X. C = connected_component (G \<setminus> X) x \<and> odd (card C)}" 
       using odd_comps_in_diff_are_components[of G X] Collect_cong less.prems(1) by auto
     then have 23:"odd_comps_in_diff G X = 
-                {C. \<exists>x \<in> Vs G - X. C = connected_component (graph_diff G X) x}"
+                {C. \<exists>x \<in> Vs G - X. C = connected_component (G \<setminus> X) x}"
       using 22 by auto
     have "\<forall>x \<in>X. \<exists>y \<in>Vs G - X. {x, y} \<in> G" 
       by (simp add: X_barr every_el_in_barrier_connected less.prems(1) less.prems(2))
     let ?G' = "{e'. \<exists>x y. {x, y} \<in> G \<and> x \<notin> X \<and> y \<in> X \<and> e' = 
-                {connected_component (graph_diff G X) x,{y}}}"
+                {connected_component (G \<setminus> X) x,{y}}}"
     have "\<forall>x \<in> X. {x} \<in> Vs ?G'" 
     proof
       fix x
       assume "x \<in> X"
       then obtain y where  "y \<in>Vs G - X \<and>  {x, y} \<in> G" 
         by (meson \<open>\<forall>x\<in>X. \<exists>y\<in>Vs G - X. {x, y} \<in> G\<close>)
-      then have "{connected_component (graph_diff G X) y,{x}} \<in> ?G'"
+      then have "{connected_component (G \<setminus> X) y,{x}} \<in> ?G'"
         by (smt (z3) DiffD2 \<open>x \<in> X\<close> insert_commute mem_Collect_eq) 
       then show "{x} \<in> Vs ?G'" by auto
     qed
@@ -1403,10 +2203,10 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         fix y
         assume "y \<in> Vs ?G'"
         assume "y \<notin> (odd_comps_in_diff G X)"
-        then have noexcomp:"\<nexists>x. x\<in> Vs G - X \<and> y = connected_component (graph_diff G X) x"
+        then have noexcomp:"\<nexists>x. x\<in> Vs G - X \<and> y = connected_component (G \<setminus> X) x"
           using 23 by blast
         obtain e' u v where e':"{u, v} \<in> G \<and> u \<notin> X \<and> v \<in> X \<and>
-                                 e' = {connected_component (graph_diff G X) u, {v}} \<and> y \<in> e'"
+                                 e' = {connected_component (G \<setminus> X) u, {v}} \<and> y \<in> e'"
           using `y \<in> Vs ?G'` 
           by (smt (verit, del_insts) mem_Collect_eq vs_member_elim)
         then have "\<exists>u. u \<in> X \<and> y = {u}" 
@@ -1447,14 +2247,14 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         fix e
         assume "e \<in> ?G'"
         then obtain x y where edge_in_G':"{x, y} \<in> G \<and> x \<notin> X \<and> y \<in> X \<and> 
-                                           e = {connected_component (graph_diff G X) x, {y}}"
+                                           e = {connected_component (G \<setminus> X) x, {y}}"
           by auto
-        have "connected_component (graph_diff G X) x \<subseteq> Vs G" 
+        have "connected_component (G \<setminus> X) x \<subseteq> Vs G" 
           by (meson edge_in_G' diff_connected_component_subset edges_are_Vs)
         have "{y} \<subseteq> Vs G" 
           using edge_in_G' subsetD by blast
         then show "e \<in> {{X, Y}| X Y.  X \<subseteq> Vs G \<and> Y \<subseteq> Vs G}" 
-          using \<open>connected_component (graph_diff G X) x \<subseteq> Vs G\<close> edge_in_G' by blast
+          using \<open>connected_component (G \<setminus> X) x \<subseteq> Vs G\<close> edge_in_G' by blast
       qed
       then have "finite ?G'" 
         using \<open>finite {{X, Y} |X Y. X \<subseteq> Vs G \<and> Y \<subseteq> Vs G}\<close> finite_subset by fastforce
@@ -1469,10 +2269,10 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       assume asmC:"C \<in> (odd_comps_in_diff G X)"
       then obtain x y where xy:" {x, y} \<in> G \<and> x \<in> C \<and> y \<in> X" 
         by (metis less.prems(1) less.prems(2) odd_comps_in_diff_connected)
-      then have 23:"{connected_component (graph_diff G X) x, {y}} \<in> ?G'" 
+      then have 23:"{connected_component (G \<setminus> X) x, {y}} \<in> ?G'" 
         using asmC odd_comps_in_diff_not_in_X 
         by (smt (verit) IntI empty_iff mem_Collect_eq) 
-      have "C = connected_component (graph_diff G X) x" 
+      have "C = connected_component (G \<setminus> X) x" 
         by (metis asmC odd_comps_in_diff_is_component xy)
       then have "{C, {y}} \<in> ?G'" 
         using 23 by blast
@@ -1485,9 +2285,9 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       fix e
       assume "e \<in> ?G'"
       then obtain x y where xy:"{x, y} \<in> G \<and>  x \<notin> X \<and>  y \<in> X \<and> 
-                                e = {connected_component (graph_diff G X) x, {y}}"
+                                e = {connected_component (G \<setminus> X) x, {y}}"
         by auto 
-      then have 24:"connected_component (graph_diff G X) x \<in> (odd_comps_in_diff G X)"
+      then have 24:"connected_component (G \<setminus> X) x \<in> (odd_comps_in_diff G X)"
         by (metis (mono_tags, lifting) "23" Diff_iff edges_are_Vs mem_Collect_eq)
       have "{y} \<in> Vs ?G'" 
         using xy by auto
@@ -1562,15 +2362,15 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       have "?ReachA A \<subseteq> X" 
         using `neighbours_of_Vs ?G' A \<subseteq> {{x} |x. x \<in> X}` by auto
       have "?ReachA A = {y'. \<exists>x'. {x', y'} \<in> G \<and>
-                                   connected_component (graph_diff G X) x' \<in> A \<and> y' \<in> X}"
+                                   connected_component (G \<setminus> X) x' \<in> A \<and> y' \<in> X}"
         unfolding neighbours_of_Vs_def 
         apply safe 
            apply blast+
         apply (metis IntI A odd_comps_in_diff_not_in_X empty_iff insertCI subsetD)
       proof -
         fix x x'
-        assume asms:"{x', x} \<in> G" "connected_component (graph_diff G X) x' \<in> A" "x \<in> X"
-        then have "{connected_component (graph_diff G X) x', {x}} \<in> ?G'"
+        assume asms:"{x', x} \<in> G" "connected_component (G \<setminus> X) x' \<in> A" "x \<in> X"
+        then have "{connected_component (G \<setminus> X) x', {x}} \<in> ?G'"
           by (smt (verit, del_insts) IntI A odd_comps_in_diff_not_in_X empty_iff
               in_own_connected_component mem_Collect_eq subsetD)
         then   have "x \<in> ?ReachA A"  
@@ -1590,12 +2390,12 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           using  less.prems(1) odd_components_nonempty by auto
         then obtain u where u:"u \<in> C" 
           by blast
-        then have 33:"connected_component (graph_diff G X) u = C" 
+        then have 33:"connected_component (G \<setminus> X) u = C" 
           by (simp add: 31 odd_comps_in_diff_is_component less.prems(1))
-        have 36:"\<forall>y\<in>connected_component (graph_diff G (?ReachA A)) u. y \<notin> X"
+        have 36:"\<forall>y\<in>connected_component (G \<setminus> (?ReachA A)) u. y \<notin> X"
         proof
           fix y
-          assume asmy:"y \<in> connected_component (graph_diff G (?ReachA A)) u" 
+          assume asmy:"y \<in> connected_component (G \<setminus> (?ReachA A)) u" 
           show "y \<notin> X"
           proof(cases "y=u")
             case True
@@ -1603,19 +2403,19 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
               using 31 u odd_comps_in_diff_not_in_X by blast
           next
             case False
-            then obtain p where p:"walk_betw (graph_diff G (?ReachA A)) y p u"
+            then obtain p where p:"walk_betw (G \<setminus> (?ReachA A)) y p u"
               using asmy walk_symmetric 
               by (fastforce elim: in_con_comp_has_walk)
-            then  have "\<forall>x\<in>set p. x \<in> connected_component (graph_diff G (?ReachA A)) u" 
+            then  have "\<forall>x\<in>set p. x \<in> connected_component (G \<setminus> (?ReachA A)) u" 
               by (metis (no_types, lifting) asmy connected_components_member_eq 
                   vertices_path_in_component)
             have "u \<notin> X" 
               using 31 u odd_comps_in_diff_not_in_X by auto
             have "last p = u" 
               by (meson p walk_betw_def)
-            then have "path (graph_diff G (?ReachA A)) p" 
+            then have "path (G \<setminus> (?ReachA A)) p" 
               using p by (meson walk_betw_def)
-            then have "\<forall>x \<in> set p. x \<notin> X \<and> x \<in> connected_component (graph_diff G X) u" 
+            then have "\<forall>x \<in> set p. x \<notin> X \<and> x \<in> connected_component (G \<setminus> X) u" 
               using `last p = u`
             proof(induct p)
               case path0
@@ -1627,7 +2427,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
                 using \<open>u \<notin> X\<close> in_own_connected_component by force
             next
               case (path2 v v' vs)
-              have "{v, v'} \<in> (graph_diff G (?ReachA A))" 
+              have "{v, v'} \<in> (G \<setminus> (?ReachA A))" 
                 using path2.hyps(1) by blast
               then have "{v, v'} \<inter> (?ReachA A) = {}" 
                 by (metis (mono_tags, lifting) graph_diff_def mem_Collect_eq)
@@ -1639,9 +2439,9 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
                                       mem_Collect_eq odd_comps_in_diff_not_in_X)  
               then have "{C, {v}} \<notin> ?G'" 
                 using \<open>C \<in> A\<close> by presburger
-              have 35:"v' \<in> connected_component (graph_diff G X) u" 
+              have 35:"v' \<in> connected_component (G \<setminus> X) u" 
                 using path2.hyps(3) path2.prems by fastforce
-              then have 34:"{connected_component (graph_diff G X) v', {v}} \<notin> ?G'"
+              then have 34:"{connected_component (G \<setminus> X) v', {v}} \<notin> ?G'"
                 by (metis (no_types, lifting) 33 \<open>{C, {v}} \<notin> ?G'\<close> connected_components_member_eq)
               have "\<forall>x\<in>set (v' # vs). x \<notin> X" 
                 by (metis last_ConsR list.simps(3) path2.hyps(3) path2.prems)
@@ -1651,17 +2451,17 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
                 have " {v', v} \<in> G \<and> v' \<notin> X"
                   by (metis (no_types, lifting) \<open>\<forall>x\<in>set (v' # vs). x \<notin> X\<close> graph_diff_subset 
                       insert_commute list.set_intros(1) path2.hyps(1) subsetD)
-                then have "{connected_component (graph_diff G X) v', {v}} \<in> ?G'" 
+                then have "{connected_component (G \<setminus> X) v', {v}} \<in> ?G'" 
                   using \<open>v \<in> X\<close> by blast
                 then show False 
                   using 34 by blast
               qed
               have "{v, v'} \<inter> X = {}" 
                 by (simp add: \<open>\<forall>x\<in>set (v' # vs). x \<notin> X\<close> \<open>v \<notin> X\<close>)
-              then have "{v, v'} \<in> (graph_diff G X)" 
+              then have "{v, v'} \<in> (G \<setminus> X)" 
                 unfolding graph_diff_def  
                 using graph_diff_subset path2.hyps(1) by auto
-              then have "v \<in> connected_component (graph_diff G X) u" 
+              then have "v \<in> connected_component (G \<setminus> X) u" 
                 by (metis 35 connected_components_member_eq insert_commute 
                     vertices_edges_in_same_component)
               then show ?case 
@@ -1671,16 +2471,16 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
               by (metis (no_types, lifting) p list.set_sel(1) walk_betw_def)
           qed
         qed
-        then have "connected_component (graph_diff G X) u = 
-                   connected_component (graph_diff G (?ReachA A)) u"
+        then have "connected_component (G \<setminus> X) u = 
+                   connected_component (G \<setminus> (?ReachA A)) u"
           by (metis (no_types, lifting) \<open>?ReachA A \<subseteq> X\<close> less.prems(1) new_component_is_old)
-        then have 37:"connected_component (graph_diff G (?ReachA A)) u = C" 
+        then have 37:"connected_component (G \<setminus> (?ReachA A)) u = C" 
           using 33 by presburger
-        then have "C \<in> {C. \<exists> v\<in>Vs G-X. connected_component (graph_diff G X) v = C \<and> odd (card C)}"
+        then have "C \<in> {C. \<exists> v\<in>Vs G-X. connected_component (G \<setminus> X) v = C \<and> odd (card C)}"
           using 31 odd_comps_in_diff_are_components less.prems(1) by metis
         then have "odd (card C)" 
           by auto
-        then have "C \<in> {C. \<exists> v\<in>Vs G-X. connected_component (graph_diff G (?ReachA A)) v = C \<and> 
+        then have "C \<in> {C. \<exists> v\<in>Vs G-X. connected_component (G \<setminus> (?ReachA A)) v = C \<and> 
                                         odd (card C)}"
           using 31 36 37 u component_in_E insert_Diff insert_subset mem_Collect_eq
           by (smt (z3) DiffI) 
@@ -1706,15 +2506,15 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
     then obtain M' where M':"perfect_matching ?G' M'" 
       by auto
     let ?Z2 = "{C. \<exists> x y. C = {c . \<exists> e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> 
-                          c \<in> connected_component (graph_diff G X) x} \<and>
-                          y\<in> X  \<and> {connected_component (graph_diff G X) x, {y}} \<in> M'}"
+                          c \<in> connected_component (G \<setminus> X) x} \<and>
+                          y\<in> X  \<and> {connected_component (G \<setminus> X) x, {y}} \<in> M'}"
     have "Vs ?Z2 \<inter> X = {}" 
     proof(safe)
       fix x
       assume "x \<in> Vs ?Z2" "x \<in> X"
       then obtain C x' y' where C:"(C = {c . \<exists> e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and>
-                                   c \<in> connected_component (graph_diff G X) x'} \<and>
-                                   {connected_component (graph_diff G X) x', {y'}} \<in> M') \<and> x \<in> C"         
+                                   c \<in> connected_component (G \<setminus> X) x'} \<and>
+                                   {connected_component (G \<setminus> X) x', {y'}} \<in> M') \<and> x \<in> C"         
         using vs_member[of x ?Z2] by blast
       then have "x \<notin> X" 
         by blast
@@ -1728,8 +2528,8 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       then obtain C where "C \<in> ?Z2 \<and> z \<in> C" 
         by (meson vs_member_elim)
       then obtain x y where xy:"C = {c . \<exists> e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> 
-                                c \<in> connected_component (graph_diff G X) x} \<and>
-                                {connected_component (graph_diff G X) x, {y}} \<in> M'"
+                                c \<in> connected_component (G \<setminus> X) x} \<and>
+                                {connected_component (G \<setminus> X) x, {y}} \<in> M'"
         by blast 
       then have "C \<subseteq> Vs G"
         by (safe,auto)
@@ -1748,8 +2548,8 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       fix C
       assume "C \<in> ?Z2"
       then obtain x y where "C = {c . \<exists> e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> 
-                             c \<in> connected_component (graph_diff G X) x} \<and>
-                             {connected_component (graph_diff G X) x, {y}} \<in> M'" 
+                             c \<in> connected_component (G \<setminus> X) x} \<and>
+                             {connected_component (G \<setminus> X) x, {y}} \<in> M'" 
         by blast 
       then have "C \<subseteq> Vs G"
         by (safe,auto)
@@ -1770,14 +2570,14 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
     proof
       fix a
       assume "a \<in> ?Z2"
-      then obtain x y where xy:"{connected_component (graph_diff G X) x, {y}} \<in> M' \<and> y \<in> X \<and>
-          a = {c. \<exists>e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x}"
+      then obtain x y where xy:"{connected_component (G \<setminus> X) x, {y}} \<in> M' \<and> y \<in> X \<and>
+          a = {c. \<exists>e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x}"
         by blast
-      then have "{connected_component (graph_diff G X) x, {y}} \<in> ?G'" 
+      then have "{connected_component (G \<setminus> X) x, {y}} \<in> ?G'" 
         by (metis (no_types, lifting) M' perfect_matching_def subsetD)
       then obtain x' y' where x'y':"{x', y'} \<in> G \<and> x' \<notin> X \<and> y' \<in> X  \<and> 
-                                    {connected_component (graph_diff G X) x, {y}} = 
-                                    {connected_component (graph_diff G X) x', {y'}}" 
+                                    {connected_component (G \<setminus> X) x, {y}} = 
+                                    {connected_component (G \<setminus> X) x', {y'}}" 
         by auto
       have "y = y'" 
         by (metis (no_types, lifting) doubleton_eq_iff empty_iff
@@ -1805,26 +2605,26 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
     then obtain Z' where Z':"Z' \<subseteq> Vs ?Z2 \<and> ( \<forall>C \<in> ?Z2. \<exists>!z \<in> Z'. z \<in> C)" 
       by auto
     let ?M' = "{e. \<exists> x y. e = {x, y} \<and> e \<in> G \<and> 
-                {connected_component (graph_diff G X) x, {y}} \<in> M' \<and> x \<in> Z'}"
+                {connected_component (G \<setminus> X) x, {y}} \<in> M' \<and> x \<in> Z'}"
     have 50:"\<forall>C \<in> odd_comps_in_diff G X. \<forall>z \<in> C.
-             Vs (graph_diff (component_edges G C) {z}) = C - {z}"
+             Vs ((component_edges G C) \<setminus> {z}) = C - {z}"
     proof
       fix C 
       assume asmC:"C \<in> odd_comps_in_diff G X" 
-      show "\<forall>z \<in> C. Vs (graph_diff (component_edges G C) {z}) = C - {z}"
+      show "\<forall>z \<in> C. Vs ((component_edges G C) \<setminus> {z}) = C - {z}"
       proof 
         fix z
         assume "z \<in> C"
-        have 42:"odd_comps_in_diff (component_edges (graph_diff G X) C) {z} = {}"
+        have 42:"odd_comps_in_diff (component_edges (G \<setminus> X) C) {z} = {}"
           using max_barrier_add_vertex_empty_odd_components[of G X C z] 
                 X_max asmC less.prems(1) less.prems(2) \<open>z \<in> C\<close> by fastforce
-        show "Vs (graph_diff (component_edges G C) {z}) = C - {z}"
+        show "Vs ((component_edges G C) \<setminus> {z}) = C - {z}"
         proof
-          show "Vs (graph_diff (component_edges G C) {z}) \<subseteq> C - {z}"
+          show "Vs ((component_edges G C) \<setminus> {z}) \<subseteq> C - {z}"
           proof
             fix x
-            assume "x \<in> Vs (graph_diff (component_edges G C) {z})"
-            then obtain e where e:"e \<in> (graph_diff (component_edges G C) {z}) \<and> x \<in> e"    
+            assume "x \<in> Vs ((component_edges G C) \<setminus> {z})"
+            then obtain e where e:"e \<in> ((component_edges G C) \<setminus> {z}) \<and> x \<in> e"    
               by (meson vs_member_elim)
             then have "e \<in> (component_edges G C) \<and> e \<inter> {z} = {}" 
               by (simp add: graph_diff_def)
@@ -1833,25 +2633,25 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
             then show "x \<in> C - {z}" 
               using \<open>e \<in> component_edges G C \<and> e \<inter> {z} = {}\<close> e by blast
           qed
-          show "C - {z} \<subseteq> Vs (graph_diff (component_edges G C) {z})"
+          show "C - {z} \<subseteq> Vs ((component_edges G C) \<setminus> {z})"
           proof
             fix x
             assume asmx:"x \<in> C - {z}"
-            have "singl_in_diff (component_edges (graph_diff G X) C) {z} = {}"
+            have "singl_in_diff (component_edges (G \<setminus> X) C) {z} = {}"
               using 42 odd_comps_in_diff_def by auto
             then have "singl_in_diff (component_edges G C) {z} = {}"
               by (simp add: asmC component_edges_same_in_diff)
             then have 44:"\<nexists> v.  v \<in> Vs (component_edges G C) \<and> 
-              v \<notin> {z} \<and> v \<notin> Vs (graph_diff (component_edges G C) {z})"
+              v \<notin> {z} \<and> v \<notin> Vs ((component_edges G C) \<setminus> {z})"
               unfolding singl_in_diff_def by blast
-            show "x \<in> Vs (graph_diff (component_edges G C) {z})"
-            proof(cases "C \<in> odd_components (graph_diff G X)" )
+            show "x \<in> Vs ((component_edges G C) \<setminus> {z})"
+            proof(cases "C \<in> odd_components (G \<setminus> X)" )
               case True
               have "Vs (component_edges G C) = C" 
                 by (meson True X_barr less.prems(1) vertices_of_edges_in_component_same)
               then have "x \<in> Vs (component_edges G C) \<and> x \<notin> {z}" 
                 using asmx by blast
-              then show "x \<in> Vs (graph_diff (component_edges G C) {z})"
+              then show "x \<in> Vs ((component_edges G C) \<setminus> {z})"
                 using "44" by blast
             next
               case False
@@ -1867,7 +2667,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       qed
     qed
     have 78:"\<forall>C \<in> (odd_comps_in_diff G X). 
-      \<exists>M. perfect_matching (graph_diff (component_edges G C) Z') M"
+      \<exists>M. perfect_matching ((component_edges G C) \<setminus> Z') M"
     proof
       fix C
       assume asmC: "C \<in> (odd_comps_in_diff G X)"
@@ -1876,7 +2676,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
                less.prems(1) by metis 
       then obtain x y where xy:"x \<in> C \<and> y \<in> X \<and> {x, y} \<in> G"
         by auto
-      then have "connected_component (graph_diff G X) x = C" 
+      then have "connected_component (G \<setminus> X) x = C" 
         by (meson "less.prems"(1) asmC X_barr odd_comps_in_diff_is_component)
       then have "{C, {y}} \<in> ?G'" 
         using xy asmC odd_comps_in_diff_not_in_X[of C G X] by fastforce
@@ -1886,28 +2686,28 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         using M' unfolding perfect_matching_def  by argo
       then obtain e where e:"C \<in> e \<and> e \<in> M'"
         by (meson vs_member_elim) 
-      then have "\<exists>x y. {x, y} \<in> G \<and> y \<in> X \<and> e = {connected_component (graph_diff G X) x,{y}}"
+      then have "\<exists>x y. {x, y} \<in> G \<and> y \<in> X \<and> e = {connected_component (G \<setminus> X) x,{y}}"
         using M' unfolding perfect_matching_def by blast
       then obtain x' y' where x'y': "{x', y'} \<in> G \<and> y' \<in> X \<and> 
-                                     e = {connected_component (graph_diff G X) x',{y'}}" 
+                                     e = {connected_component (G \<setminus> X) x',{y'}}" 
         by auto
-      then have 46:"connected_component (graph_diff G X) x' = C" 
+      then have 46:"connected_component (G \<setminus> X) x' = C" 
         using asmC e odd_comps_in_diff_not_in_X[of C G X] by fastforce
       then have "x' \<in> C" 
         by (meson in_own_connected_component)
       let ?C' = "{c . \<exists> e. e \<in> G \<and> e = {c, y'} \<and> c \<notin> X \<and> 
-                  c \<in> connected_component (graph_diff G X) x'}" 
+                  c \<in> connected_component (G \<setminus> X) x'}" 
       have "?C' \<subseteq> C"
         using 46 by force
-      have 47:"{connected_component (graph_diff G X) x', {y'}} \<in> M'" 
+      have 47:"{connected_component (G \<setminus> X) x', {y'}} \<in> M'" 
         using e x'y' by blast
       then have "?C' = {c . \<exists> e. e \<in> G \<and> e = {c, y'}  \<and> c \<notin> X \<and>
-                        c \<in> connected_component (graph_diff G X) x'} \<and> 
-                        {connected_component (graph_diff G X) x', {y'}} \<in> M'" 
+                        c \<in> connected_component (G \<setminus> X) x'} \<and> 
+                        {connected_component (G \<setminus> X) x', {y'}} \<in> M'" 
         by force
       have "\<exists>x' y'. ?C' = {c . \<exists> e. e \<in> G \<and> e = {c, y'}  \<and> c \<notin> X \<and> 
-                          c \<in> connected_component (graph_diff G X) x'} \<and> y' \<in> X \<and> 
-                          {connected_component (graph_diff G X) x', {y'}} \<in> M'"
+                          c \<in> connected_component (G \<setminus> X) x'} \<and> y' \<in> X \<and> 
+                          {connected_component (G \<setminus> X) x', {y'}} \<in> M'"
         apply rule using 47 x'y' by blast
       then have "?C' \<in> ?Z2" 
         by blast
@@ -1931,18 +2731,18 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         show "C - {z} \<subseteq> C - Z'" 
           using \<open>\<exists>!z. z \<in> Z' \<and> z \<in> C\<close> z by blast
       qed
-      have 68:"graph_diff (component_edges G C) Z' = graph_diff (component_edges G C) {z}"
+      have 68:"(component_edges G C) \<setminus> Z' = (component_edges G C) \<setminus> {z}"
         unfolding graph_diff_def
         apply safe 
         unfolding component_edges_def
         using z \<open>\<exists>!z. z \<in> Z' \<and> z \<in> C\<close> by blast+
-      let ?Cz = "(graph_diff (component_edges G C) {z})"
-      have "odd_comps_in_diff (component_edges (graph_diff G X) C) {z} = {}"
+      let ?Cz = "((component_edges G C) \<setminus> {z})"
+      have "odd_comps_in_diff (component_edges (G \<setminus> X) C) {z} = {}"
         using max_barrier_add_vertex_empty_odd_components[of G X C z] 
               X_max asmC z less.prems(1) less.prems(2) by fastforce
       then have "odd_comps_in_diff (component_edges G C) {z} = {}"
         by (simp add: asmC component_edges_same_in_diff) 
-      have 51:"Vs (graph_diff (component_edges G C) {z}) = C - {z}"
+      have 51:"Vs ((component_edges G C) \<setminus> {z}) = C - {z}"
         by (simp add: asmC z 50)
       have "(component_edges G C) \<subseteq> G" 
         unfolding component_edges_def 
@@ -1950,35 +2750,34 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       then have 58:"graph_invar (component_edges G C)"
         using graph_invar_subgraph less.prems(1)
         by auto
-      have 67:"graph_diff (component_edges G C) {z} \<subseteq> G" 
+      have 67:"(component_edges G C) \<setminus> {z} \<subseteq> G" 
         unfolding graph_diff_def component_edges_def
         by blast
-      then have 52:"graph_invar (graph_diff (component_edges G C) {z})"
-        by (simp add: "58" graph_invar_diff)
-      have "card (Vs (graph_diff (component_edges G C) {z})) < card (Vs G)" 
+      then have 52:"graph_invar ((component_edges G C) \<setminus> {z})"
+        by (simp add: "58" graph_invar_remove_vertices)
+      have "card (Vs ((component_edges G C) \<setminus> {z})) < card (Vs G)" 
         by (metis "51" \<open>finite (Vs G)\<close> asmC card_seteq component_in_E linorder_le_less_linear
             subset_Diff_insert subset_insertI2 subset_insert_iff z)
       then have 53:"tutte_condition ?Cz \<Longrightarrow> \<exists>M. (perfect_matching ?Cz) M" 
         using "less.hyps"(1) 52 by presburger
-      have "\<exists>M. perfect_matching (graph_diff (component_edges G C) {z}) M" 
-      proof(cases "C \<in> odd_components (graph_diff G X)")
+      have "\<exists>M. perfect_matching ((component_edges G C) \<setminus> {z}) M" 
+      proof(cases "C \<in> odd_components (G \<setminus> X)")
         case True
-        then have 54:"\<exists> c \<in> Vs (graph_diff G X).
-              connected_component (graph_diff G X) c = C \<and> odd (card C)"
+        then have 54:"\<exists> c \<in> Vs (G \<setminus> X).
+              connected_component (G \<setminus> X) c = C \<and> odd (card C)"
           unfolding odd_components_def odd_component_def
           by blast
         have 56:"Vs (component_edges G C) = C" 
           by (meson True X_barr less.prems(1) vertices_of_edges_in_component_same)
         show ?thesis 
         proof(rule ccontr)
-          assume " \<nexists>M. perfect_matching
-         (graph_diff (component_edges G C) {z}) M"
+          assume " \<nexists>M. perfect_matching ((component_edges G C) \<setminus> {z}) M"
           then have "\<not> tutte_condition ?Cz" 
             using 53 by blast
           then obtain Y where Y:"Y\<subseteq> Vs ?Cz \<and> card (odd_comps_in_diff ?Cz Y) > card Y"
              by (meson le_less_linear tutte_condition_def)
           have "Vs ?Cz = C - {z}" 
-            using \<open>Vs (graph_diff (component_edges G C) {z}) = C - {z}\<close> by auto
+            using \<open>Vs ((component_edges G C) \<setminus> {z}) = C - {z}\<close> by auto
           have "odd (card C)" 
             using 54 by blast
           then have "even (card (C - {z}))"
@@ -1992,35 +2791,34 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           then have 63:"card (odd_comps_in_diff ?Cz Y) \<ge> card Y + 2" 
             by linarith
           have 55:"odd_comps_in_diff G (X \<union> (Y \<union> {z})) = odd_comps_in_diff G X - {C} \<union> 
-                odd_comps_in_diff (component_edges (graph_diff G X) C) (Y \<union> {z})" 
+                odd_comps_in_diff (component_edges (G \<setminus> X) C) (Y \<union> {z})" 
             by (smt (verit, ccfv_threshold) "51" Diff_empty Un_empty Un_subset_iff X_barr Y 
                 add_subset_change_odd_components asmC empty_not_insert insert_Diff 
                 insert_Diff_single insert_is_Un less.prems(1) subset_Diff_insert subset_Un_eq z)
           have 62:"(odd_comps_in_diff G X - {C}) \<inter> 
-                (odd_comps_in_diff (component_edges (graph_diff G X) C) (Y\<union>{z})) = {}"
+                (odd_comps_in_diff (component_edges (G \<setminus> X) C) (Y\<union>{z})) = {}"
             using new_components_intersection_old_is_empty[of G X C "(Y\<union>{z})"] 
                   "51" X_barr Y asmC less.prems(1) z
             by (simp add: subset_Diff_insert)
           then have 60:"card (odd_comps_in_diff G (X \<union> (Y \<union>{z}))) = 
                         card (odd_comps_in_diff G X - {C})
-                      + card (odd_comps_in_diff (component_edges (graph_diff G X) C) (Y\<union>{z}))" 
+                      + card (odd_comps_in_diff (component_edges (G \<setminus> X) C) (Y\<union>{z}))" 
             by (metis "55" card_Un_disjoint diff_components_finite finite_Un less.prems(1))
           have 60:"card (odd_comps_in_diff G X - {C}) = card (odd_comps_in_diff G X) - 1" 
             by (simp add: asmC diff_components_finite less.prems(1))
           then have 61:"card (odd_comps_in_diff G X - {C}) = card X - 1" 
             using \<open>card (odd_comps_in_diff G X) = card X\<close> by presburger
-          have "odd_components (graph_diff (component_edges G C) (Y \<union> {z})) =
-                odd_components (graph_diff ?Cz Y)" 
+          have "odd_components ((component_edges G C) \<setminus> (Y \<union> {z})) =
+                odd_components (?Cz \<setminus> Y)" 
             using graph_diff_trans[of "(component_edges G C)" Y "{z}"]
                   58  by (metis graph_diff_trans sup_commute)
           have 59:"\<forall>v. v \<in> Vs (component_edges G C) \<and> v \<notin> Y \<union> {z} \<longleftrightarrow>
-                 v \<in> Vs (graph_diff (component_edges G C) {z}) \<and>  v \<notin> Y "
+                 v \<in> Vs ((component_edges G C) \<setminus> {z}) \<and>  v \<notin> Y "
               by (simp add: 56 `Vs ?Cz = C - {z}`)
-          have 60:"graph_diff (component_edges G C) (Y \<union> {z}) =
-                graph_diff (graph_diff (component_edges G C) {z}) Y"
+          have 60:"(component_edges G C) \<setminus> (Y \<union> {z}) = ((component_edges G C) \<setminus> {z})  \<setminus> Y"
             by (metis 58 graph_diff_trans sup_commute)
           then have "singl_in_diff (component_edges G C) (Y \<union> {z}) =
-                     singl_in_diff (graph_diff (component_edges G C) {z}) Y"
+                     singl_in_diff ((component_edges G C) \<setminus> {z}) Y"
             unfolding singl_in_diff_def using 59 by fastforce
           then have "odd_comps_in_diff (component_edges G C) (Y\<union>{z}) = odd_comps_in_diff ?Cz Y" 
             unfolding odd_comps_in_diff_def 
@@ -2068,26 +2866,26 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         case False
         then have "C \<in> singl_in_diff G X" 
           by (metis UnE \<open>C \<in> odd_comps_in_diff G X\<close> odd_comps_in_diff_def)
-        then have 67:"\<exists> v. C = {v} \<and> v \<in> Vs G \<and> v \<notin> X \<and> v \<notin> Vs (graph_diff G X)"
+        then have 67:"\<exists> v. C = {v} \<and> v \<in> Vs G \<and> v \<notin> X \<and> v \<notin> Vs (G \<setminus> X)"
           unfolding singl_in_diff_def 
           by blast
         then have "C = {z}" 
           using z by fastforce
-        then have "\<forall>e\<subseteq>C. e \<in> G \<longrightarrow> e \<in> graph_diff G X" 
+        then have "\<forall>e\<subseteq>C. e \<in> G \<longrightarrow> e \<in> G \<setminus> X" 
           using less.prems(1) by fastforce
         then have "component_edges G C = {}"
           unfolding component_edges_def
           using 67 by force
-        then have "graph_diff (component_edges G C) {z} = {}" 
+        then have "(component_edges G C) \<setminus> {z} = {}" 
           by (metis bot.extremum_uniqueI graph_diff_subset)
         have "perfect_matching {} {}" 
           unfolding perfect_matching_def matching_def
           using graph_abs_empty
           by blast
         then show ?thesis 
-          using \<open>graph_diff (component_edges G C) {z} = {}\<close> by auto
+          using \<open>(component_edges G C) \<setminus> {z} = {}\<close> by auto
       qed
-      then show "\<exists>M. perfect_matching (graph_diff (component_edges G C) Z') M"
+      then show "\<exists>M. perfect_matching ((component_edges G C) \<setminus> Z') M"
         by (simp add: 68)
     qed
     have "M' \<subseteq> ?G'" 
@@ -2095,7 +2893,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
     have "Z' \<inter> X = {}" 
       using \<open>Vs ?Z2 \<inter> X = {}\<close> Z' by blast
     let ?M2 = "{e. \<exists> x y. e = {x, y} \<and> x \<in> Z' \<and>
-               {connected_component (graph_diff G X) x, {y}} \<in> M'}"
+               {connected_component (G \<setminus> X) x, {y}} \<in> M'}"
     have "Vs M' = Vs ?G'" 
       using M' unfolding perfect_matching_def by blast
     have "Vs ?M2 = Z' \<union> X"
@@ -2104,14 +2902,14 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         fix x
         assume "x \<in> Vs ?M2" "x \<notin> X"
         then have "\<exists>e. x \<in> e \<and> ( \<exists> x y. e = {x, y} \<and> x \<in> Z' \<and> 
-                      {connected_component (graph_diff G X) x, {y}} \<in> M')"
+                      {connected_component (G \<setminus> X) x, {y}} \<in> M')"
           by (smt (verit) mem_Collect_eq vs_member)
         then obtain e x' y' where e:
-          "x \<in> e \<and> e = {x', y'} \<and> x' \<in> Z' \<and> {connected_component (graph_diff G X) x', {y'}} \<in> M'"
+          "x \<in> e \<and> e = {x', y'} \<and> x' \<in> Z' \<and> {connected_component (G \<setminus> X) x', {y'}} \<in> M'"
           by auto
         then have "x' \<notin> X" 
           using \<open>Vs ?Z2 \<inter> X = {}\<close> Z' empty_iff by auto
-        have "{connected_component (graph_diff G X) x', {y'}} \<in> ?G'" 
+        have "{connected_component (G \<setminus> X) x', {y'}} \<in> ?G'" 
           using \<open>M' \<subseteq> ?G'\<close> e by blast
         then  have "y' \<in> X" 
           by (smt (verit) \<open>x' \<notin> X\<close> doubleton_eq_iff in_own_connected_component mem_Collect_eq 
@@ -2125,13 +2923,13 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         then have "x \<in>  Vs ?Z2" 
           using Z' by blast
         then obtain C x' y' where C: "C = {c. \<exists>e. e \<in> G \<and> e = {c, y'} \<and> 
-                                      c \<notin> X \<and> c \<in> connected_component (graph_diff G X) x'} \<and> 
-                                      {connected_component (graph_diff G X) x', {y'}} \<in> M' \<and> x \<in> C"
+                                      c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) x'} \<and> 
+                                      {connected_component (G \<setminus> X) x', {y'}} \<in> M' \<and> x \<in> C"
           by (smt (z3) mem_Collect_eq vs_member)
-        then have "{connected_component (graph_diff G X) x, {y'}} \<in> M'" 
+        then have "{connected_component (G \<setminus> X) x, {y'}} \<in> M'" 
           using connected_components_member_eq by force
         then show "x \<in> Vs {{x, y} |x y. x \<in> Z' \<and>
-                                        {connected_component (graph_diff G X) x, {y}} \<in> M'}"
+                                        {connected_component (G \<setminus> X) x, {y}} \<in> M'}"
           using \<open>x \<in> Z'\<close> by auto
       }
       fix x
@@ -2141,18 +2939,18 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       then have "{x} \<in> Vs M'" 
         using \<open>Vs M' = Vs ?G'\<close> by blast
       then obtain e' z' x' where e':"{x} \<in> e' \<and> e' \<in> M' \<and> {z', x'} \<in> G \<and> z' \<notin> X \<and> x' \<in> X \<and> e' =
-                                     {connected_component (graph_diff G X) z', {x'}}"
+                                     {connected_component (G \<setminus> X) z', {x'}}"
         using \<open>M' \<subseteq> ?G'\<close>
         by (smt (verit, best) mem_Collect_eq subset_eq vs_member_elim)
       then have "x = x'" 
         using \<open>x \<in> X\<close> in_own_connected_component by force
-      have 69:"\<exists>z \<in> connected_component (graph_diff G X) z'. z \<in> Z'"
+      have 69:"\<exists>z \<in> connected_component (G \<setminus> X) z'. z \<in> Z'"
         by (metis (mono_tags, lifting) Z' e' mem_Collect_eq)
-      then obtain z where z:"z \<in> connected_component (graph_diff G X) z' \<and> z \<in> Z'"
+      then obtain z where z:"z \<in> connected_component (G \<setminus> X) z' \<and> z \<in> Z'"
         by auto
-      then have "{connected_component (graph_diff G X) z, {x}} \<in> M'" 
+      then have "{connected_component (G \<setminus> X) z, {x}} \<in> M'" 
         using \<open>x = x'\<close> e' connected_components_member_eq by force
-      then show "x \<in> Vs {{x, y} |x y. x \<in> Z' \<and> {connected_component (graph_diff G X) x, {y}} \<in> M'}"
+      then show "x \<in> Vs {{x, y} |x y. x \<in> Z' \<and> {connected_component (G \<setminus> X) x, {y}} \<in> M'}"
         using z by auto
     qed   
     have M2_in_G:"?M2 \<subseteq> G" 
@@ -2160,32 +2958,46 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       fix e
       assume "e \<in> ?M2"
       then obtain z x where edge_in_M': "e = {z, x} \<and> z \<in> Z' \<and> 
-                                         {connected_component (graph_diff G X) z, {x}} \<in> M'" 
+                                         {connected_component (G \<setminus> X) z, {x}} \<in> M'" 
         by blast
       then have "z \<notin> X" 
         using \<open>Z' \<inter> X = {}\<close> by blast
-      have "{connected_component (graph_diff G X) z, {x}} \<in> ?G'" 
+      have "{connected_component (G \<setminus> X) z, {x}} \<in> ?G'" 
         using `M' \<subseteq> ?G'` edge_in_M' by blast
-      then have "x \<in> X" 
-        by (smt (verit, ccfv_SIG) \<open>z \<notin> X\<close> doubleton_eq_iff in_own_connected_component
-            mem_Collect_eq singletonD)
-      let ?C' = "{c. \<exists>e. e \<in> G \<and> e = {c, x} \<and> c \<notin> X \<and> c \<in> connected_component (graph_diff G X) z}" 
+      then obtain \<^marker>\<open>provenance ai\<close> a b where ab: "b \<in> X"
+        "{connected_component (G \<setminus> X) z, {x}} = {connected_component (G \<setminus> X) a, {b}}"
+        by blast
+      have \<^marker>\<open>provenance ai\<close> "x \<in> X"
+      proof (cases "{x} = {b}")
+        case True
+        then show ?thesis
+          using ab(1) by simp
+      next
+        case False
+        then have "connected_component (G \<setminus> X) z = {b}"
+          by (metis ab(2) doubleton_eq_iff)
+        then have "z = b"
+          by (metis in_own_connected_component singletonD)
+        then show ?thesis
+          using ab(1) \<open>z \<notin> X\<close> by blast
+      qed
+      let ?C' = "{c. \<exists>e. e \<in> G \<and> e = {c, x} \<and> c \<notin> X \<and> c \<in> connected_component (G \<setminus> X) z}" 
       have "?C' \<in> ?Z2" 
         using edge_in_M' `x \<in> X` by blast
       then obtain C where C:"C \<in> ?Z2 \<and>  z \<in> C"  
         by (metis (no_types, lifting) Z' edge_in_M' subsetD vs_member_elim)
-      obtain z' x' where z'x':"{connected_component (graph_diff G X) z', {x'}} \<in> M' \<and>
+      obtain z' x' where z'x':"{connected_component (G \<setminus> X) z', {x'}} \<in> M' \<and>
                                C = {c. \<exists>e. e \<in> G \<and> e = {c, x'} \<and> c \<notin> X \<and>
-                               c \<in> connected_component (graph_diff G X) z'}"
+                               c \<in> connected_component (G \<setminus> X) z'}"
         using \<open>C \<in>?Z2 \<and> z \<in> C\<close> by blast
-      then have z_comp:"z \<in> connected_component (graph_diff G X) z'" 
+      then have z_comp:"z \<in> connected_component (G \<setminus> X) z'" 
         using \<open>C \<in>?Z2 \<and> z \<in> C\<close> by blast
-      then have "connected_component (graph_diff G X) z \<in>
-                 {connected_component (graph_diff G X) z, {x}}
-                  \<inter> {connected_component (graph_diff G X) z', {x'}}"   
+      then have "connected_component (G \<setminus> X) z \<in>
+                 {connected_component (G \<setminus> X) z, {x}}
+                  \<inter> {connected_component (G \<setminus> X) z', {x'}}"   
         by (metis Int_iff connected_components_member_eq insertCI)
-      then have "{connected_component (graph_diff G X) z, {x}} =
-         {connected_component (graph_diff G X) z', {x'}}" 
+      then have "{connected_component (G \<setminus> X) z, {x}} =
+         {connected_component (G \<setminus> X) z', {x'}}" 
         using M' unfolding perfect_matching_def
         by (metis (no_types, lifting) edge_in_M' empty_iff matching_def z'x')
       then have "x = x'" 
@@ -2205,33 +3017,33 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         fix e1
         assume "e1 \<in> ?M2"
         then obtain z1 x1 where e1_in_M': "e1 = {z1, x1} \<and> z1 \<in> Z' \<and>
-                                          {connected_component (graph_diff G X) z1, {x1}} \<in> M'"
+                                          {connected_component (G \<setminus> X) z1, {x1}} \<in> M'"
           by blast
         then have "z1 \<notin> X" 
           using \<open>Z' \<inter> X = {}\<close> by blast
-        have "{connected_component (graph_diff G X) z1, {x1}} \<in> ?G'" 
+        have "{connected_component (G \<setminus> X) z1, {x1}} \<in> ?G'" 
           using \<open>M' \<subseteq> ?G'\<close> e1_in_M' by blast
         then have "x1 \<in> X"    
           by (smt (verit) \<open>z1 \<notin> X\<close> doubleton_eq_iff in_own_connected_component mem_Collect_eq 
               singletonD)
         let ?C1 = "{c. \<exists>e. e \<in> G \<and> e = {c, x1} \<and> c \<notin> X \<and>
-                           c \<in> connected_component (graph_diff G X) z1}"
+                           c \<in> connected_component (G \<setminus> X) z1}"
         have "?C1 \<in> ?Z2"
           using e1_in_M'`x1 \<in> X` by blast
         then obtain C1 where C1:"C1 \<in> ?Z2 \<and> z1 \<in> C1 " 
           by (metis (no_types, lifting) Z' e1_in_M' subsetD vs_member_elim)
-        obtain z1' x1' where z1x1:"{connected_component (graph_diff G X) z1', {x1'}} \<in> M' \<and>
+        obtain z1' x1' where z1x1:"{connected_component (G \<setminus> X) z1', {x1'}} \<in> M' \<and>
                                    C1 = {c. \<exists>e. e \<in> G \<and> e = {c, x1'} \<and> c \<notin> X \<and>
-                                   c \<in> connected_component (graph_diff G X) z1'}"
+                                   c \<in> connected_component (G \<setminus> X) z1'}"
           using C1 by blast
-        then have 70:"z1 \<in> connected_component (graph_diff G X) z1'" 
+        then have 70:"z1 \<in> connected_component (G \<setminus> X) z1'" 
           using C1 by blast
-        then have 76:"connected_component (graph_diff G X) z1 \<in>
-                   {connected_component (graph_diff G X) z1, {x1}} 
-                    \<inter> {connected_component (graph_diff G X) z1', {x1'}}"   
+        then have 76:"connected_component (G \<setminus> X) z1 \<in>
+                   {connected_component (G \<setminus> X) z1, {x1}} 
+                    \<inter> {connected_component (G \<setminus> X) z1', {x1'}}"   
           by (metis Int_iff connected_components_member_eq insertCI)
-        then have "{connected_component (graph_diff G X) z1, {x1}} =
-                   {connected_component (graph_diff G X) z1', {x1'}}"
+        then have "{connected_component (G \<setminus> X) z1, {x1}} =
+                   {connected_component (G \<setminus> X) z1', {x1'}}"
           using M' unfolding perfect_matching_def
           by (metis (no_types, lifting) e1_in_M' empty_iff matching_def z1x1)
         then have "x1 = x1'" 
@@ -2240,7 +3052,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           using "70" connected_components_member_eq z1x1 by fast
         then have "z1 \<in> ?C1" 
           using C1 by blast
-        have 71:"{connected_component (graph_diff G X) z1, {x1}} \<in> ?G'" 
+        have 71:"{connected_component (G \<setminus> X) z1, {x1}} \<in> ?G'" 
           using \<open>M' \<subseteq> ?G'\<close> e1_in_M' by blast
         then have "z1 \<notin> X" 
           using \<open>Vs ?Z2 \<inter> X = {}\<close> Z' e1_in_M' empty_iff subset_iff by auto
@@ -2251,33 +3063,33 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           fix e2
           assume "e2 \<in> ?M2"
           then obtain z2 x2 where e2_in_M': "e2 = {z2, x2} \<and> z2 \<in> Z' \<and> 
-                                             {connected_component (graph_diff G X) z2, {x2}} \<in> M'" 
+                                             {connected_component (G \<setminus> X) z2, {x2}} \<in> M'" 
             by blast
           then have "z2 \<notin> X" 
             using \<open>Z' \<inter> X = {}\<close> by blast
-          have "{connected_component (graph_diff G X) z2, {x2}} \<in> ?G'" 
+          have "{connected_component (G \<setminus> X) z2, {x2}} \<in> ?G'" 
             using \<open>M' \<subseteq> ?G'\<close> e2_in_M' by blast
           then have "x2 \<in> X"          
             by (smt (verit, ccfv_SIG) \<open>z2 \<notin> X\<close> doubleton_eq_iff in_own_connected_component 
                 mem_Collect_eq singletonD)
           let ?C2 = "{c. \<exists>e. e \<in> G \<and> e = {c, x2} \<and> c \<notin> X \<and>
-                             c \<in> connected_component (graph_diff G X) z2}"
+                             c \<in> connected_component (G \<setminus> X) z2}"
           have "?C2 \<in> ?Z2" 
             using e2_in_M'`x2 \<in> X` by blast
           then obtain C2 where C2:"C2 \<in> ?Z2 \<and> z2 \<in> C2 "
             by (metis (no_types, lifting) Z' e2_in_M' subsetD vs_member_elim)
-          obtain z2' x2' where z2x2: "{connected_component (graph_diff G X) z2', {x2'}} \<in> M' \<and> 
+          obtain z2' x2' where z2x2: "{connected_component (G \<setminus> X) z2', {x2'}} \<in> M' \<and> 
                                       C2 = {c. \<exists>e. e \<in> G \<and> e = {c, x2'} \<and> c \<notin> X \<and>
-                                      c \<in> connected_component (graph_diff G X) z2'}"
+                                      c \<in> connected_component (G \<setminus> X) z2'}"
             using C2 by blast
-          then have 72:"z2 \<in> connected_component (graph_diff G X) z2'" 
+          then have 72:"z2 \<in> connected_component (G \<setminus> X) z2'" 
             using C2 by blast
-          then have "connected_component (graph_diff G X) z2 \<in>
-                    {connected_component (graph_diff G X) z2, {x2}} 
-                    \<inter> {connected_component (graph_diff G X) z2', {x2'}}"   
+          then have "connected_component (G \<setminus> X) z2 \<in>
+                    {connected_component (G \<setminus> X) z2, {x2}} 
+                    \<inter> {connected_component (G \<setminus> X) z2', {x2'}}"   
             by (metis Int_iff connected_components_member_eq insertCI)
-          then have "{connected_component (graph_diff G X) z2, {x2}} =
-                     {connected_component (graph_diff G X) z2', {x2'}}" 
+          then have "{connected_component (G \<setminus> X) z2, {x2}} =
+                     {connected_component (G \<setminus> X) z2', {x2'}}" 
             using M' unfolding perfect_matching_def matching_def
             by (metis (no_types, lifting) e2_in_M' empty_iff z2x2)
           then have "x2 = x2'" 
@@ -2286,7 +3098,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
             by (metis (no_types, lifting) Collect_cong 72 z2x2 connected_components_member_eq)
           then have "z2 \<in> ?C2" 
             using \<open>C2 \<in> ?Z2 \<and> z2 \<in> C2\<close> by blast
-          have 73:"{connected_component (graph_diff G X) z2, {x2}} \<in> ?G'" 
+          have 73:"{connected_component (G \<setminus> X) z2, {x2}} \<in> ?G'" 
             using \<open>M' \<subseteq> ?G'\<close> e2_in_M' by blast
           then have "z2 \<notin> X" 
             using \<open>Vs ?Z2 \<inter> X = {}\<close> Z' e2_in_M' empty_iff subset_iff by auto
@@ -2295,25 +3107,25 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
             assume " e1 \<noteq> e2"
             have "x1 \<noteq> z2" 
               using \<open>x1 \<in> X\<close> \<open>z2 \<notin> X\<close> by blast
-            then have "connected_component (graph_diff G X) z2 \<noteq> {x1}" 
+            then have "connected_component (G \<setminus> X) z2 \<noteq> {x1}" 
               using in_own_connected_component by force
             have "x2 \<noteq> z1" 
               using \<open>x2 \<in> X\<close> \<open>z1 \<notin> X\<close> by blast
-            then have 74:"connected_component (graph_diff G X) z1 \<noteq> {x2}" 
+            then have 74:"connected_component (G \<setminus> X) z1 \<noteq> {x2}" 
               using in_own_connected_component by force
             then have "x1 \<noteq> x2 \<or> z1 \<noteq> z2" 
               using e1_in_M' e2_in_M' `e1 \<noteq> e2` by fastforce
             have "matching M'" 
               using M' perfect_matching_def by blast
-            have 75:"{connected_component (graph_diff G X) z1, {x1}} 
-                   \<noteq> {connected_component (graph_diff G X) z2, {x2}}"
+            have 75:"{connected_component (G \<setminus> X) z1, {x1}} 
+                   \<noteq> {connected_component (G \<setminus> X) z2, {x2}}"
             proof
-              assume asm:"{connected_component (graph_diff G X) z1, {x1}} =
-                          {connected_component (graph_diff G X) z2, {x2}}" 
+              assume asm:"{connected_component (G \<setminus> X) z1, {x1}} =
+                          {connected_component (G \<setminus> X) z2, {x2}}" 
               then have "x1 = x2" 
                 by (metis 74 doubleton_eq_iff)
-              have "connected_component (graph_diff G X) z1 = 
-                    connected_component (graph_diff G X) z2" 
+              have "connected_component (G \<setminus> X) z1 = 
+                    connected_component (G \<setminus> X) z2" 
                 by (metis \<open>x1 = x2\<close> asm doubleton_eq_iff)
               then have "?C1 = ?C2" 
                 using  \<open>x1 = x2\<close> by presburger
@@ -2322,8 +3134,8 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
               then show False 
                 using \<open>x1 = x2\<close> \<open>x1 \<noteq> x2 \<or> z1 \<noteq> z2\<close> by blast
             qed
-            have 77:"{connected_component (graph_diff G X) z1, {x1}}
-                   \<inter> {connected_component (graph_diff G X) z2, {x2}} = {}"
+            have 77:"{connected_component (G \<setminus> X) z1, {x1}}
+                   \<inter> {connected_component (G \<setminus> X) z2, {x2}} = {}"
               using \<open>matching M'\<close> unfolding matching_def 
               by (simp add: "75" e1_in_M' e2_in_M')
             then have "x1 \<noteq> x2" 
@@ -2342,8 +3154,8 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       show "?M2 \<subseteq> ?M2" "matching ?M2 \<and> Vs ?M2 = Vs ?M2"
         using \<open>matching ?M2\<close> by blast+
     qed
-    let ?ce = "(\<lambda> C. {(graph_diff (component_edges G C) Z')})"
-    let ?CES = " {(graph_diff (component_edges G C) Z')| C. C \<in> (odd_comps_in_diff G X)}"
+    let ?ce = "(\<lambda> C. {((component_edges G C)\<setminus> Z')})"
+    let ?CES = " {((component_edges G C) \<setminus> Z')| C. C \<in> (odd_comps_in_diff G X)}"
     let ?E' = "?CES \<union> {?M2}"
     have "\<forall>CE \<in> ?CES. \<exists>M. perfect_matching CE M" 
       using 78 by blast
@@ -2364,17 +3176,17 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         fix  C Ca e xa
         assume asm: "C \<in> odd_comps_in_diff G X"
                "Ca \<in> odd_comps_in_diff G X"
-               " e \<in> graph_diff (component_edges G C) Z'"
-               " e \<notin> graph_diff (component_edges G Ca) Z'"
-               " xa \<in> Vs (graph_diff (component_edges G C) Z')"
-               "xa \<in> Vs (graph_diff (component_edges G Ca) Z')"
-        have 81:"graph_diff (component_edges G C) Z' \<subseteq> (component_edges G C)"
+               " e \<in> (component_edges G C) \<setminus> Z'"
+               " e \<notin> (component_edges G Ca) \<setminus> Z'"
+               " xa \<in> Vs ((component_edges G C) \<setminus> Z')"
+               "xa \<in> Vs ((component_edges G Ca) \<setminus> Z')"
+        have 81:"(component_edges G C) \<setminus> Z' \<subseteq> (component_edges G C)"
           by (simp add: graph_diff_subset)
         then have "e \<in> (component_edges G C)" 
           by (simp add: asm(3) subset_eq)
         have "e \<inter> Z' = {}"  
           by (metis (mono_tags, lifting) asm(3) graph_diff_def mem_Collect_eq)
-        have 80:"graph_diff (component_edges G Ca) Z' \<subseteq> (component_edges G Ca)"
+        have 80:"(component_edges G Ca) \<setminus> Z' \<subseteq> (component_edges G Ca)"
           by (simp add: graph_diff_subset)
         then have "e \<notin>  (component_edges G Ca)" 
           using \<open>e \<inter> Z' = {}\<close> asm(4) graph_diff_def by blast
@@ -2384,12 +3196,12 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           by blast
         then have "Ca \<inter> C = {}" 
           by (meson asm(1-2) diff_component_disjoint less.prems(1))
-        have 82:"Vs (graph_diff (component_edges G C) Z') \<subseteq> Vs (component_edges G C)" 
+        have 82:"Vs ((component_edges G C) \<setminus> Z') \<subseteq> Vs (component_edges G C)" 
           by (simp add: Vs_subset 81)
-        have "Vs (graph_diff (component_edges G Ca) Z') \<subseteq> Vs (component_edges G Ca)" 
+        have "Vs ((component_edges G Ca) \<setminus> Z') \<subseteq> Vs (component_edges G Ca)" 
           by (simp add: Vs_subset 80)
-        then have "Vs (graph_diff (component_edges G Ca) Z') \<inter> 
-                   Vs (graph_diff (component_edges G C) Z') = {}" 
+        then have "Vs ((component_edges G Ca) \<setminus> Z') \<inter> 
+                   Vs ((component_edges G C) \<setminus> Z') = {}" 
           by (smt (verit, ccfv_SIG) "82" X_barr \<open>Ca \<inter> C = {}\<close> asm(1-2) disjoint_iff_not_equal
               component_edges_same_in_diff less.prems(1) new_components_in_old_one subsetD)
         then show  "xa \<in> {}" 
@@ -2397,10 +3209,10 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       }
       then show "C \<in> odd_comps_in_diff G X \<Longrightarrow> 
                 Ca \<in> odd_comps_in_diff G X \<Longrightarrow>
-                x \<in> graph_diff (component_edges G Ca) Z' \<Longrightarrow>
-                x \<notin> graph_diff (component_edges G C) Z' \<Longrightarrow>
-                xa \<in> Vs (graph_diff (component_edges G C) Z') \<Longrightarrow>
-                xa \<in> Vs (graph_diff (component_edges G Ca) Z') \<Longrightarrow>
+                x \<in> (component_edges G Ca) \<setminus> Z' \<Longrightarrow>
+                x \<notin> (component_edges G C) \<setminus> Z' \<Longrightarrow>
+                xa \<in> Vs ((component_edges G C) \<setminus> Z') \<Longrightarrow>
+                xa \<in> Vs ((component_edges G Ca) \<setminus> Z') \<Longrightarrow>
                 xa \<in> {}" 
         by blast
     qed 
@@ -2408,8 +3220,8 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
     proof 
       fix CE
       assume "CE \<in> ?CES"
-      then obtain C where CE_in_diff: "C \<in> odd_comps_in_diff G X \<and> CE = graph_diff
-          (component_edges G C) Z'" by auto
+      then obtain C where CE_in_diff: "C \<in> odd_comps_in_diff G X \<and> CE = (component_edges G C) \<setminus> Z'" 
+        by auto
       have "Vs CE \<inter> Z' = {}"
         by (safe; metis CE_in_diff insert_Diff subset_Diff_insert vs_graph_diff)
       have "Vs CE \<subseteq> Vs (component_edges G C)" 
@@ -2433,16 +3245,16 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
     moreover have "\<forall>a \<in> ?E'. finite (Vs a)"
     proof-
       have help1: 
-        "C \<in> odd_comps_in_diff G X \<Longrightarrow> finite (Vs (graph_diff (component_edges G C) Z'))" for C
+        "C \<in> odd_comps_in_diff G X \<Longrightarrow> finite (Vs ((component_edges G C) \<setminus> Z'))" for C
         using  Vs_subset[OF Connected_Components.component_edges_subset[of G]] 
                Vs_subset[OF graph_diff_subset[of "component_edges G _" Z']]
         by (force intro: finite_subset[of _ "Vs G"] 
                simp add: Vs_subset M2_in_G less.prems(1))+
       have  "Vs ({{x, y} | x y. (x \<in> Z' \<and> 
-                   {connected_component (graph_diff G X) x, {y}} \<in> M')}) \<subseteq> Vs G"
+                   {connected_component (G \<setminus> X) x, {y}} \<in> M')}) \<subseteq> Vs G"
         by (auto intro: simp add: Vs_subset M2_in_G less.prems(1))
       hence "finite (Vs ({{x, y} | x y. (x \<in> Z' \<and> 
-                   {connected_component (graph_diff G X) x, {y}} \<in> M')}))"
+                   {connected_component (G \<setminus> X) x, {y}} \<in> M')}))"
         using finite_subset  \<open>finite (Vs G)\<close> by fastforce
       thus ?thesis
         by (auto intro: help1)
@@ -2472,7 +3284,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       }
       fix x
       assume "x \<in> Vs G" "x\<notin>X" 
-      then have "x \<in> connected_component (graph_diff G X) x"
+      then have "x \<in> connected_component (G \<setminus> X) x"
         by (simp add: in_own_connected_component)
       then show "x \<in> Vs (odd_comps_in_diff G X)" 
         using 23 \<open>x \<in> Vs G\<close> \<open>x \<notin> X\<close> by auto
@@ -2487,12 +3299,12 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         by (meson vs_member_elim)
       then have "e \<in> ?G'" 
         using \<open>M' \<subseteq> ?G'\<close> by blast
-      obtain x where x: "connected_component (graph_diff G X) x = C" 
+      obtain x where x: "connected_component (G \<setminus> X) x = C" 
         using asmC 84 by auto
-      then obtain y where y: "{connected_component (graph_diff G X) x, {y}} \<in> M' \<and> y \<in> X" 
+      then obtain y where y: "{connected_component (G \<setminus> X) x, {y}} \<in> M' \<and> y \<in> X" 
         using asmC e \<open>e \<in> ?G'\<close> odd_comps_in_diff_not_in_X[of C G X] by fastforce
       let ?C' = "{c . \<exists> e. e \<in> G \<and> e = {c, y} \<and> c \<notin> X \<and> 
-                           c \<in> connected_component (graph_diff G X) x}" 
+                           c \<in> connected_component (G \<setminus> X) x}" 
       have "?C' \<in> ?Z2" 
         using y by blast
       then have "\<exists>!z \<in> Z'. z \<in> ?C'" 
@@ -2514,18 +3326,18 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
           then have "y' \<notin> X" 
             using \<open>Z' \<inter> X = {}\<close> by auto
           then  obtain x' z' where x'z': "Cy = {c. \<exists>e. e \<in> G \<and> e = {c, x'} \<and> c \<notin> X \<and>
-                                                c \<in> connected_component (graph_diff G X) z'} 
-                                          \<and> {connected_component (graph_diff G X) z', {x'}} \<in> M'" 
+                                                c \<in> connected_component (G \<setminus> X) z'} 
+                                          \<and> {connected_component (G \<setminus> X) z', {x'}} \<in> M'" 
             using Cy by blast
-          then have "y' \<in> connected_component (graph_diff G X) z'" 
+          then have "y' \<in> connected_component (G \<setminus> X) z'" 
             using Cy by fastforce
-          then have "connected_component (graph_diff G X) z' = C" 
+          then have "connected_component (G \<setminus> X) z' = C" 
             by (metis x \<open>y' \<in> C\<close> connected_components_member_eq)
           then have "y = x'" 
             using M' unfolding perfect_matching_def
             by (smt (verit, del_insts) x'z' x y doubleton_eq_iff insertCI matching_unique_match)
           then have "Cy = ?C'" 
-            using x'z' x \<open>connected_component (graph_diff G X) z' = C\<close> by presburger
+            using x'z' x \<open>connected_component (G \<setminus> X) z' = C\<close> by presburger
           then show False 
             using Cy \<open>\<exists>!z \<in> Z'. z \<in> ?C'\<close> asmy' z by blast
         qed
@@ -2538,10 +3350,9 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       {
         fix x
         assume "x \<in> Vs (\<Union>?CES)" 
-        then obtain C where C:"C \<in> (odd_comps_in_diff G X) \<and> x \<in> Vs (graph_diff
-                                                                     (component_edges G C) Z')" 
+        then obtain C where C:"C \<in> (odd_comps_in_diff G X) \<and> x \<in> Vs ((component_edges G C) \<setminus> Z')" 
           unfolding Vs_def by blast
-        then have "Vs (graph_diff (component_edges G C) Z') \<subseteq> C" 
+        then have "Vs ((component_edges G C) \<setminus> Z') \<subseteq> C" 
           by (metis (no_types, lifting) Vs_subset X_barr component_edges_same_in_diff 
               graph_diff_subset less.prems(1) new_components_in_old_one order_subst2)
         then show "x \<in>  Vs (odd_comps_in_diff G X)" 
@@ -2550,8 +3361,7 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
       {
         fix x
         assume "x \<in> Vs (\<Union>?CES)" "x \<in> Z'"
-        then obtain C where "C \<in> (odd_comps_in_diff G X) \<and> x \<in> Vs (graph_diff
-                                                                   (component_edges G C) Z')" 
+        then obtain C where "C \<in> (odd_comps_in_diff G X) \<and> x \<in> Vs ((component_edges G C) \<setminus> Z')" 
           unfolding Vs_def by blast
         then show False 
           by (metis \<open>x \<in> Z'\<close> insert_Diff subset_Diff_insert vs_graph_diff)
@@ -2564,9 +3374,9 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         by (simp add: 86)
       then obtain z where z: "z \<in> Z' \<and> z \<in> C" 
         by auto
-      have 87:"Vs (graph_diff (component_edges G C) {z}) =  C - {z}" 
+      have 87:"Vs ((component_edges G C) \<setminus> {z}) =  C - {z}" 
         by (simp add: C 50 z)
-      have 88:"graph_diff (component_edges G C) Z' = graph_diff (component_edges G C) {z}"
+      have 88:"(component_edges G C) \<setminus> Z' = (component_edges G C) \<setminus> {z}"
         unfolding graph_diff_def
         apply safe 
         using z apply blast
@@ -2579,9 +3389,9 @@ proof(induction "card (Vs G)" arbitrary: G rule: less_induct)
         show "C - {z} \<subseteq> C - Z'" 
           using \<open>\<exists>!z. z \<in> Z' \<and> z \<in> C\<close> z by blast
       qed
-      then have "Vs (graph_diff (component_edges G C) Z') =  C - Z'" 
+      then have "Vs ((component_edges G C) \<setminus> Z') =  C - Z'" 
         using 87 88 by presburger
-      then have "x \<in> Vs (graph_diff (component_edges G C) Z')" 
+      then have "x \<in> Vs ((component_edges G C) \<setminus> Z')" 
         using C asmx(2) by blast
       then show "x \<in> Vs (\<Union>?CES)" 
         unfolding Vs_def 

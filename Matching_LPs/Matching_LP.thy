@@ -1,5 +1,6 @@
 (*
-Authors: Christoph Madlener and Thomas Ammer
+  Author: Christoph Madlener
+  Author: Thomas Ammer
 *)
 
 theory Matching_LP
@@ -7,6 +8,9 @@ theory Matching_LP
     Basic_Matching.Matching
     Jordan_Normal_Form.Matrix 
 begin
+
+provenance human
+
 subsection \<open>Definitions of certain matchings, to be moved\<close>
 
 definition "feasible_max_dual V E w (y::'v \<Rightarrow> real) = 
@@ -128,6 +132,31 @@ lemma to_nat_on_less_card:
   using assms
   by (auto dest: to_nat_on_finite bij_betwE)
 
+lemma one_vect_append: "1\<^sub>v n @\<^sub>v 1\<^sub>v m = 1\<^sub>v (n+m)"
+  by auto
+
+lemma zero_rows_zero_dim_vect: "0\<^sub>m 0 n1 *\<^sub>v x = vNil" 
+  by auto 
+
+lemma append_vec_vNil': "v @\<^sub>v vNil = v" 
+  by auto
+
+lemma vNil_plus: "vNil + vNil = vNil" 
+  by auto
+
+lemma append_rows_trans_vect_mul:
+  assumes "A \<in> carrier_mat n1 n2" "B \<in> carrier_mat n4 n2"
+          "x \<in> carrier_vec n1" "y \<in> carrier_vec n4"
+  shows "(A @\<^sub>r B)\<^sup>T *\<^sub>v (x @\<^sub>v y) = (A\<^sup>T *\<^sub>v x) + (B\<^sup>T *\<^sub>v y)"
+  unfolding append_rows_def
+proof(subst transpose_four_block_mat[OF assms(1) _ assms(2), of _ 0], goal_cases)
+  case 3
+  then show ?case 
+  using assms(1-4)
+  by (subst four_block_mat_mult_vec)
+     (auto simp add:  zero_rows_zero_dim_vect vNil_plus append_vec_vNil')
+qed (insert assms, auto)
+
 subsection \<open>LP Theory: Weak Duality and Slackness\<close>
 
 text \<open>A version of the weak duality theorem which does not require equality
@@ -149,11 +178,12 @@ proof -
     unfolding scalar_prod_def
     using A c x yA x0
     by (auto intro!: sum_mono mult_right_mono simp: less_eq_vec_def)
-  also have "\<dots> = y \<bullet> (A *\<^sub>v x)" using x y A by (metis transpose_vec_mult_scalar)
+  also have "\<dots> = y \<bullet> (A *\<^sub>v x)"
+  using x y A by \<^marker>\<open>provenance ai\<close> (simp add: transpose_vec_mult_scalar)
   also have "\<dots> \<le> y \<bullet> b" 
     unfolding scalar_prod_def using A b Axb y0
     by (auto intro!: sum_mono mult_left_mono simp: less_eq_vec_def)
-  also have "\<dots> = b \<bullet> y" using y b by (metis comm_scalar_prod)
+  also have "\<dots> = b \<bullet> y" using y b by \<^marker>\<open>provenance ai\<close> (rule comm_scalar_prod)
   finally show ?thesis . 
 qed
 (*TODO fix type*)
@@ -169,15 +199,35 @@ lemma general_complementary_slackness:
   shows "c \<bullet> x = b \<bullet> y" 
 proof-
   have a1:"b\<bullet>y - (A *\<^sub>v x) \<bullet>y = 0" 
-    using slack_primal by (metis A b minus_scalar_prod_distrib mult_mat_vec_carrier x y)
+proof \<^marker>\<open>provenance ai\<close> -
+  have Ax: "A *\<^sub>v x \<in> carrier_vec nr"
+    using mult_mat_vec_carrier[OF A x] .
+  have "(b - A *\<^sub>v x) \<bullet> y = b \<bullet> y - (A *\<^sub>v x) \<bullet> y"
+    using minus_scalar_prod_distrib[OF b Ax y] .
+  thus "b\<bullet>y - (A *\<^sub>v x) \<bullet>y = 0"
+    using slack_primal by simp
+qed
   hence a2:"b\<bullet>y  =  (A *\<^sub>v x) \<bullet>y" by auto
   have "c\<bullet>x - (A\<^sup>T *\<^sub>v y)\<bullet>x = 0"
     using slack_dual
-    by (metis A c carrier_matD(2) carrier_vecI dim_mult_mat_vec index_transpose_mat(2)
-        minus_scalar_prod_distrib x)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have AT: "A\<^sup>T \<in> carrier_mat nc nr"
+      using A by simp
+    have ATy: "A\<^sup>T *\<^sub>v y \<in> carrier_vec nc"
+      using AT y by (rule mult_mat_vec_carrier)
+    have "(c - A\<^sup>T *\<^sub>v y) \<bullet> x = c \<bullet> x - (A\<^sup>T *\<^sub>v y) \<bullet> x"
+      using minus_scalar_prod_distrib[OF c ATy x] .
+    with slack_dual show ?thesis by simp
+  qed
   hence a3:  "c\<bullet>x = (A\<^sup>T *\<^sub>v y)\<bullet>x " by simp
   moreover have "... = (A *\<^sub>v x) \<bullet>y"
-    by (metis A comm_scalar_prod mult_mat_vec_carrier transpose_vec_mult_scalar x y)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "(A\<^sup>T *\<^sub>v y) \<bullet> x = y \<bullet> (A *\<^sub>v x)"
+      using A x y by (simp add: transpose_vec_mult_scalar)
+    also have "\<dots> = (A *\<^sub>v x) \<bullet> y"
+      using mult_mat_vec_carrier[OF A x] y by (simp add: comm_scalar_prod)
+    finally show ?thesis .
+  qed
   ultimately show ?thesis
     using a2 by simp
 qed
@@ -233,17 +283,77 @@ locale matching_lp_basic =
   and G_enum_G_enum_inv: "\<And> e. e \<in> G \<Longrightarrow> G_enum_inv (G_enum e) = e"
 begin
 
+lemma finite_VsG: "finite (Vs G)" 
+  using  G_in_V bij_betw_iff_bijections[of Vs_enum V "{}"] bij_Vs_enum
+       infinite_super[of "Vs G" V] 
+  by auto
+
+lemma finite_G: "finite G" 
+  by (simp add: finite_VsG finite_Vs_then_finite)
+
 named_theorems matching_lp_theorems
 
 lemma bij_Vs_enum_inv[matching_lp_theorems]: "bij_betw Vs_enum_inv {0..< card V} V"
 proof-
   have "\<lbrakk>x < card V; y < card V; Vs_enum_inv x = Vs_enum_inv y\<rbrakk> \<Longrightarrow> x = y" for x y
-    by (metis Vs_enum_Vs_enum_inv atLeastLessThan_iff bij_Vs_enum bij_betw_def imageE zero_le)
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume x_less: "x < card V" and y_less: "y < card V"
+      and eq: "Vs_enum_inv x = Vs_enum_inv y"
+    have surj: "Vs_enum ` V = {0..<card V}"
+      using bij_Vs_enum by (rule bij_betw_imp_surj_on)
+    have "x \<in> Vs_enum ` V"
+      using surj x_less by (simp add: atLeastLessThan_iff zero_le)
+    then obtain vx where vx: "vx \<in> V" "Vs_enum vx = x"
+      by auto
+    have "y \<in> Vs_enum ` V"
+      using surj y_less by (simp add: atLeastLessThan_iff zero_le)
+    then obtain vy where vy: "vy \<in> V" "Vs_enum vy = y"
+      by auto
+    have "Vs_enum_inv x = Vs_enum_inv (Vs_enum vx)"
+      using vx(2) by simp
+    then have invx: "Vs_enum_inv x = vx"
+      using vx(1) by (simp add: Vs_enum_Vs_enum_inv)
+    have "Vs_enum_inv y = Vs_enum_inv (Vs_enum vy)"
+      using vy(2) by simp
+    then have invy: "Vs_enum_inv y = vy"
+      using vy(1) by (simp add: Vs_enum_Vs_enum_inv)
+    have gx: "Vs_enum (Vs_enum_inv x) = x"
+      using invx vx(2) by simp
+    have gy: "Vs_enum (Vs_enum_inv y) = y"
+      using invy vy(2) by simp
+    have "x = Vs_enum (Vs_enum_inv x)"
+      using gx by simp
+    also have "Vs_enum (Vs_enum_inv x) = Vs_enum (Vs_enum_inv y)"
+      using eq by (rule arg_cong)
+    also have "Vs_enum (Vs_enum_inv y) = y"
+      using gy by simp
+    finally show "x = y" .
+  qed
   moreover have "xa < card V \<Longrightarrow> Vs_enum_inv xa \<in> V" for xa
-    by (metis (full_types) atLeastLessThan_iff bij_Vs_enum bij_betw_def imageE
-        Vs_enum_Vs_enum_inv  zero_le)
+    proof \<^marker>\<open>provenance ai\<close> -
+  assume xa: "xa < card V"
+  then have "xa \<in> {0..<card V}"
+    by simp
+  then have "xa \<in> Vs_enum ` V"
+    using bij_Vs_enum by (simp add: bij_betw_def)
+  then obtain v where v: "v \<in> V" "Vs_enum v = xa"
+    by blast
+  have "Vs_enum_inv xa = v"
+    using v Vs_enum_Vs_enum_inv by fastforce
+  then show "Vs_enum_inv xa \<in> V"
+    using v(1) by simp
+qed
+
   moreover have "x \<in> V \<Longrightarrow> x \<in> Vs_enum_inv ` {0..<card V}" for x
-    by (metis Vs_enum_Vs_enum_inv bij_Vs_enum bij_betwE imageI)
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume x: "x \<in> V"
+    from bij_Vs_enum x have "Vs_enum x \<in> {0..<card V}"
+      by (rule bij_betw_apply)
+    hence "Vs_enum_inv (Vs_enum x) \<in> Vs_enum_inv ` {0..<card V}"
+      by (rule imageI)
+    with Vs_enum_Vs_enum_inv[OF x] show "x \<in> Vs_enum_inv ` {0..<card V}"
+      by simp
+  qed
   ultimately show ?thesis
     by(auto simp add: bij_betw_def inj_on_def)
 qed
@@ -251,19 +361,56 @@ qed
 lemma bij_G_enum_inv[matching_lp_theorems]: "bij_betw G_enum_inv {0..< card G} G"
 proof-
   have "\<lbrakk>x < card G; y < card G; G_enum_inv x = G_enum_inv y\<rbrakk> \<Longrightarrow> x = y" for x y
-    by (metis G_enum_G_enum_inv atLeastLessThan_iff bij_G_enum bij_betw_def imageE
-        zero_le)
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume x_less: "x < card G" and y_less: "y < card G"
+      and eq: "G_enum_inv x = G_enum_inv y"
+    have im: "{0..<card G} = G_enum ` G"
+      using bij_G_enum by (simp add: bij_betw_def)
+    from x_less have "x \<in> {0..<card G}" by simp
+    with im obtain ex where ex: "ex \<in> G" "G_enum ex = x" by auto
+    from y_less have "y \<in> {0..<card G}" by simp
+    with im obtain ey where ey: "ey \<in> G" "G_enum ey = y" by auto
+    have "G_enum_inv x = ex" using ex(1) ex(2)[symmetric] by (simp add: G_enum_G_enum_inv)
+    moreover have "G_enum_inv y = ey" using ey(1) ey(2)[symmetric] by (simp add: G_enum_G_enum_inv)
+    ultimately have "ex = ey" using eq by simp
+    thus "x = y" using ex ey by simp
+  qed
   moreover have "xa < card G \<Longrightarrow> G_enum_inv xa \<in> G" for xa
-    by (metis (no_types, lifting) G_enum_G_enum_inv atLeastLessThan_iff bij_G_enum bij_betw_def
-        imageE zero_le)
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume xa_less: "xa < card G"
+    have im: "{0..<card G} = G_enum ` G"
+      using bij_G_enum by (simp add: bij_betw_def)
+    from xa_less have "xa \<in> {0..<card G}" by simp
+    with im obtain e where "e \<in> G" "G_enum e = xa"
+      by auto
+    thus "G_enum_inv xa \<in> G"
+      using G_enum_G_enum_inv by fastforce
+  qed
   moreover have "x \<in> G \<Longrightarrow> x \<in> G_enum_inv ` {0..<card G}" for x
-    by (metis G_enum_G_enum_inv bij_G_enum bij_betwE image_eqI)
+  proof \<^marker>\<open>provenance ai\<close> -
+    assume x_in_G: "x \<in> G"
+    have "G_enum x \<in> G_enum ` G"
+      using x_in_G by (rule imageI)
+    also have "G_enum ` G = {0..<card G}"
+      using bij_G_enum by (simp add: bij_betw_def)
+    finally have "G_enum x \<in> {0..<card G}" .
+    hence "G_enum_inv (G_enum x) \<in> G_enum_inv ` {0..<card G}"
+      by (rule imageI)
+    thus "x \<in> G_enum_inv ` {0..<card G}"
+      using G_enum_G_enum_inv[OF x_in_G] by simp
+  qed
   ultimately show ?thesis
     by(auto simp add: bij_betw_def inj_on_def)
 qed
 
 definition "n = card V"
 abbreviation "m \<equiv> card G"
+
+lemma G_enum_inv_inj_on: "inj_on G_enum_inv {0..<m}"
+  by (meson bij_G_enum_inv bij_betw_imp_inj_on)
+
+lemma G_enum_inj_on: "inj_on G_enum G"
+  using bij_G_enum bij_betw_def by blast
 
 definition incidence_matrix :: "real mat" where
   "incidence_matrix = mat n m (\<lambda>(i,j). of_bool (Vs_enum_inv i \<in> G_enum_inv j))"
@@ -283,6 +430,10 @@ lemmas [matching_lp_theorems] =
 lemma incidence_matrix_carrier_mat[intro, matching_lp_theorems]: 
   "incidence_matrix \<in> carrier_mat n m"
   unfolding incidence_matrix_def by simp
+
+lemma incidence_matrix_dims[intro, matching_lp_theorems, simp]: 
+  "dim_col incidence_matrix = m"  "dim_row incidence_matrix = n"
+  unfolding incidence_matrix_def by simp+
 
 lemma dim_primal_sol[simp,matching_lp_theorems]: "dim_vec (primal_sol M) = m"
   by (simp add: primal_sol_def)
@@ -307,6 +458,9 @@ and weight_vect_carrier_vec[intro,matching_lp_theorems]: " weight_vect w \<in> c
 lemma dim_weight_dual_sol[simp,matching_lp_theorems]: "dim_vec (dual_sol y) = n" 
 and dual_sol_carrier_vec[intro,matching_lp_theorems]: "dual_sol y \<in> carrier_vec n"
   by(auto simp add: dual_sol_def)
+
+lemma weight_vect_at_index: "i < m \<Longrightarrow> weight_vect w $ i = w (G_enum_inv i)"
+  by(auto simp add: weight_vect_def)
 
 lemma V_inv_enum[simp,matching_lp_theorems]: "v \<in> V \<Longrightarrow> Vs_enum_inv (Vs_enum v) = v"
   by(auto intro!: Vs_enum_Vs_enum_inv)
@@ -341,7 +495,15 @@ proof(rule ccontr)
 qed
 
 lemma  Vs_enum_less_card[matching_lp_theorems]: "v \<in> V \<Longrightarrow> Vs_enum v < card V"
-  by (metis atLeastLessThan_iff bij_Vs_enum bij_betw_def imageI)
+proof \<^marker>\<open>provenance ai\<close> -
+  assume "v \<in> V"
+  hence "Vs_enum v \<in> Vs_enum ` V"
+    by blast
+  also have "\<dots> = {0..<card V}"
+    using bij_Vs_enum by (simp add: bij_betw_def)
+  finally show "Vs_enum v < card V"
+    by (simp add: atLeastLessThan_iff)
+qed
 
 lemma Vs_enum_less_n[matching_lp_theorems]: "v \<in> V \<Longrightarrow> Vs_enum v  < n"
   by (simp add: Vs_enum_less_card n_def)
@@ -354,12 +516,13 @@ lemma
     and Vs_enum_inv[simp,matching_lp_theorems]: "i < n \<Longrightarrow> Vs_enum (Vs_enum_inv i) = i"
     and Vs_enum_inv_in_G[simp,matching_lp_theorems]: "i < n \<Longrightarrow> (Vs_enum_inv i) \<in> V"
   using G_in_V V_inv_enum apply blast
-  apply (simp add: n_def)
-  by (metis atLeastLessThan_iff bij_Vs_enum_inv bij_betwE n_def zero_le)
+  apply \<^marker>\<open>provenance ai\<close> (simp add: n_def)
+  using Fun.bij_betwE[OF bij_Vs_enum_inv]
+  by (fastforce simp add: n_def)
 
 lemma G_enum_inv_in_G[simp,matching_lp_theorems]: "i < m \<Longrightarrow> (G_enum_inv i) \<in> G"
 and G_enum_less_card_G[simp,matching_lp_theorems]: "e \<in> G \<Longrightarrow> (G_enum e) < card G"
-  using atLeastLessThan_iff bij_G_enum_inv bij_G_enum bij_betwE
+  using atLeastLessThan_iff bij_G_enum_inv bij_G_enum Fun.bij_betwE
   by force+
 
 lemma Vs_enum_inv_inj_below_n[matching_lp_theorems]:
@@ -371,7 +534,13 @@ lemma dual_sol_i_is[matching_lp_theorems]: "i < n \<Longrightarrow> dual_sol y $
 
 lemma G_enum_inv_same_args_same[matching_lp_theorems]:
   "\<lbrakk>i < m; j < m; G_enum_inv i = G_enum_inv j\<rbrakk> \<Longrightarrow> i = j"
-  by (metis G_enum_inv)
+proof \<^marker>\<open>provenance ai\<close> -
+  assume i: "i < m" and j: "j < m" and eq: "G_enum_inv i = G_enum_inv j"
+  from eq have "G_enum (G_enum_inv i) = G_enum (G_enum_inv j)"
+    by simp
+  with i j show "i = j"
+    by (simp add: G_enum_inv)
+qed
 
 lemma matching_zero_one_entries[matching_lp_theorems]:
   assumes "matching M" 
@@ -387,13 +556,34 @@ proof (intro conjI allI impI, simp_all, rule ccontr, simp add: not_le)
     by blast
   ultimately have gt_1: "1 < card ?indices" 
     using Suc_lessI   card_gt_0_iff 
-    by (metis One_nat_def)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have ne: "?indices \<noteq> {}" and neq: "card ?indices \<noteq> Suc 0"
+      using \<open>?indices \<noteq> {} \<and> (card ?indices) \<noteq> Suc 0\<close> by auto
+    have "0 < card ?indices"
+      using ne \<open>finite ?indices\<close> by (simp add: card_gt_0_iff)
+    with neq show "1 < card ?indices"
+      by linarith
+  qed
   then obtain ei1 where ei1: "ei1 \<in> ?indices"
-    by (metis card_eq_0_iff ex_in_conv not_less0)
+  proof \<^marker>\<open>provenance ai\<close> -
+    have "?indices \<noteq> {}"
+      using gt_1 \<open>finite ?indices\<close> by (auto simp add: card_gt_0_iff)
+    then show thesis
+      using that by blast
+  qed
   with gt_1 have "0 < card (?indices - {ei1})"
     by auto
   then obtain ei2 where ei2: "ei2 \<in> ?indices" "ei1 \<noteq> ei2"
-    by (metis Diff_eq_empty_iff card_0_eq card_ge_0_finite insertCI not_gr_zero subsetI)
+  proof \<^marker>\<open>provenance ai\<close> -
+    from \<open>0 < card (?indices - {ei1})\<close> have "?indices - {ei1} \<noteq> {}"
+      by (simp add: card_gt_0_iff)
+    then obtain e where "e \<in> ?indices - {ei1}"
+      by blast
+    then have "e \<in> ?indices" "ei1 \<noteq> e"
+      by auto
+    then show thesis
+      using that by blast
+  qed
   with ei1 have "G_enum_inv ei1 \<in> M" "G_enum_inv ei2 \<in> M" 
     "Vs_enum_inv i \<in> G_enum_inv ei1" "Vs_enum_inv i \<in> G_enum_inv ei2"
     by auto
@@ -454,6 +644,31 @@ lemma dual_dot_y_vect_y_sum[matching_lp_theorems]: "1\<^sub>v n \<bullet> dual_s
                   Vs_enum_less_n
         intro!: Vs_enum_inv_in_G  bij_betwI[where f = Vs_enum_inv and g = Vs_enum]
                 comm_monoid_add_class.sum.reindex_bij_betw)
+
+lemma incidence_col_times_dual_sol:
+  assumes "{u, v} \<in> G" "G_enum {u, v} = i" "u \<noteq> v"
+  shows "col incidence_matrix i \<bullet> dual_sol (\<lambda>x. y x) = y u + y v"
+proof-
+  have "(\<Sum>ia = 0..<n. of_bool (Vs_enum_inv ia \<in> G_enum_inv i) * y (Vs_enum_inv ia)) = y u + y v"
+  proof-
+have "{0..<n} \<inter> {ia. Vs_enum_inv ia \<in> G_enum_inv i} = {Vs_enum u, Vs_enum v}" 
+    using assms(1,2)
+    by (auto simp add: Vs_of_G_enum_less_n edges_are_Vs edges_are_Vs_2)
+  moreover have "Vs_enum u \<noteq> Vs_enum v" 
+    using assms(1,3) Vs_inv_enum[of u] Vs_inv_enum[of v] edges_are_Vs[of u v G]
+      edges_are_Vs_2[of u v G] 
+    by force
+  ultimately show ?thesis
+    using assms(1) edges_are_Vs[of u v G] edges_are_Vs_2[of u v G] 
+    by auto
+  qed
+  thus ?thesis
+    using G_enum_less_card_G assms(1,2)
+    unfolding scalar_prod_def incidence_matrix_def col_def dual_sol_def 
+    by (subst sum.cong[OF refl, where h = "\<lambda> ia. of_bool (Vs_enum_inv ia \<in> G_enum_inv i) 
+                * y (Vs_enum_inv ia)"])
+        auto
+qed
 
 lemma max_weight_matching_bound_by_feasible_dual[matching_lp_theorems]:
   fixes y :: "real vec"
@@ -662,7 +877,7 @@ lemma dual_sol_lp_feasible'[matching_lp_theorems]:
   assumes "feasible_min_perfect_dual G w y" "dblton_graph G"
   shows "incidence_matrix\<^sup>T *\<^sub>v dual_sol y \<le> weight_vect w"
   unfolding incidence_matrix_def dual_sol_def less_eq_vec_def mult_mat_vec_def scalar_prod_def
-            weight_vect_def
+            weight_vect_def 
 proof (all \<open>intro conjI allI impI\<close>, simp_all, goal_cases)
   case (1 i)
   let ?indices = "{0..<n} \<inter> {ix. Vs_enum_inv ix \<in> G_enum_inv i}"

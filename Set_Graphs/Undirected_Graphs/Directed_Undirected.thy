@@ -1,6 +1,12 @@
+(*
+  Author: Thomas Ammer
+*)
+
 theory Directed_Undirected 
   imports Directed_Set_Graphs.Awalk Undirected_Set_Graphs Pair_Graph_Berge_Adaptor
 begin
+
+provenance human
 
 subsection \<open>Relationship between Symmetric Directed Graphs and Undirected Graphs\<close>
 
@@ -24,6 +30,9 @@ and in_UDE: "\<lbrakk>{u, v} \<in> UD E; (u, v) \<in> E \<Longrightarrow> P; (v,
 and in_UD_symE: "\<lbrakk>{u, v} \<in> UD E; symmetric_digraph E; ((u, v) \<in> E \<Longrightarrow> P)\<rbrakk> \<Longrightarrow> P"
 and in_UD_symD: "\<lbrakk>{u, v} \<in> UD E; symmetric_digraph E\<rbrakk> \<Longrightarrow> (u, v) \<in> E"
   by(auto simp add: UD_def doubleton_eq_iff symmetric_digraph_def)
+
+lemma UD_of_swapped_pairs: "UD {(a, b), (b, a)} = {{a, b}}"
+  by(auto simp add: UD_def)
 
 lemma symmetric_digraph_walk_betw_vwalk_bet:
   assumes "symmetric_digraph E" "walk_betw (UD E) u p v"
@@ -139,8 +148,24 @@ lemma symmetric_digraph_by_def: "symmetric_digraph {(u, v). {u, v} \<in> G}"
   by (simp add: insert_commute symmetric_digraph_def)
 
 lemma UD_inverse_of_D: "dblton_graph G \<Longrightarrow> UD {(u, v). {u, v} \<in> G} = G"
-  unfolding UD_def dblton_graph_def 
-  by auto metis
+proof \<^marker>\<open>provenance ai\<close> -
+  assume dblton: "dblton_graph G"
+  show "UD {(u, v). {u, v} \<in> G} = G"
+  proof
+    show "UD {(u, v). {u, v} \<in> G} \<subseteq> G"
+      by (auto simp add: UD_def)
+  next
+    show "G \<subseteq> UD {(u, v). {u, v} \<in> G}"
+    proof
+      fix e
+      assume e: "e \<in> G"
+      then obtain u v where uv: "e = {u, v}" "u \<noteq> v"
+        using dblton[unfolded dblton_graph_def] by blast
+      then show "e \<in> UD {(u, v). {u, v} \<in> G}"
+        using e by (auto simp add: UD_def)
+    qed
+  qed
+qed
 
 lemma distinc_p_dblton_edges: "distinct p \<Longrightarrow> dblton_graph (set (edges_of_path p))"
   using graph_abs_edges_of_distinct_path by blast
@@ -150,6 +175,36 @@ lemma D_of_edges_of_path:
     set (edges_of_vwalk p) \<union> prod.swap ` set (edges_of_vwalk p)"
   by(induction p rule: edges_of_path.induct)
     (auto split: prod.split simp add: doubleton_eq_iff)
+
+lemma UD_subseteq: "A \<subseteq> B \<Longrightarrow> UD A \<subseteq> UD B"
+  by(auto simp add: UD_def)
+
+lemma Vs_dVs_UD: "Vs (UD G) = dVs G"
+  by(auto simp add: UD_def dVs_def Vs_def)
+
+lemma finite_UD: "finite G \<longleftrightarrow> finite (UD G)"
+  unfolding UD_def
+proof(rule, goal_cases)
+  case 1
+  then show ?case 
+    using finite_vertices_iff
+    by(auto intro!: finite_UnionD[of "{{uub, uuc} |uub uuc. (uub, uuc) \<in> G}"] simp add: dVs_def)
+next
+  case 2
+  hence "G \<subseteq> Vs {{u, v} |u v. (u, v) \<in> G} \<times> Vs {{u, v} |u v. (u, v) \<in> G}" 
+    by auto
+  moreover have "finite (Vs {{u, v} |u v. (u, v) \<in> G})"
+    using 2 by(auto simp add: Vs_def)
+  ultimately show ?case 
+    by(auto intro!: finite_subset[OF _ finite_cartesian_product,
+          of G "Vs {{u, v} |u v. (u, v) \<in> G}" "Vs {{u, v} |u v. (u, v) \<in> G}"])
+qed
+
+lemma special_UD_hom_subtract:
+  assumes "\<And> u v. \<lbrakk>(u, v) \<in> G; (v, u) \<in> G\<rbrakk> \<Longrightarrow> False" "G' \<subseteq> G"
+    shows "UD (G - G') = UD G - UD G'"
+  using assms(2)
+  by(auto simp add: UD_def doubleton_eq_iff dest: assms(1)) blast
 
 context graph_abs
 begin
