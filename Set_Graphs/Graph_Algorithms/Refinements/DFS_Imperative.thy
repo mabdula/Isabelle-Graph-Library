@@ -90,7 +90,7 @@ provenance ai
         )}"
     
   
-    lemmas [code] = DFS_imperative.simps DFS_impl.simps initial_state_def
+    lemmas [code] = DFS_imperative.simps reach.DFS_skel_impl.simps initial_state_def
         
     
     lemma \<^marker>\<open>provenance ai_human\<close> DFS_initial_state_rule[sep_heap_rules]: "<emp> DFS_initial_state_impl s <DFS_state_assn (initial_state s)>"
@@ -98,7 +98,7 @@ provenance ai
       by sep_auto
   
     
-    lemma \<^marker>\<open>provenance ai_human\<close> DFS_imperative_rule[sep_heap_rules]: "<graph_assn G Gi * DFS_state_assn dfs_state dfs_statei> DFS_imperative Gi t dfs_statei <\<lambda>ri. graph_assn G Gi * DFS_state_assn (DFS_impl G t dfs_state) ri>"
+    lemma \<^marker>\<open>provenance ai_human\<close> DFS_imperative_rule[sep_heap_rules]: "<graph_assn G Gi * DFS_state_assn dfs_state dfs_statei> DFS_imperative Gi t dfs_statei <\<lambda>ri. graph_assn G Gi * DFS_state_assn (DFS_reach_impl G t dfs_state) ri>"
     proof (induction arbitrary: dfs_state dfs_statei rule: DFS_imperative.fixp_induct)
       case 1
       then show ?case by simp
@@ -131,19 +131,21 @@ provenance ai
       note IH[sep_heap_rules] = IH[unfolded DFS_state_assn_def, simplified, rule_format]
       
       term ?case
-      let "<?P> ?body <\<lambda>r. ?post (DFS_impl G t dfs_state) r>" = ?case
+      let "<?P> ?body <\<lambda>r. ?post (DFS_reach_impl G t dfs_state) r>" = ?case
       define P where "P=?P"
       define body where "body=?body"
       define post where "post=?post"
       
       note IMP_DEFS = P_def body_def post_def DFS_state_assn_def
       
-      show "<P> body <\<lambda>r. post (DFS_impl G t dfs_state) r>"
+      show "<P> body <\<lambda>r. post (DFS_reach_impl G t dfs_state) r>"
         apply (cases dfs_state; cases dfs_statei; simp)
         subgoal for stack seen return stacki seeni returni
           (* Abstract algorithm controls splitting! We split everything at once. *)
-          (*<*)apply (rewrite in "<_> _ <\<hole>>" DFS_impl.simps)(*>*)
-          apply (clarsimp split!: list.split if_split simp: Let_def) (* This process can be done more manually, using explicit split, cases, etc. *)
+          (*<*)apply (rewrite in "<_> _ <\<hole>>" reach.DFS_skel_impl.simps)(*>*)
+          apply (clarsimp split!: list.split if_split
+                          simp: Let_def reach_found_def reach_on_found_def reach_on_empty_def
+                                reach_on_backtrack_def) (* This process can be done more manually, using explicit split, cases, etc. *)
           
           (* Now let concrete algorithm follow. Note that we unfold per subgoal, and label the subgoals with comments, for better readability and maintainability *)
           
@@ -183,8 +185,9 @@ provenance ai
     
 lemma \<^marker>\<open>provenance ai_human\<close> DFS_imperative'_rule[sep_heap_rules]: 
         "<graph_assn G Gi> DFS_imperative' Gi s t
-           <\<lambda>ri. graph_assn G Gi * DFS_state_assn (DFS_run_impl G s t) ri>"
-      unfolding DFS_imperative'_def DFS_run_def DFS_run_impl_def by sep_auto
+           <\<lambda>ri. graph_assn G Gi * DFS_state_assn (DFS_reach_impl G t (initial_state s)) ri>"
+      unfolding DFS_imperative'_def
+      by sep_auto
               
 
   end  
@@ -220,14 +223,14 @@ lemma \<^marker>\<open>provenance ai_human\<close> DFS_imperative'_absrl:
       "<graph_assn G Gi> DFS_imperative' Gi s t <\<lambda>ri. graph_assn G Gi * \<up>(
       case DFS_state.return ri of
         NotReachable \<Rightarrow> \<nexists>p. distinct p \<and> vwalk_bet (digraph_abs G) s p t
-      | Reachable \<Rightarrow> vwalk_bet (digraph_abs G) s (rev (stack (local.DFS G t (initial_state s)))) t
+      | Reachable \<Rightarrow> vwalk_bet (digraph_abs G) s (rev (stack (DFS_reach G t (initial_state s)))) t
     )>"
       apply sep_auto
       unfolding DFS_state_assn_def
       using DFS_correct_1 DFS_correct_2
       apply (sep_auto 
         split: return.splits 
-        simp: DFS_impl_to_DFS DFS_run_impl_def
+        simp: DFS_impl_to_DFS
       )
       done
   
@@ -296,13 +299,13 @@ lemma \<^marker>\<open>provenance ai_human\<close> DFS_imperative'_absrl:
   definition "iam_graph_from_list \<equiv> iam_graph.from_list_impl"
   definition "iam_graph_from_arrays \<equiv> iam_graph.from_arrays_impl"
 
-  definition "sstack \<equiv> DFS_state.stack"
-  definition "sseen \<equiv> DFS_state.stack"
+  definition "sstack \<equiv> DFS_skel_state.stack"
+  definition "sseen \<equiv> DFS_skel_state.stack"
   definition "rreturn \<equiv> DFS_state.return"
   definition "rreachable \<equiv> return.Reachable"
   definition "not_reachable \<equiv> return.NotReachable"
 
-  definition "iam_dfs_fun = iam_dfs.DFS_impl"
+  definition "iam_dfs_fun = iam_dfs.DFS_reach_impl"
   definition "iam_dfs_initial_state_fun = iam_dfs.initial_state"
 
   type_synonym hinode_t = nat
@@ -318,7 +321,7 @@ definition "rbt_dfs_impl = (dfs_impl::((nat \<times> (nat \<times> color) tree) 
 definition "rbt_neighbourhood =(neighbourhood::((nat \<times> (nat \<times> color) tree) \<times> color) tree \<Rightarrow> nat \<Rightarrow> (nat \<times> color) tree)"
 definition "rbt_from_list = (from_list::(nat \<times> nat) list \<Rightarrow> ((nat \<times> (nat \<times> color) tree) \<times> color) tree)"
 
-  find_theorems iam_dfs.DFS_impl
+  find_theorems iam_dfs.DFS_reach_impl
 
 export_code iam_dfs_imp iam_dfs_initial_state iam_graph_from_list 
 
@@ -381,7 +384,7 @@ in SML_imp module_name exported file_prefix DFS_imperative
     using dfs.DFS_correct_1_strong dfs.DFS_correct_2
     unfolding dfs_input_arrays_run_def
     by (sep_auto heap: iam_graph.from_arrays_impl_rule[OF ts_length]
-                 simp: iam_dfs.DFS_state_assn_def iam_dfs.DFS_run_impl_def dfs.DFS_impl_to_DFS
+                 simp: iam_dfs.DFS_state_assn_def dfs.DFS_impl_to_DFS
                  split: return.splits)
 
   end

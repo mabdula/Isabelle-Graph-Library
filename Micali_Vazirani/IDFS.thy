@@ -99,7 +99,7 @@ lemma IDFS_stack0_cases:
   by (cases p)
      (auto simp: Graph.vset.set.set_isin)
 
-text \<open>Two-step interpretation (mirror DFS_Reach_Skel.thy): first av: DFS_avoid
+text \<open>Two-step interpretation (mirror DFS.thy): first av: DFS_avoid
 (base --- no axioms; gives av.avoid_final_state, av.DFS_avoid_axioms as a
 definition), then av: DFS_avoid_thms (with the axioms fact; gives the exports).\<close>
 

@@ -1,12 +1,13 @@
 (*
   Author: Thomas Ammer
+  Author: Mohammad Abdulaziz
 *)
 
-theory DFS_Example                   
+theory DFS_Example
   imports DFS Directed_Set_Graphs.Pair_Graph_RBT
 begin
 
-provenance human
+provenance ai_human
 
 global_interpretation dfs: DFS where insert = vset_insert and
  sel = sel and  vset_empty = vset_empty and  diff = vset_diff and
@@ -16,7 +17,8 @@ and vset_inv = vset_inv and union=vset_union and inter=vset_inter and G = F and
 t = t and s = s  for F t s
 defines  dfs_initial_state = dfs.initial_state and
 neighbourhood=dfs.Graph.neighbourhood and
-dfs_impl = dfs.DFS_impl  and
+reach_found = dfs.reach_found and
+dfs_impl = dfs.reach.DFS_skel_impl  and
 add_edge = dfs.Graph.add_edge and
 delete_edge = dfs.Graph.delete_edge and
 from_list = dfs.Graph.from_list
@@ -24,15 +26,17 @@ from_list = dfs.Graph.from_list
   by(auto intro!: DFS.intro  simp add: edge_map_update_def RBT_Set.empty_def adj_inv_def map_empty_def
                                            vset_inv_def)
 
-thm Pair_Graph_Specs.add_edge_def
+text \<open>The partial-function unfolding equation cannot serve as a code equation directly (its head
+carries the instantiated callbacks as compound arguments), so we restate it once at the concrete
+instance, with the callbacks inlined.\<close>
+lemmas dfs_impl_code[code] =
+  dfs.reach.DFS_skel_impl.simps[folded dfs_impl_def[folded reach_found_def],
+    unfolded dfs.reach_on_found_def dfs.reach_on_empty_def dfs.reach_on_backtrack_def]
 
 definition "edges = [(0::nat, 1::nat), (0, 2), (2, 3), (2,4), (2,1), (1,5), (5,8), (8,7), (7,1),
                      (7,2), (7,4), (4,3), (3,4), (3,3), (9, 8), (8, 1), (4,5), (5,10)]"
 
 definition "G = a_graph edges"
-(*
-lemmas neighbourhood_def[unfolded G.neighbourhood_def, code]
-*)
 
 value edges
 value "vertices edges"

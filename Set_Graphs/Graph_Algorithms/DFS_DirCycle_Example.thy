@@ -61,4 +61,3 @@ value "DFS_dircycle_state.cycle (find_dircycle G_two (dircycle_initial_state (1:
 hide_const cyc_edges dag_edges loop_edges two_cycle_edges G_cyc G_dag G_loop G_two
 
 end
-

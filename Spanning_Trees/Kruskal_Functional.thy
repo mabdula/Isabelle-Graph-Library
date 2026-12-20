@@ -640,7 +640,7 @@ proof(goal_cases)
         next
           case (Some neighbs)
           hence dfs_reachable:"return
-         (dfs.DFS (local.Kruskal_E_to_G S) (snd e) (DFS.initial_state vset_insert vset_empty (fst e))) =
+         (dfs.DFS_reach (local.Kruskal_E_to_G S) (snd e) (DFS.initial_state vset_insert vset_empty (fst e))) =
              Reachable" 
             using two(2) return.exhaust by auto
           then obtain p where p_vwalk:"vwalk_bet (dfs.Graph.digraph_abs (local.Kruskal_E_to_G S)) (fst e)

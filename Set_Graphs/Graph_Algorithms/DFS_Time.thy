@@ -18,7 +18,6 @@ and t_call1::"('v, 'vset) DFS_state \<Rightarrow> nat" and t_call2::"('v, 'vset)
 begin
 
 time_fun stack
-time_fun return
 time_fun seen
 
 definition "T_neighbourhood = undefined"

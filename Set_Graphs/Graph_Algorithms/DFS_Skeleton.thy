@@ -147,7 +147,8 @@ proof-
                         DFS_skel_ret_1_conds_def DFS_skel_ret_2_conds_def
            split: list.split_asm option.split_asm if_splits)
   then show ?thesis
-    using assms by auto
+    using assms
+    by auto
 qed
 
 lemma DFS_skel_simps:
@@ -368,7 +369,8 @@ lemma invar_visited_through_seen_props[invar_props_elims]:
      (\<lbrakk>\<And>v w p. \<lbrakk>v \<in> t_set (seen dfs_state); w \<in> dVs (Graph.digraph_abs G) - t_set (seen dfs_state);
         Vwalk.vwalk_bet (Graph.digraph_abs G) v p w; distinct p\<rbrakk> \<Longrightarrow>
         set p \<inter> set (stack dfs_state) \<noteq> {}\<rbrakk> \<Longrightarrow> P) \<Longrightarrow> P"
-  using invar_visited_through_seen_def by blast
+  using invar_visited_through_seen_def
+  by blast
 
 lemma invar_visited_through_seen_intro[invar_props_intros]:
   "\<lbrakk>\<And>v w p. \<lbrakk>v \<in> t_set (seen dfs_state); w \<in> dVs (Graph.digraph_abs G) - t_set (seen dfs_state);
@@ -380,7 +382,7 @@ lemma invar_visited_through_seen_holds_1[invar_holds_intros]:
   "\<lbrakk>DFS_skel_call_1_conds dfs_state; invar_1 dfs_state; invar_seen_stack dfs_state;
     invar_visited_through_seen dfs_state\<rbrakk>
     \<Longrightarrow> invar_visited_through_seen (DFS_skel_upd1 dfs_state)"
-proof (intro invar_props_intros, goal_cases)
+proof(intro invar_props_intros, goal_cases)
   case (1 v w p)
   let ?v = "hd (stack dfs_state)"
   let ?w = "sel ((\<N>\<^sub>G ?v) -\<^sub>G (seen dfs_state))"
@@ -392,15 +394,18 @@ proof (intro invar_props_intros, goal_cases)
   from 1(5) seen_expr consider (a) "v = ?w" | (b) "v \<in> t_set (seen dfs_state)"
     by fastforce
   then show ?case
-  proof (cases)
+  proof(cases)
     case a
     have "v \<in> set p"
-      using hd_of_vwalk_bet''[OF 1(7)] a by simp
-    with stack_expr a show ?thesis by auto
+      using hd_of_vwalk_bet''[OF 1(7)] a
+      by simp
+    with stack_expr a show ?thesis
+      by auto
   next
     case b
     have w_old_unseen: "w \<in> dVs (Graph.digraph_abs G) - t_set (seen dfs_state)"
-      using 1(6) seen_expr by auto
+      using 1(6) seen_expr
+      by auto
     have "set p \<inter> set (stack dfs_state) \<noteq> {}"
       using \<open>invar_visited_through_seen dfs_state\<close> b w_old_unseen 1(7) 1(8)
       unfolding invar_visited_through_seen_def by blast
@@ -445,22 +450,29 @@ proof(rule invar_props_intros, elim invar_visited_through_seen_props call_cond_e
         using \<open>invar_1 dfs_state\<close>
         by (auto simp add: DFS_skel_upd2_def elim!: invar_props_elims)
       moreover have "v' \<in> t_set (seen dfs_state)"
-        using 1(2) 1(10) by (auto elim!: invar_props_elims)
-      ultimately show ?thesis by blast
+        using 1(2) 1(10)
+        by (auto elim!: invar_props_elims)
+      ultimately show ?thesis
+        by blast
     next
       case False
       hence hd_p2_nbr: "hd p2 \<in> t_set (\<N>\<^sub>G v')"
         using \<open>vwalk_bet (Graph.digraph_abs G) v p w\<close>
         by (auto dest!: split_vwalk simp: neq_Nil_conv)
       have "hd p2 \<in> t_set (seen dfs_state)"
-      proof -
-        have hd_eq: "hd (stack dfs_state) = v'" using 1 by simp
+      proof-
+        have hd_eq: "hd (stack dfs_state) = v'"
+          using 1
+          by simp
         have "t_set (\<N>\<^sub>G v') - t_set (seen dfs_state) = t_set ((\<N>\<^sub>G v') -\<^sub>G (seen dfs_state))"
-          using \<open>invar_1 dfs_state\<close> by (auto elim!: invar_1_props)
+          using \<open>invar_1 dfs_state\<close>
+          by (auto elim!: invar_1_props)
         moreover have "(\<N>\<^sub>G v') -\<^sub>G (seen dfs_state) = \<emptyset>\<^sub>N"
-          using 1 hd_eq by simp
+          using 1 hd_eq
+          by simp
         ultimately show "hd p2 \<in> t_set (seen dfs_state)"
-          using hd_p2_nbr by auto
+          using hd_p2_nbr
+          by auto
       qed
 
       have "v' \<in> t_set (seen dfs_state)"
@@ -468,25 +480,38 @@ proof(rule invar_props_intros, elim invar_visited_through_seen_props call_cond_e
         by (force elim!: invar_props_elims)
 
       from split_vwalk 1(5) \<open>p = p1 @ [v'] @ p2\<close>
-        have "Vwalk.vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w" by force
-      from 1(6) have "distinct (v' # p2)" by simp
+        have "Vwalk.vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w"
+          by force
+      from 1(6) have "distinct (v' # p2)"
+        by simp
       from 1(4)
         have "w \<in> dVs (Graph.digraph_abs G) - t_set (seen dfs_state)"
         by (auto simp: DFS_skel_upd2_def)
 
       from 1(7)[OF \<open>v' \<in> t_set (seen dfs_state)\<close> this \<open>Vwalk.vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w\<close>
         \<open>distinct (v' # p2)\<close>]
-        have "set (v' # p2) \<inter> set (stack dfs_state) \<noteq> {}" by simp
-      then have "set p2 \<inter> set (stack dfs_state) \<noteq> {}"
-        by (meson "1"(7) False \<open>distinct (v' # p2)\<close> \<open>hd p2 \<in> t_set (seen dfs_state)\<close>
-        \<open>vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w\<close> \<open>w \<in> dVs (Graph.digraph_abs G) - t_set (seen dfs_state)\<close> distinct.simps(2) vwalk_bet_cons)
+        have "set (v' # p2) \<inter> set (stack dfs_state) \<noteq> {}"
+          by simp
+      have "set p2 \<inter> set (stack dfs_state) \<noteq> {}"
+      proof-
+        have "Vwalk.vwalk_bet (Graph.digraph_abs G) (hd p2) p2 w"
+          using \<open>Vwalk.vwalk_bet (Graph.digraph_abs G) v' (v' # p2) w\<close> False
+          by (rule vwalk_bet_cons)
+        moreover have "distinct p2"
+          using \<open>distinct (v' # p2)\<close>
+          by simp
+        ultimately show ?thesis
+          by (rule 1(7)[OF \<open>hd p2 \<in> t_set (seen dfs_state)\<close>
+                \<open>w \<in> dVs (Graph.digraph_abs G) - t_set (seen dfs_state)\<close>])
+      qed
       moreover have "v' \<notin> set p2"
         using \<open>distinct p\<close>
         by auto
       ultimately have "set p2 \<inter> set (stack (DFS_skel_upd2 dfs_state)) \<noteq> {}"
         using 1
         by (auto simp: DFS_skel_upd2_def)
-      then show ?thesis by auto
+      then show ?thesis
+        by auto
     qed
   qed
 qed
@@ -616,4 +641,3 @@ end
 
 end
 end
-

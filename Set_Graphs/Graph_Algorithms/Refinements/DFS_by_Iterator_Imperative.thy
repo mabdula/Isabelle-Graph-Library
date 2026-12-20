@@ -446,7 +446,8 @@ proof-
     show "set ((\<N>\<^sub>G G') v) = set ((\<N>\<^sub>G G) v)" for v
       using N H nbs_init_remaining by (cases "v \<in> K") (auto simp: G'_def Graph.neighbourhood_def)
     show "Graph.graph_inv G'"
-      using graph_inv(1) H by (auto simp: G'_def Graph.graph_inv_def)
+      using reach.graph_inv(1) H
+      by (auto simp: G'_def Graph.graph_inv_def)
     show "nbs_current (its st) v = hd (dls_diff ((\<N>\<^sub>G G') v) X)"
       if "(DFS_it_step t)\<^sup>*\<^sup>* (initial_state_it s nbs_init) st" "DFS_it_call_1_conds t st"
          "stack st = v # stack_tl" "set X = seen_abstract (seen st)" for st v stack_tl X
@@ -507,11 +508,13 @@ lemma \<^marker>\<open>provenance ai_human\<close> DFS_it_imperative'_rule:
               \<up>(r = DFS_state.return (DFS_it t (initial_state_it s nbs_init)))>"
 proof-
   have "0 < card (dVs (Graph.digraph_abs G))"
-    using Graph.finite_vertices[OF graph_inv] s_in_G card_gt_0_iff by blast
+    using Graph.finite_vertices[OF reach.graph_inv] s_in_dVs card_gt_0_iff
+    by blast
   hence cap: "0 < cap"
     using vertices_cap by linarith
   have U: "s \<in> U"
-    using vertices_in_U by blast
+    using vertices_in_U s_in_dVs
+    by blast
   have IH: "\<And>S. \<lbrakk>stack_invar S; stack_abstract S = [s]\<rbrakk> \<Longrightarrow>
     <(stack_assn S (imp_stack sti)) * seen_assn (seen_insert s seen_empty) (imp_seen sti) *
       nbs_assn nbs_init (imp_its sti)>

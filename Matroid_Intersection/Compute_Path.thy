@@ -350,7 +350,8 @@ proof-
     proof(cases rule: disjE[OF disjunction])
       case 1
       hence one: "return dfs_final \<noteq> Reachable" "S \<noteq> vset_empty" using 1 by simp+
-      hence "return (DFS.DFS vset_insert sel vset_empty vset_diff lookup bfs_tree t
+      hence "return (DFS_skel.DFS_skel vset_insert sel vset_empty vset_diff lookup bfs_tree
+     (DFS.reach_found t) DFS.reach_on_found DFS.reach_on_empty DFS.reach_on_backtrack
      (DFS.initial_state vset_insert vset_empty s)) \<noteq> Reachable" using one
         by (simp add: dfs_final_def dfs_impl_def dfs_initial_state_def 
                 dfs_lemmas_DFS_to_DFS_impl[OF one(2) ]

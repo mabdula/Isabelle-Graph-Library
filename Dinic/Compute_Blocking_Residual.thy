@@ -101,32 +101,26 @@ proof(all \<open>cases "DFS_Collect_Backtrack_Example.neighbourhood F s = vset_e
   show  "?asm2 \<Longrightarrow> ?asm3 \<Longrightarrow> ?thesis2"  if asy: "DFS_Collect_Backtrack_Example.neighbourhood F s = vset_empty"
     using asy by(simp add: find_path_def)
   assume s_neighb_non_empty:"DFS_Collect_Backtrack_Example.neighbourhood F s \<noteq> vset_empty"
-  have DFS_axioms: "DFS.DFS_axioms isin t_set adj_inv vset_empty vset_inv lookup F s"
+  have DFS_axioms: "DFS_Collect_Backtrack.DFS_axioms isin t_set adj_inv vset_empty vset_inv lookup F s"
     using RBT_Set.empty_def Tree2.eq_set_tree_empty assms(1,2,3)  s_neighb_non_empty
     by(auto intro:dfs.Graph.neighbourhood_absD simp add: dfs.DFS_axioms_def)
-  have dfs_thms: "DFS_thms map_empty RBT_Map.delete vset_insert isin t_set sel update adj_inv vset_empty vset_delete vset_inv
-     vset_union vset_inter vset_diff lookup F s"
-    by(auto intro!: DFS_thms.intro DFS_thms_axioms.intro simp add: dfs.DFS_axioms DFS_axioms)
+  have dfs_thms: "DFS_Collect_Backtrack_thms map_empty RBT_Map.delete vset_insert isin t_set sel update adj_inv
+     vset_empty vset_delete vset_inv vset_union vset_inter vset_diff lookup F s"
+    by(auto intro!: DFS_Collect_Backtrack_thms.intro DFS_Collect_Backtrack_thms_axioms.intro
+            simp add: dfs.DFS_Collect_Backtrack_axioms DFS_axioms)
   have same_final_state: "dfs_del_dead_impl F t ( dfs_backtrack_initial_state s) =
                          dfs.DFS_collect_backtrack F t ( dfs_backtrack_initial_state s)"
     by(simp add: dfs_del_dead_impl_def dfs_backtrack_initial_state_def
-        DFS_thms.DFS_collect_backtrack_impl_same_on_initial[OF dfs_thms]) 
-  have same_final_as_ordinary: "to_ordinary_DFS_state 
-                    (dfs.DFS_collect_backtrack F t ( dfs_backtrack_initial_state s)) =
-                    dfs.DFS F t ( dfs.initial_state s)"
-    using DFS_thms.same_as_old_dfs_on_initial[OF dfs_thms]
-    by(simp add: dfs_backtrack_initial_state_def)
-  note DFS_correct_1 = DFS_thms.DFS_correct_1_strong[OF dfs_thms]
-  note DFS_correct_2 = DFS_thms.DFS_correct_2[OF dfs_thms]
+        DFS_Collect_Backtrack_thms.DFS_collect_backtrack_impl_same_on_initial[OF dfs_thms])
+  note DFS_correct_1 = DFS_Collect_Backtrack_thms.DFS_correct_1_strong[OF dfs_thms]
+  note DFS_correct_2 = DFS_Collect_Backtrack_thms.DFS_correct_2[OF dfs_thms]
   show  "?asm1 \<Longrightarrow> ?thesis1"
   proof(goal_cases)
     case 1
-    hence dfs_reachable:"DFS_state.return (dfs.DFS F t (dfs.initial_state s)) = Reachable"
-      using DFS_correct_1 return.exhaust by blast
     define final_state where "final_state = dfs_del_dead_impl F t ( dfs_backtrack_initial_state s)"
-    have dfs_backtrack_reachable: "return final_state =  Reachable"
-      using  dfs_reachable same_final_as_ordinary[symmetric]  same_final_state
-      by(auto simp add: final_state_def)
+    have \<^marker>\<open>provenance ai_human\<close> dfs_backtrack_reachable: "return final_state =  Reachable"
+      using 1 DFS_correct_1[of t] return.exhaust same_final_state
+      by(auto simp add: final_state_def dfs_backtrack_initial_state_def)
     show ?case 
     proof(rule exI[of _ "rev (stack final_state)"], rule exI[of _ "backtrack final_state"],
         rule conjI, goal_cases)
@@ -136,9 +130,9 @@ proof(all \<open>cases "DFS_Collect_Backtrack_Example.neighbourhood F s = vset_e
         by(auto simp add: find_path_def  final_state_def split: return.split)
     next
       case 1
-      then show ?case 
-        using  DFS_correct_2[OF dfs_reachable] same_final_as_ordinary[symmetric]
-        by(simp add: final_state_def  same_final_state) 
+      then show \<^marker>\<open>provenance ai_human\<close> ?case
+        using DFS_correct_2(1)[of t] dfs_backtrack_reachable same_final_state
+        by(simp add: final_state_def dfs_backtrack_initial_state_def)
     qed 
   qed
   show  "?asm2 \<Longrightarrow> ?asm3 \<Longrightarrow> ?thesis2"
@@ -152,19 +146,19 @@ proof(all \<open>cases "DFS_Collect_Backtrack_Example.neighbourhood F s = vset_e
                          F t (dfs_backtrack_initial_state s))"]\<close>)
       using "1"(1) 
       by(auto simp add: final_state_def find_path_def) 
-    have "vwalk_bet (dfs.Graph.digraph_abs F) s p t"
-      using DFS_correct_2[of t]  dfs_backtrack_result(1) dfs_backtrack_result(2)       
-      by(auto simp add: final_state_def same_final_state same_final_as_ordinary[symmetric])
-    moreover have "distinct p" 
-      using DFS_thms.invar_seen_stack_holds[OF dfs_thms 
-          DFS_thms.initial_state_props(6,1,3)[OF dfs_thms], of t]
-      by(simp add: dfs.invar_seen_stack_def same_final_as_ordinary[symmetric]
-          dfs_backtrack_result(2)[symmetric] final_state_def same_final_state)
+    have \<^marker>\<open>provenance ai_human\<close> "vwalk_bet (dfs.Graph.digraph_abs F) s p t"
+      using DFS_correct_2(1)[of t] dfs_backtrack_result(1) dfs_backtrack_result(2)
+      by(auto simp add: final_state_def same_final_state[unfolded dfs_backtrack_initial_state_def]
+                        dfs_backtrack_initial_state_def)
+    moreover have \<^marker>\<open>provenance ai_human\<close> "distinct p"
+      using DFS_correct_2(2)[of t] dfs_backtrack_result(1) dfs_backtrack_result(2)
+      by(auto simp add: final_state_def same_final_state[unfolded dfs_backtrack_initial_state_def]
+                        dfs_backtrack_initial_state_def)
     moreover have "e\<in>set dlt \<Longrightarrow>
                   \<nexists>p. e \<in> set (edges_of_vwalk p) \<and> vwalk_bet (dfs.Graph.digraph_abs F) s p t" for e
-      using  same_final_state  "1"(2) DFS_thms.dfs_backtrack_final(5)[OF dfs_thms, of t]       
-      by(auto simp add: dfs_backtrack_initial_state_def  final_state_def dfs_backtrack_result(2,3)[symmetric] 
-          elim!: dir_acycE dfs.invar_dfs_backtrack_5E)     
+      using same_final_state "1"(2) DFS_Collect_Backtrack_thms.dfs_backtrack_final(5)[OF dfs_thms, of t]
+      by(auto simp add: dfs_backtrack_initial_state_def final_state_def dfs_backtrack_result(2,3)[symmetric]
+          elim!: dir_acycE DFS_Collect_Backtrack_thms.invar_dfs_backtrack_5E[OF dfs_thms])
     ultimately show ?case by auto
   qed
 qed

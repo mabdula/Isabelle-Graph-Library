@@ -243,7 +243,7 @@ abbreviation "VV \<equiv> dVs (make_pair ` \<E>)"
 definition "es = remdups(map make_pair (to_list \<E>_impl)@(map prod.swap (map make_pair (to_list \<E>_impl))))"                             
 definition "vs = remdups (map prod.fst es)"
 
-definition "dfs F t = (dfs.DFS_impl F t)" for F
+definition "dfs F t = (dfs_impl F t)" for F
 definition "dfs_initial s = (dfs.initial_state  s)"
 
 definition "get_path u v E = rev (stack (dfs E v (dfs_initial u)))"
@@ -1046,10 +1046,7 @@ proof(insert maintain_forest_spec.maintain_forest_get_path_cond_unfold_meta[OF
   have dfs_thms: "DFS_thms map_empty delete vset_insert isin t_set sel update adj_inv vset_empty vset_delete
                    vset_inv vset_union vset_inter vset_diff lookup E u"
     by(auto intro!: DFS_thms.intro DFS_thms_axioms.intro simp add: dfs.DFS_axioms dfs_axioms)
-  have dfs_dom:"DFS.DFS_dom vset_insert sel vset_empty vset_diff lookup 
-    E v (dfs_initial u)"
-    using DFS_thms.initial_state_props(6)[OF dfs_thms]
-    by(simp add:  dfs_initial_def dfs_initial_state_def DFS_thms.initial_state_props(6) dfs_axioms)
+  note dfs_dom = DFS_thms.initial_dom[OF dfs_thms, of v]
   have rectified_map_subset:"dfs.Graph.digraph_abs E \<subseteq> 
                 (Adj_Map_Specs2.digraph_abs E)"
     by (simp add: assms(2) same_neighbourhoods same_digraph_abses)
@@ -1080,7 +1077,7 @@ proof(insert maintain_forest_spec.maintain_forest_get_path_cond_unfold_meta[OF
     by (simp add:  local.get_path_def)
   show "distinct p" 
     using DFS_thms.DFS_correct_2(2)[OF dfs_thms]
-    using  DFS_thms.initial_state_props(1,3)[OF dfs_thms]
+    using  DFS_thms.initial_invars[OF dfs_thms]
            dfs_dom DFS_thms.DFS_impl_to_DFS[OF dfs_thms] reachable
     by(auto simp add:  assms(2) get_path_def same_neighbourhoods same_digraph_abses
                        dfs_def dfs_impl_def dfs_initial_def dfs_initial_state_def) 
