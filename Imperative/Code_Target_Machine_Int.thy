@@ -185,7 +185,7 @@ object Array {
     case b: java.lang.Boolean =>
       val a = new scala.Array[Boolean](n); java.util.Arrays.fill(a, b.booleanValue); new BooleanT[A](a)
     case _ =>
-      val a = new scala.Array[AnyRef](n); java.util.Arrays.fill(a, x.asInstanceOf[AnyRef]); new RefT[A](a)
+      val y = x.asInstanceOf[AnyRef]; new RefT[A](scala.Array.fill[AnyRef](n)(y))
   }
 
   def init[A](n: Int)(f: Int => A): T[A] =

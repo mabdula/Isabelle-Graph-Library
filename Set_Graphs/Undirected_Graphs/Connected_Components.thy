@@ -515,56 +515,56 @@ lemma component_Delta_empty:
 
 lemma diff_connected_component_subset:
   assumes "v \<in> Vs G"
-  shows "connected_component (G  \<setminus> X) v \<subseteq> Vs G" 
+  shows "connected_component (G  -\<^sub>V X) v \<subseteq> Vs G" 
   by (meson assms con_comp_subset connected_component_subset dual_order.trans graph_diff_subset)
 
 lemma new_component_subset_old:
   assumes "graph_invar G"
   assumes "Y \<subseteq> X"
-  shows "connected_component (G \<setminus> X) u \<subseteq> connected_component (G \<setminus> Y) u"
+  shows "connected_component (G -\<^sub>V X) u \<subseteq> connected_component (G -\<^sub>V Y) u"
   by (metis assms(1) assms(2) con_comp_subset graph_diff_subset graph_diff_trans subset_Un_eq)
 
 lemma new_component_is_old:
   assumes "graph_invar G"
   assumes "Y \<subseteq> X"
-  assumes "\<forall>y\<in>connected_component (G \<setminus> Y) u. y \<notin> X"
-  shows "connected_component (G \<setminus> X) u = connected_component (G \<setminus> Y) u"
+  assumes "\<forall>y\<in>connected_component (G -\<^sub>V Y) u. y \<notin> X"
+  shows "connected_component (G -\<^sub>V X) u = connected_component (G -\<^sub>V Y) u"
 proof
-  show "connected_component (G \<setminus> Y) u \<subseteq> connected_component (G \<setminus> X) u"
+  show "connected_component (G -\<^sub>V Y) u \<subseteq> connected_component (G -\<^sub>V X) u"
   proof 
     fix y
-    assume asmy:"y \<in> connected_component (G \<setminus> Y) u" 
+    assume asmy:"y \<in> connected_component (G -\<^sub>V Y) u" 
     then have "y \<notin> X" 
       using assms(3) by blast
-    have "y = u \<or> (\<exists>p. walk_betw (G \<setminus> Y) u p y)" 
-      by (meson \<open>y \<in> connected_component (G \<setminus> Y) u\<close> in_con_comp_has_walk)
-    show "y \<in> connected_component (G \<setminus> X) u"
+    have "y = u \<or> (\<exists>p. walk_betw (G -\<^sub>V Y) u p y)" 
+      by (meson \<open>y \<in> connected_component (G -\<^sub>V Y) u\<close> in_con_comp_has_walk)
+    show "y \<in> connected_component (G -\<^sub>V X) u"
     proof(cases "y = u")
       case True
       then show ?thesis 
-        using \<open>y \<in> connected_component (G \<setminus> Y) u\<close> assms(3) 
+        using \<open>y \<in> connected_component (G -\<^sub>V Y) u\<close> assms(3) 
         by (simp add: in_own_connected_component)
     next
       case False
-      then obtain p where p: "walk_betw (G \<setminus> Y) y p u" 
-        by (meson \<open>y = u \<or> (\<exists>p. walk_betw (G \<setminus> Y) u p y)\<close> walk_symmetric)
-      have 1:"set (edges_of_path p) \<subseteq> (G \<setminus> Y)" 
+      then obtain p where p: "walk_betw (G -\<^sub>V Y) y p u" 
+        by (meson \<open>y = u \<or> (\<exists>p. walk_betw (G -\<^sub>V Y) u p y)\<close> walk_symmetric)
+      have 1:"set (edges_of_path p) \<subseteq> (G -\<^sub>V Y)" 
         by (meson p path_edges_subset walk_between_nonempty_pathD(1))
-      have "\<forall>x\<in>set p. x \<in>  connected_component (G \<setminus> Y) u" 
+      have "\<forall>x\<in>set p. x \<in>  connected_component (G -\<^sub>V Y) u" 
         by (metis p asmy connected_components_member_eq path_subset_conn_comp subsetD 
             walk_between_nonempty_pathD)
       then have "\<forall>x\<in>set p. x \<notin> X" 
         using assms(3) by blast
-      have "set (edges_of_path p) \<subseteq> (G \<setminus> X)" 
+      have "set (edges_of_path p) \<subseteq> (G -\<^sub>V X)" 
       proof
         fix e
         assume asme:"e \<in> set (edges_of_path p)" 
         then have "e \<inter> X = {}" 
           by (meson Int_emptyI \<open>\<forall>x\<in>set p. x \<notin> X\<close> v_in_edge_in_path_gen)
-        then show "e \<in>  (G \<setminus> X)" 
+        then show "e \<in>  (G -\<^sub>V X)" 
           by (metis (mono_tags, lifting) asme 1 graph_diff_def mem_Collect_eq subsetD)
       qed
-      then have "walk_betw (G \<setminus> X) y p u" 
+      then have "walk_betw (G -\<^sub>V X) y p u" 
         by (smt (z3) False One_nat_def Suc_1 Suc_leI Suc_lessI p diff_is_0_eq'
             edges_of_path.simps(1) edges_of_path_Vs edges_of_path_length empty_iff
             empty_set in_edges_of_path last_in_set length_pos_if_in_set neq0_conv 
@@ -573,7 +573,7 @@ proof
         by (meson connected_components_member_sym has_path_in_connected_component)
     qed
   qed
-  show "connected_component (G \<setminus> X) u \<subseteq> connected_component (G \<setminus> Y) u" 
+  show "connected_component (G -\<^sub>V X) u \<subseteq> connected_component (G -\<^sub>V Y) u" 
     by (simp add: assms(1) assms(2) new_component_subset_old)
 qed
 
@@ -907,11 +907,11 @@ lemma vertices_path_in_component:
 
 lemma connected_component_same_if_indep_of_removeds:
   "connected_component G x \<inter> X = {} \<Longrightarrow> 
-   connected_component (G \<setminus> X) x = connected_component G x"
+   connected_component (G -\<^sub>V X) x = connected_component G x"
 proof(rule, all \<open>rule\<close>, goal_cases)
   case (1 y)
   then show ?case 
-    using remove_vertices_subgraph[of G X] con_comp_subset[of "G \<setminus> X" G x]
+    using remove_vertices_subgraph[of G X] con_comp_subset[of "G -\<^sub>V X" G x]
     by auto
 next
   case (2 y)
@@ -930,10 +930,10 @@ next
         case 2
         hence "set p \<inter> X = {}"
           by (simp add: disjoint_iff vertices_path_in_component)
-        hence "walk_betw (G \<setminus> X) x p y"
+        hence "walk_betw (G -\<^sub>V X) x p y"
           using 2
           by(auto intro!: walk_betw_remove_verts simp add: walk_betw_length)
-        hence "reachable (G \<setminus> X) x y"
+        hence "reachable (G -\<^sub>V X) x y"
           by (simp add: reachableI)
         then show ?case 
           by (simp add: in_connected_componentI)

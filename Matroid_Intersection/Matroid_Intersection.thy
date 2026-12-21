@@ -88,7 +88,9 @@ next
   then obtain C where "circuit C" "C \<subseteq> X" 
     using assms(2) dep_iff_supset_circuit by auto
   hence "the_circuit X \<subseteq> X"
-    by (metis (no_types, lifting) False the_circuit_def verit_sko_ex_indirect)
+    using someI[of "\<lambda>C. circuit C \<and> C \<subseteq> X" C] False
+    unfolding the_circuit_def
+    by \<^marker>\<open>provenance ai_human\<close> simp
   then show ?thesis 
     using assms(1) by simp
 qed

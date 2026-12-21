@@ -1423,7 +1423,7 @@ next
 qed
 
 lemma walk_betw_remove_verts:
-  "\<lbrakk>walk_betw G u p v; set p\<inter> X = {}; length p \<ge> 2\<rbrakk> \<Longrightarrow> walk_betw (G \<setminus> X) u p v"
+  "\<lbrakk>walk_betw G u p v; set p\<inter> X = {}; length p \<ge> 2\<rbrakk> \<Longrightarrow> walk_betw (G -\<^sub>V X) u p v"
   by(rule walk_betw_strengthen)
     (auto intro!: in_remove_verticesI 
       intro: path_ball_edges[OF walk_between_nonempty_pathD(1)]

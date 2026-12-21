@@ -208,7 +208,7 @@ lemma neighbors_right_subset_left: "H \<subseteq> G \<Longrightarrow> j \<in> R 
   using bipartite_graph
   by (auto dest: bipartite_edgeD)
 
-lemma neighbors_right_subset_left_remove_vertices: "j \<in> R \<Longrightarrow> {i. {i,j} \<in> G \<setminus> X} \<subseteq> L - X"
+lemma neighbors_right_subset_left_remove_vertices: "j \<in> R \<Longrightarrow> {i. {i,j} \<in> G -\<^sub>V X} \<subseteq> L - X"
   by (auto dest: neighbors_right_subset_left[OF remove_vertices_subgraph] edges_are_Vs intro: remove_vertices_not_vs')
 
 lemma preorder_on_neighborsI[intro]:
@@ -222,7 +222,7 @@ lemma preorder_on_neighborsI[intro]:
 lemma preorder_on_neighborsI_remove_vertices[intro]:
   assumes "preorder_on (L - X) r"
   assumes "j \<in> R"
-  shows "preorder_on' {i. {i,j} \<in> G \<setminus> X} r"
+  shows "preorder_on' {i. {i,j} \<in> G -\<^sub>V X} r"
   using assms
   by (auto dest: preorder_on_imp_preorder_on' neighbors_right_subset_left_remove_vertices intro: preorder_on'_subset)
 
@@ -237,7 +237,7 @@ lemma linorder_on_neighborsI[intro]:
 lemma linorder_on_neighborsI_remove_vertices[intro]:
   assumes "linorder_on (L - X) r"
   assumes "j \<in> R"
-  shows "linorder_on' {i. {i,j} \<in> G \<setminus> X} r"
+  shows "linorder_on' {i. {i,j} \<in> G -\<^sub>V X} r"
   using assms
   by (auto dest: linorder_on_imp_linorder_on' neighbors_right_subset_left_remove_vertices intro: linorder_on'_subset)
 
@@ -375,7 +375,7 @@ lemma step_remove_unmatched_eq:
 
   assumes "i \<in> L" "j \<in> R"
   assumes "i \<notin> Vs (step r G M j)"
-  shows "step r (G \<setminus> {i}) M j = step r G M j"
+  shows "step r (G -\<^sub>V {i}) M j = step r G M j"
 proof -
   from linorder \<open>j \<in> R\<close> have "preorder_on' {i. {i,j} \<in> G} r"
     by (auto dest: linorder_on_imp_preorder_on)
@@ -385,7 +385,7 @@ proof -
   proof (cases rule: step_cases[where M = M])
     case new_match
     let ?ns = "{i'. i' \<notin> Vs M \<and> {i',j} \<in> G}"
-    and ?ns' = "{i'. i' \<notin> Vs M \<and> {i',j} \<in> G \<setminus> {i}}"
+    and ?ns' = "{i'. i' \<notin> Vs M \<and> {i',j} \<in> G -\<^sub>V {i}}"
 
     let ?min = "min_on_rel ?ns r"
     and ?min' = "min_on_rel ?ns' r"
@@ -445,12 +445,12 @@ lemma ranking_remove_unmatched_eq:
 
   assumes "i \<in> L" and "set js \<subseteq> R"
   assumes "i \<notin> Vs (ranking' r G M js)"
-  shows "ranking' r (G \<setminus> {i}) M js = ranking' r G M js"
+  shows "ranking' r (G -\<^sub>V {i}) M js = ranking' r G M js"
   using assms
 proof (induction js arbitrary: M)
   case (Cons j js)
 
-  from Cons.prems have "step r (G \<setminus> {i}) M j = step r G M j"
+  from Cons.prems have "step r (G -\<^sub>V {i}) M j = step r G M j"
     by (intro step_remove_unmatched_eq)
        (auto simp: ranking_Cons dest: ranking_mono_vs)
 
@@ -465,7 +465,7 @@ lemma dominance_order_matched:
   assumes "set js = R"
   assumes "{i,j} \<in> G"
 
-  assumes "{i',j} \<in> ranking r (G \<setminus> {i}) js"
+  assumes "{i',j} \<in> ranking r (G -\<^sub>V {i}) js"
   assumes less: "(i,i') \<in> r" "(i',i) \<notin> r"
   shows "i \<in> Vs (ranking r G js)"
 proof -
@@ -473,22 +473,22 @@ proof -
     by (auto dest: split_list_first)
 
   with linorder \<open>set js = R\<close> \<open>j \<in> R\<close>
-  have j_unmatched_pre: "j \<notin> Vs (ranking r (G \<setminus> {i}) pre) \<and> j \<notin> Vs (ranking r G pre)"
+  have j_unmatched_pre: "j \<notin> Vs (ranking r (G -\<^sub>V {i}) pre) \<and> j \<notin> Vs (ranking r G pre)"
     by (intro unmatched_R_in_ranking_if conjI)
        (auto dest: remove_vertices_subgraph' linorder_on_imp_preorder_on)
 
   from linorder \<open>set js = R\<close> have preorder_neighbors:
-    "j' \<in> set js \<Longrightarrow> preorder_on' {i'. {i', j'} \<in> G \<setminus> {i}} r" for j'
+    "j' \<in> set js \<Longrightarrow> preorder_on' {i'. {i', j'} \<in> G -\<^sub>V {i}} r" for j'
     by (auto dest: linorder_on_imp_preorder_on remove_vertices_subgraph')
 
-  with \<open>set js = R\<close> linorder have bipartite_js: "bipartite (ranking r (G \<setminus> {i}) js) L R"
+  with \<open>set js = R\<close> linorder have bipartite_js: "bipartite (ranking r (G -\<^sub>V {i}) js) L R"
     by (intro bipartite_ranking)
        (auto dest: remove_vertices_subgraph')
 
-  with \<open>{i',j} \<in> ranking r (G \<setminus> {i}) js\<close> \<open>j \<in> R\<close> have \<open>i' \<in> L\<close>
+  with \<open>{i',j} \<in> ranking r (G -\<^sub>V {i}) js\<close> \<open>j \<in> R\<close> have \<open>i' \<in> L\<close>
     by (auto dest: bipartite_edgeD)
 
-  from preorder_neighbors have "matching (ranking r (G \<setminus> {i}) js)"
+  from preorder_neighbors have "matching (ranking r (G -\<^sub>V {i}) js)"
     by (auto intro!: matching_ranking simp add: graph graph_invar_remove_vertices)
 
   from \<open>i \<in> L\<close> \<open>i' \<in> L\<close> \<open>j \<in> R\<close> have "i \<noteq> j" "i' \<noteq> j"
@@ -497,9 +497,9 @@ proof -
   from less have "i \<noteq> i'"
     by auto
 
-  from linorder \<open>set js = R\<close> have "{i',j} \<in> G \<setminus> {i}"
+  from linorder \<open>set js = R\<close> have "{i',j} \<in> G -\<^sub>V {i}"
     by (auto dest: linorder_on_imp_preorder_on remove_vertices_subgraph' 
-             intro!: ranking_subgraph'[OF _ _ _ \<open>{i',j} \<in> ranking r (G \<setminus> {i}) js\<close>])
+             intro!: ranking_subgraph'[OF _ _ _ \<open>{i',j} \<in> ranking r (G -\<^sub>V {i}) js\<close>])
 
   show ?thesis
   proof (cases "i \<in> Vs (ranking r G pre)")
@@ -509,13 +509,13 @@ proof -
   next
     case False
 
-    have i'_unmatched_pre: "i' \<notin> Vs (ranking r (G \<setminus> {i}) pre)"
+    have i'_unmatched_pre: "i' \<notin> Vs (ranking r (G -\<^sub>V {i}) pre)"
     proof (rule ccontr, simp only: not_not)
-      assume "i' \<in> Vs (ranking r (G \<setminus> {i}) pre)"
-      then obtain e where e: "e \<in> ranking r (G \<setminus> {i}) pre" "i' \<in> e"
+      assume "i' \<in> Vs (ranking r (G -\<^sub>V {i}) pre)"
+      then obtain e where e: "e \<in> ranking r (G -\<^sub>V {i}) pre" "i' \<in> e"
         by (auto elim: vs_member_elim)
 
-      from e js_split have "e \<in> ranking r (G \<setminus> {i}) js"
+      from e js_split have "e \<in> ranking r (G -\<^sub>V {i}) js"
         by (auto simp: ranking_append intro: ranking_mono)
 
       from e obtain j' where "j' \<in> e" "j' \<in> set pre"
@@ -527,27 +527,27 @@ proof -
       with \<open>i' \<in> L\<close> \<open>j \<in> R\<close> \<open>i' \<in> e\<close> \<open>j' \<in> e\<close> have "e \<noteq> {i',j}" "e \<inter> {i',j} \<noteq> {}"
         by auto
 
-      with \<open>{i',j} \<in> ranking r (G \<setminus> {i}) js\<close> \<open>e \<in> ranking r (G \<setminus> {i}) js\<close>
-      have "\<not>matching (ranking r (G \<setminus> {i}) js)"
+      with \<open>{i',j} \<in> ranking r (G -\<^sub>V {i}) js\<close> \<open>e \<in> ranking r (G -\<^sub>V {i}) js\<close>
+      have "\<not>matching (ranking r (G -\<^sub>V {i}) js)"
         unfolding matching_def
         by force
 
-      with \<open>matching (ranking r (G \<setminus> {i}) js)\<close> show False
+      with \<open>matching (ranking r (G -\<^sub>V {i}) js)\<close> show False
         by blast
     qed
 
-    from assms False js_split have ranking_pre_eq: "ranking r (G \<setminus> {i}) pre = ranking r G pre"
+    from assms False js_split have ranking_pre_eq: "ranking r (G -\<^sub>V {i}) pre = ranking r G pre"
       by (intro ranking_remove_unmatched_eq) auto
 
     let ?ns = "{i. i \<notin> Vs (ranking r G pre) \<and> {i,j} \<in> G}"
-    and ?ns' = "{i'. i' \<notin> Vs (ranking r (G \<setminus> {i}) pre) \<and> {i',j} \<in> G \<setminus> {i}}" 
+    and ?ns' = "{i'. i' \<notin> Vs (ranking r (G -\<^sub>V {i}) pre) \<and> {i',j} \<in> G -\<^sub>V {i}}" 
 
     from False \<open>i \<noteq> j\<close> \<open>{i,j} \<in> G\<close> have *: "?ns = insert i ?ns'"
       by (auto intro: in_remove_vertices_vsI in_remove_verticesI 
                dest: edges_are_Vs remove_vertices_subgraph'
                simp: ranking_pre_eq)
 
-    from i'_unmatched_pre \<open>{i',j} \<in> G \<setminus> {i}\<close> have "i' \<in> ?ns'"
+    from i'_unmatched_pre \<open>{i',j} \<in> G -\<^sub>V {i}\<close> have "i' \<in> ?ns'"
       by auto
 
     have **: "min_on_rel ?ns' r = i'"
@@ -556,17 +556,17 @@ proof -
       then obtain i'' where i'': "i'' = min_on_rel ?ns' r" "i'' \<noteq> i'"
         by blast   
 
-      with \<open>i' \<in> ?ns'\<close> j_unmatched_pre have "step r (G \<setminus> {i}) (ranking r (G \<setminus> {i}) pre) j = insert {i'',j} (ranking r (G \<setminus> {i}) pre)"
+      with \<open>i' \<in> ?ns'\<close> j_unmatched_pre have "step r (G -\<^sub>V {i}) (ranking r (G -\<^sub>V {i}) pre) j = insert {i'',j} (ranking r (G -\<^sub>V {i}) pre)"
         by (auto simp: step_def)
 
-      with js_split have "{i'',j} \<in> ranking r (G \<setminus> {i}) js"
+      with js_split have "{i'',j} \<in> ranking r (G -\<^sub>V {i}) js"
         by (auto simp: ranking_append ranking_Cons intro: ranking_mono)
 
-      with \<open>{i',j} \<in> ranking r (G \<setminus> {i}) js\<close> \<open>i'' \<noteq> i'\<close> \<open>i' \<noteq> j\<close> have "\<not>matching (ranking r (G \<setminus> {i}) js)"
+      with \<open>{i',j} \<in> ranking r (G -\<^sub>V {i}) js\<close> \<open>i'' \<noteq> i'\<close> \<open>i' \<noteq> j\<close> have "\<not>matching (ranking r (G -\<^sub>V {i}) js)"
         unfolding matching_def
         by fast
 
-      with \<open>matching (ranking r (G \<setminus> {i}) js)\<close> show False
+      with \<open>matching (ranking r (G -\<^sub>V {i}) js)\<close> show False
         by blast
     qed
 
@@ -582,7 +582,7 @@ proof -
         by blast
     next
       case (3 y)
-      have "\<lbrakk>i'' \<notin> Vs (ranking r (G \<setminus> {i}) pre); {i'',j} \<in> G \<setminus> {i}\<rbrakk> \<Longrightarrow> (i',i'') \<in> r" for i''
+      have "\<lbrakk>i'' \<notin> Vs (ranking r (G -\<^sub>V {i}) pre); {i'',j} \<in> G -\<^sub>V {i}\<rbrakk> \<Longrightarrow> (i',i'') \<in> r" for i''
       proof (subst **[symmetric], intro min_on_rel_least, goal_cases)
         case 1
         from linorder \<open>j \<in> R\<close> show ?case
@@ -615,7 +615,7 @@ lemma dominance_order_unmatched:
   assumes "set js \<subseteq> R"
 
   assumes "{i,j} \<in> G"
-  assumes "j \<notin> Vs (ranking r (G \<setminus> {i}) js)"
+  assumes "j \<notin> Vs (ranking r (G -\<^sub>V {i}) js)"
   shows "i \<in> Vs (ranking r G js)"
 proof -
   from \<open>j \<in> set js\<close> obtain pre suff where js_split: "js = pre @ j # suff"
@@ -627,7 +627,7 @@ proof -
   with \<open>i \<in> L\<close> have "i \<noteq> j"
     by auto
 
-  from js_split \<open>j \<notin> Vs (ranking r (G \<setminus> {i}) js)\<close> have j_not_pre:  "j \<notin> Vs (ranking r (G \<setminus> {i}) pre)"
+  from js_split \<open>j \<notin> Vs (ranking r (G -\<^sub>V {i}) js)\<close> have j_not_pre:  "j \<notin> Vs (ranking r (G -\<^sub>V {i}) pre)"
     by (auto simp: ranking_append dest: ranking_mono_vs)
 
   show ?thesis
@@ -638,7 +638,7 @@ proof -
   next
     case False
 
-    with assms js_split have pre_eq: "ranking r (G \<setminus> {i}) pre = ranking r G pre"
+    with assms js_split have pre_eq: "ranking r (G -\<^sub>V {i}) pre = ranking r G pre"
       by (intro ranking_remove_unmatched_eq) auto
 
     have "step r G (ranking r G pre) j = insert {i,j} (ranking r G pre)"
@@ -652,20 +652,20 @@ proof -
         by (simp add: pre_eq)
     next
       case 3
-      have "{i'. i' \<notin> Vs (ranking r (G \<setminus> {i}) pre) \<and> {i',j} \<in> G \<setminus> {i}} = {}"
+      have "{i'. i' \<notin> Vs (ranking r (G -\<^sub>V {i}) pre) \<and> {i',j} \<in> G -\<^sub>V {i}} = {}"
       proof (rule ccontr)
-        let ?ns' = "{i'. i' \<notin> Vs (ranking r (G \<setminus> {i}) pre) \<and> {i',j} \<in> G \<setminus> {i}}"
+        let ?ns' = "{i'. i' \<notin> Vs (ranking r (G -\<^sub>V {i}) pre) \<and> {i',j} \<in> G -\<^sub>V {i}}"
         assume "?ns' \<noteq> {}"
 
-        with j_not_pre have "step r (G \<setminus> {i}) (ranking r (G \<setminus> {i}) pre) j =
-          insert {min_on_rel ?ns' r, j} (ranking r (G \<setminus> {i}) pre)"
+        with j_not_pre have "step r (G -\<^sub>V {i}) (ranking r (G -\<^sub>V {i}) pre) j =
+          insert {min_on_rel ?ns' r, j} (ranking r (G -\<^sub>V {i}) pre)"
           by (auto simp: step_def)
 
 
-        with js_split have "j \<in> Vs (ranking r (G \<setminus> {i}) js)"
+        with js_split have "j \<in> Vs (ranking r (G -\<^sub>V {i}) js)"
           by (auto simp: ranking_append ranking_Cons vs_insert intro: ranking_mono_vs)
 
-        with \<open>j \<notin> Vs (ranking r (G \<setminus> {i}) js)\<close> show False
+        with \<open>j \<notin> Vs (ranking r (G -\<^sub>V {i}) js)\<close> show False
           by blast
       qed
 
@@ -689,21 +689,21 @@ lemma dominance_order:
   assumes "set js = R"
   assumes "{i, j} \<in> G"
 
-  defines "i' \<equiv> (THE i'. {i', j} \<in> ranking r (G \<setminus> {i}) js)"
-  assumes "j \<in> Vs (ranking r (G \<setminus> {i}) js) \<Longrightarrow>  (i, i') \<in> r \<and> (i', i) \<notin> r"
+  defines "i' \<equiv> (THE i'. {i', j} \<in> ranking r (G -\<^sub>V {i}) js)"
+  assumes "j \<in> Vs (ranking r (G -\<^sub>V {i}) js) \<Longrightarrow>  (i, i') \<in> r \<and> (i', i) \<notin> r"
   shows "i \<in> Vs (ranking r G js)"
-proof (cases "j \<in> Vs (ranking r (G \<setminus> {i}) js)")
+proof (cases "j \<in> Vs (ranking r (G -\<^sub>V {i}) js)")
   case True
-  then obtain e where e: "e \<in> ranking r (G \<setminus> {i}) js" "j \<in> e"
+  then obtain e where e: "e \<in> ranking r (G -\<^sub>V {i}) js" "j \<in> e"
     by (auto elim: vs_member_elim)
 
-  interpret G': graph_abs "G \<setminus> {i}"
+  interpret G': graph_abs "G -\<^sub>V {i}"
     apply unfold_locales
     using graph
     by (rule graph_invar_subgraph[of G])
        (auto simp: dest: remove_vertices_subgraph')
 
-  have "e \<in> G \<setminus> {i}"
+  have "e \<in> G -\<^sub>V {i}"
     by (rule ranking_subgraph')
        (use linorder e \<open>set js = R\<close>
           in \<open>auto dest: remove_vertices_subgraph' 
@@ -712,11 +712,11 @@ proof (cases "j \<in> Vs (ranking r (G \<setminus> {i}) js)")
   with \<open>j \<in> e\<close> G'.graph obtain i' where "e = {i',j}"
     by fast
 
-  from G'.graph linorder \<open>j \<in> R\<close> \<open>set js = R\<close> have "matching (ranking r (G \<setminus> {i}) js)"
+  from G'.graph linorder \<open>j \<in> R\<close> \<open>set js = R\<close> have "matching (ranking r (G -\<^sub>V {i}) js)"
     by (auto intro!: matching_ranking intro: preorder_on'_subset[OF _ neighbors_right_subset_left]
              dest: linorder_on_imp_preorder_on preorder_on_imp_preorder_on' remove_vertices_subgraph')
 
-  with e \<open>e = {i',j}\<close> have the_i': "(THE i'. {i',j} \<in> ranking r (G \<setminus> {i}) js) = i'"
+  with e \<open>e = {i',j}\<close> have the_i': "(THE i'. {i',j} \<in> ranking r (G -\<^sub>V {i}) js) = i'"
     by (auto dest: the_match)
 
   from assms True e \<open>e = {i',j}\<close> show ?thesis
@@ -734,16 +734,16 @@ lemma monotonicity_order_step:
 
   assumes linorder: "linorder_on' {i. {i, j} \<in> G} r"
   assumes subset_before: "L - {i} - Vs M' \<subseteq> L - Vs M"
-  shows "L - {i} - Vs (step r (G \<setminus> {i}) M' j) \<subseteq> L - Vs (step r G M j)"
+  shows "L - {i} - Vs (step r (G -\<^sub>V {i}) M' j) \<subseteq> L - Vs (step r G M j)"
   using linorder_on'_imp_preorder_on'[OF linorder] finite_vs
 proof (cases rule: step_cases[where M = M])
   case no_neighbor
-  with bipartite_graph subset_before \<open>i \<in> L\<close> \<open>j \<in> R\<close> have "{i'. i' \<notin> Vs M' \<and> {i',j} \<in> G \<setminus> {i}} = {}"
+  with bipartite_graph subset_before \<open>i \<in> L\<close> \<open>j \<in> R\<close> have "{i'. i' \<notin> Vs M' \<and> {i',j} \<in> G -\<^sub>V {i}} = {}"
   proof \<^marker>\<open>provenance ai\<close> -
     show ?thesis
     proof (rule ccontr)
-      assume "{i'. i' \<notin> Vs M' \<and> {i',j} \<in> G \<setminus> {i}} \<noteq> {}"
-      then obtain i' where i': "i' \<notin> Vs M'" "{i',j} \<in> G \<setminus> {i}"
+      assume "{i'. i' \<notin> Vs M' \<and> {i',j} \<in> G -\<^sub>V {i}} \<noteq> {}"
+      then obtain i' where i': "i' \<notin> Vs M'" "{i',j} \<in> G -\<^sub>V {i}"
         by blast
       from i'(2) have "{i',j} \<in> G" "i \<noteq> i'"
         unfolding remove_vertices_graph_def by auto
@@ -769,10 +769,10 @@ next
 
   let ?min = "min_on_rel {i. i \<notin> Vs M \<and> {i,j} \<in> G} r"
 
-  from new_match \<open>i \<in> L\<close> \<open>j \<in> R\<close> have min_available_if: "?min \<notin> Vs M' \<Longrightarrow> ?min \<noteq> i \<Longrightarrow> ?min \<in> {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G \<setminus> {i}}"
+  from new_match \<open>i \<in> L\<close> \<open>j \<in> R\<close> have min_available_if: "?min \<notin> Vs M' \<Longrightarrow> ?min \<noteq> i \<Longrightarrow> ?min \<in> {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G -\<^sub>V {i}}"
     by (auto intro: in_remove_verticesI)
 
-  from linorder have "preorder_on' {i'. {i', j} \<in> G \<setminus> {i}} r" "finite (Vs (G \<setminus> {i}))"
+  from linorder have "preorder_on' {i'. {i', j} \<in> G -\<^sub>V {i}} r" "finite (Vs (G -\<^sub>V {i}))"
     by (auto intro: preorder_on'_subset 
                 dest: remove_vertices_subgraph' linorder_on'_imp_preorder_on'
                 simp: graph graph_invar_remove_vertices)
@@ -790,15 +790,15 @@ next
   next
     case new_match
 
-    let ?min' = "min_on_rel {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G \<setminus> {i}} r"
+    let ?min' = "min_on_rel {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G -\<^sub>V {i}} r"
 
     have "?min' \<in> {i. i \<notin> Vs M \<and> {i,j} \<in> G}"
     proof \<^marker>\<open>provenance ai\<close> -
-      from new_match have "?min' \<notin> Vs M'" and "{?min', j} \<in> G \<setminus> {i}"
+      from new_match have "?min' \<notin> Vs M'" and "{?min', j} \<in> G -\<^sub>V {i}"
         by auto
       then have "{?min', j} \<in> G" (is ?g1) and "?min' \<noteq> i" (is ?g2)
       proof -
-        from new_match have "?min' \<notin> Vs M'" and min'_edge: "{?min', j} \<in> G \<setminus> {i}"
+        from new_match have "?min' \<notin> Vs M'" and min'_edge: "{?min', j} \<in> G -\<^sub>V {i}"
           by auto
         from min'_edge have "{?min', j} \<in> G" and "?min' \<noteq> i"
           unfolding remove_vertices_graph_def by auto
@@ -811,7 +811,7 @@ next
         then have "?min' \<notin> Vs M"
           by blast
         with \<open>{?min', j} \<in> G\<close> show ?g1 ?g2
-          using \<open>min_on_rel {i'. i' \<notin> Vs M' \<and> {i', j} \<in> G \<setminus> {i}} r \<noteq> i\<close>
+          using \<open>min_on_rel {i'. i' \<notin> Vs M' \<and> {i', j} \<in> G -\<^sub>V {i}} r \<noteq> i\<close>
           by fastforce+
       qed
       from \<open>{?min', j} \<in> G\<close> \<open>j \<in> R\<close> bipartite_graph have "?min' \<in> L"
@@ -826,12 +826,12 @@ next
         by blast
     qed
 
-    have "?min \<in> {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G \<setminus> {i}} \<Longrightarrow> ?min = ?min'"
+    have "?min \<in> {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G -\<^sub>V {i}} \<Longrightarrow> ?min = ?min'"
     proof -
-      assume "?min \<in> {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G \<setminus> {i}}"
+      assume "?min \<in> {i'. i' \<notin> Vs M' \<and> {i',j} \<in> G -\<^sub>V {i}}"
 
       with linorder have "(?min', ?min) \<in> r"
-        by (intro min_on_rel_least linorder_on'_subset[where S = "{i. {i,j} \<in> G}" and T = "{i'. i' \<notin> Vs M' \<and> {i', j} \<in> G \<setminus> {i}}"])
+        by (intro min_on_rel_least linorder_on'_subset[where S = "{i. {i,j} \<in> G}" and T = "{i'. i' \<notin> Vs M' \<and> {i', j} \<in> G -\<^sub>V {i}}"])
            (auto dest: remove_vertices_subgraph' intro: finite_vs_subgraph)
 
       from linorder \<open>?min' \<in> {i. i \<notin> Vs M \<and> {i,j} \<in> G}\<close> have "(?min, ?min') \<in> r"
@@ -855,19 +855,19 @@ lemma monotonicity_order_ranking:
   assumes "\<forall>j \<in> set js. linorder_on' {i. {i,j} \<in> G} r"
 
   assumes "L - {i} - Vs M' \<subseteq> L - Vs M"
-  shows "L - {i} - (Vs (ranking' r (G \<setminus> {i}) M' js)) \<subseteq> L - (Vs (ranking' r G M js))"
+  shows "L - {i} - (Vs (ranking' r (G -\<^sub>V {i}) M' js)) \<subseteq> L - (Vs (ranking' r G M js))"
   using assms
 proof (induction js arbitrary: M' M)
   case (Cons j js)
 
-  from Cons.prems have mono_step: "L - {i} - Vs (step r (G \<setminus> {i}) M' j) \<subseteq> L - Vs (step r G M j)"
+  from Cons.prems have mono_step: "L - {i} - Vs (step r (G -\<^sub>V {i}) M' j) \<subseteq> L - Vs (step r G M j)"
     by (intro monotonicity_order_step) auto
 
   from Cons.prems have j'_not_in_step: "j' \<in> set js \<Longrightarrow> j' \<notin> Vs (step r G M j)" for j'
     by (intro unmatched_R_in_step_if)
        (auto intro: linorder_on'_imp_preorder_on')
 
-  from Cons.prems have "j' \<in> set js \<Longrightarrow> j' \<notin> Vs (step r (G \<setminus> {i}) M' j)" for j'
+  from Cons.prems have "j' \<in> set js \<Longrightarrow> j' \<notin> Vs (step r (G -\<^sub>V {i}) M' j)" for j'
     by (intro unmatched_R_in_step_if)
        (auto intro: linorder_on'_imp_preorder_on' preorder_on'_subset dest: remove_vertices_subgraph')
 
@@ -891,7 +891,7 @@ lemma monotonicity_order_matched_matched:
   assumes "matching M" "matching M'"
 
   assumes i'j: "{i',j} \<in> ranking' r G M js"
-  assumes i''j: "{i'',j} \<in> (ranking' r (G \<setminus> {i}) M' js)"
+  assumes i''j: "{i'',j} \<in> (ranking' r (G -\<^sub>V {i}) M' js)"
   shows "(i', i'') \<in> r"
   using assms
 proof -
@@ -902,7 +902,7 @@ proof -
     by blast
 
   let ?ranking_pre = "ranking' r G M pre"
-  and ?ranking_pre' = "ranking' r (G \<setminus> {i}) M' pre"
+  and ?ranking_pre' = "ranking' r (G -\<^sub>V {i}) M' pre"
 
   from js_decomp assms have "L - {i} - Vs ?ranking_pre' \<subseteq> L - Vs ?ranking_pre"
     by (intro monotonicity_order_ranking) auto
@@ -946,16 +946,16 @@ proof -
     by (intro unmatched_R_in_ranking_if)
        (auto dest: remove_vertices_subgraph' linorder_on_imp_preorder_on)
 
-  let ?ns' = "{i'. i' \<notin> Vs ?ranking_pre' \<and> {i',j} \<in> G \<setminus> {i}}"
+  let ?ns' = "{i'. i' \<notin> Vs ?ranking_pre' \<and> {i',j} \<in> G -\<^sub>V {i}}"
   let ?min' = "min_on_rel ?ns' r"
 
   have "?ns' \<noteq> {}"
   proof (rule ccontr, simp only: not_not)
     assume "?ns' = {}"
-    then have "step r (G \<setminus> {i}) ?ranking_pre' j = ?ranking_pre'"
+    then have "step r (G -\<^sub>V {i}) ?ranking_pre' j = ?ranking_pre'"
       by (simp add: step_def)
 
-    with linorder j_unmatched_pre' js_decomp \<open>distinct js\<close> \<open>set js \<subseteq> R\<close> have "j \<notin> Vs (ranking' r (G \<setminus> {i}) M' js)"
+    with linorder j_unmatched_pre' js_decomp \<open>distinct js\<close> \<open>set js \<subseteq> R\<close> have "j \<notin> Vs (ranking' r (G -\<^sub>V {i}) M' js)"
       by (simp only: ranking_append ranking_Cons)
          (rule unmatched_R_in_ranking_if, auto dest: linorder_on_imp_preorder_on remove_vertices_subgraph')
 
@@ -970,10 +970,10 @@ proof -
                 simp add: local.finite_unmatched_neighbors remove_vertices_subgraph)
 
 
-  with j_unmatched_pre' have "step r (G \<setminus> {i}) ?ranking_pre' j = insert {?min', j} ?ranking_pre'"
+  with j_unmatched_pre' have "step r (G -\<^sub>V {i}) ?ranking_pre' j = insert {?min', j} ?ranking_pre'"
     by (auto simp: step_def)
 
-  with js_decomp have "{?min', j} \<in> ranking' r (G \<setminus> {i}) M' js"
+  with js_decomp have "{?min', j} \<in> ranking' r (G -\<^sub>V {i}) M' js"
     by (auto simp: ranking_append ranking_Cons intro: ranking_mono)
 
   with linorder \<open>set js \<subseteq> R\<close> \<open>matching M'\<close> have "i'' = ?min'"
@@ -981,31 +981,31 @@ proof -
     by (auto intro!: matching_partner_eqI[OF _ i''j] matching_ranking
              dest!: linorder_on_imp_preorder_on remove_vertices_subgraph'
              simp: graph graph_invar_remove_vertices)
-  (*have "Vs (ranking' r G M pre) \<subseteq> Vs (ranking' r (G \<setminus> {i}) M' pre)"
+  (*have "Vs (ranking' r G M pre) \<subseteq> Vs (ranking' r (G -\<^sub>V {i}) M' pre)"
     sorry*)
   have "?ns' \<subseteq> ?ns"
   proof-
-    have "G \<setminus> {i} \<subseteq> G"
+    have "G -\<^sub>V {i} \<subseteq> G"
       by (simp add: remove_vertices_subgraph)
-    moreover have "x \<in> Vs (ranking' r (G \<setminus> {i}) M' pre)" if
-      "{x, j} \<in> G \<setminus> {i}"
+    moreover have "x \<in> Vs (ranking' r (G -\<^sub>V {i}) M' pre)" if
+      "{x, j} \<in> G -\<^sub>V {i}"
       "x \<in> Vs (ranking' r G M pre)" for x
     proof-
       have "x \<in> L"
-        using \<open>G \<setminus> {i} \<subseteq> G\<close> that \<open>j \<in> R\<close> neighbors_right_subset_left
+        using \<open>G -\<^sub>V {i} \<subseteq> G\<close> that \<open>j \<in> R\<close> neighbors_right_subset_left
         by fastforce
       moreover have "x \<noteq> i"
       proof \<^marker>\<open>provenance ai\<close>
         assume "x = i"
-        with \<open>{x, j} \<in> G \<setminus> {i}\<close> have "i \<in> Vs (G \<setminus> {i})"
+        with \<open>{x, j} \<in> G -\<^sub>V {i}\<close> have "i \<in> Vs (G -\<^sub>V {i})"
           by (auto dest: edges_are_Vs)
-        moreover have "i \<notin> Vs (G \<setminus> {i})"
+        moreover have "i \<notin> Vs (G -\<^sub>V {i})"
           by (rule remove_vertices_not_vs) simp
         ultimately show False by blast
       qed
       ultimately show ?thesis
         using \<open>x \<in> Vs (ranking' r G M pre)\<close>
-              \<open>L - {i} - Vs (ranking' r (G \<setminus> {i}) M' pre) \<subseteq> L - Vs (ranking' r G M pre)\<close>
+              \<open>L - {i} - Vs (ranking' r (G -\<^sub>V {i}) M' pre) \<subseteq> L - Vs (ranking' r G M pre)\<close>
         by auto
     qed
     ultimately show ?thesis
@@ -1027,10 +1027,10 @@ lemma online_matched_mono:
   assumes linorder: "linorder_on L r"
   assumes perm: "\<pi> \<in> permutations_of_set R"
   assumes "i \<in> L" "j \<in> R"
-  assumes "j \<in> Vs (ranking r (G \<setminus> {i}) \<pi>)"
+  assumes "j \<in> Vs (ranking r (G -\<^sub>V {i}) \<pi>)"
   shows "j \<in> Vs (ranking r G \<pi>)"
 proof -
-  let ?M' = "ranking r (G \<setminus> {i}) \<pi>"
+  let ?M' = "ranking r (G -\<^sub>V {i}) \<pi>"
 
   have "j \<in> set \<pi>"
     using perm \<open>j \<in> R\<close> by \<^marker>\<open>provenance ai\<close> (auto dest: permutations_of_setD)
@@ -1038,7 +1038,7 @@ proof -
     by \<^marker>\<open>provenance ai\<close> (auto dest: split_list)
 
   let ?ranking_pre = "ranking r G pre"
-  let ?ranking_pre' = "ranking r (G \<setminus> {i}) pre"
+  let ?ranking_pre' = "ranking r (G -\<^sub>V {i}) pre"
 
   from \<pi>_decomp perm linorder \<open>j \<in> R\<close> have j_unmatched_pre: "j \<notin> Vs ?ranking_pre"
     by (intro unmatched_R_in_ranking_if ballI preorder_on_neighborsI)
@@ -1049,7 +1049,7 @@ proof -
        (auto dest: permutations_of_setD remove_vertices_subgraph' linorder_on_imp_preorder_on)
 
   let ?ns = "{i. i \<notin> Vs ?ranking_pre \<and> {i,j} \<in> G}"
-  and ?ns' = "{i'. i' \<notin> Vs ?ranking_pre' \<and> {i',j} \<in> G \<setminus> {i}}"
+  and ?ns' = "{i'. i' \<notin> Vs ?ranking_pre' \<and> {i',j} \<in> G -\<^sub>V {i}}"
 
   from \<open>j \<in> R\<close> have "?ns \<subseteq> L"
     by (intro unmatched_neighbors_L subset_refl)
@@ -1061,7 +1061,7 @@ proof -
   proof (rule ccontr, simp only: not_not)
     assume "?ns' = {}"
 
-    then have step_eq: "step r (G \<setminus> {i}) ?ranking_pre' j = ?ranking_pre'"
+    then have step_eq: "step r (G -\<^sub>V {i}) ?ranking_pre' j = ?ranking_pre'"
       by (simp add: step_def)
 
     from j_unmatched_pre' \<pi>_decomp perm linorder \<open>j \<in> R\<close> have "j \<notin> Vs ?M'"
@@ -1096,13 +1096,13 @@ qed
 
 lemma step_Restr_to_vertices:
   assumes "j \<in> R"
-  shows "step (Restr r (L - X)) (G \<setminus> X) M j = step r (G \<setminus> X) M j"
-proof (cases M j "G \<setminus> X" rule: step_cases')
+  shows "step (Restr r (L - X)) (G -\<^sub>V X) M j = step r (G -\<^sub>V X) M j"
+proof (cases M j "G -\<^sub>V X" rule: step_cases')
   case new_match
-  from bipartite_graph \<open>j \<in> R\<close> have "{i. i \<notin> Vs M \<and> {i, j} \<in> G \<setminus> X} \<subseteq> L - X"
+  from bipartite_graph \<open>j \<in> R\<close> have "{i. i \<notin> Vs M \<and> {i, j} \<in> G -\<^sub>V X} \<subseteq> L - X"
     by (auto dest: remove_vertices_subgraph' bipartite_edgeD edges_are_Vs intro: remove_vertices_not_vs')
 
-  then have "Restr (Restr r (L - X)) {i. i \<notin> Vs M \<and> {i, j} \<in> G \<setminus> X} = Restr r {i. i \<notin> Vs M \<and> {i,j} \<in> G \<setminus> X}"
+  then have "Restr (Restr r (L - X)) {i. i \<notin> Vs M \<and> {i, j} \<in> G -\<^sub>V X} = Restr r {i. i \<notin> Vs M \<and> {i,j} \<in> G -\<^sub>V X}"
     by blast
   with new_match show ?thesis
     by (simp add: step_def min_on_rel_def)
@@ -1110,7 +1110,7 @@ qed (simp_all add: step_def)
 
 lemma ranking_Restr_to_vertices:
   assumes "set js \<subseteq> R"
-  shows "ranking' (Restr r (L - X)) (G \<setminus> X) M js = ranking' r (G \<setminus> X) M js"
+  shows "ranking' (Restr r (L - X)) (G -\<^sub>V X) M js = ranking' r (G -\<^sub>V X) M js"
   using assms
   by (induction js arbitrary: M) (simp_all add: ranking_Cons step_Restr_to_vertices)
 

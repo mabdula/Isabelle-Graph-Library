@@ -232,7 +232,7 @@ lemma\<^marker>\<open>tag important\<close> ranking_matching_unique:
   by (auto intro: ranking_matching_unique'')
 
 lemma remove_edge_ranking_matching:
-  "{u,v} \<in> M \<Longrightarrow> ranking_matching G M \<pi> \<sigma> \<Longrightarrow> ranking_matching (G \<setminus> {u,v}) (M \<setminus> {u,v}) \<pi> \<sigma>"
+  "{u,v} \<in> M \<Longrightarrow> ranking_matching G M \<pi> \<sigma> \<Longrightarrow> ranking_matching (G -\<^sub>V {u,v}) (M -\<^sub>V {u,v}) \<pi> \<sigma>"
   unfolding ranking_matching_def
 proof (intro conjI impI allI, goal_cases)
   case 1
@@ -1512,12 +1512,12 @@ lemma step_u_not_in_graph:
      (auto dest: edges_are_Vs)
 
 lemma online_match'_remove_vertices_graph_remove_vertices_arrival:
-  "online_match' (G \<setminus> X) [u <- \<pi>. u \<notin> X] \<sigma> M = online_match' (G \<setminus> X) \<pi> \<sigma> M"
-  by (induction "G \<setminus> X" \<pi> \<sigma> M rule: online_match'.induct)
+  "online_match' (G -\<^sub>V X) [u <- \<pi>. u \<notin> X] \<sigma> M = online_match' (G -\<^sub>V X) \<pi> \<sigma> M"
+  by (induction "G -\<^sub>V X" \<pi> \<sigma> M rule: online_match'.induct)
      (auto simp: remove_vertices_not_vs step_u_not_in_graph)
 
 lemma online_match_remove_vertices_graph_remove_vertices_arrival:
-  "online_match (G \<setminus> X) [u <- \<pi>. u \<notin> X] \<sigma> = online_match (G \<setminus> X) \<pi> \<sigma>"
+  "online_match (G -\<^sub>V X) [u <- \<pi>. u \<notin> X] \<sigma> = online_match (G -\<^sub>V X) \<pi> \<sigma>"
   using online_match'_remove_vertices_graph_remove_vertices_arrival
   by blast
 
@@ -1580,23 +1580,23 @@ lemma online_match_filter_vertices_in_graph_online_match:
   by (rule online_match'_filter_vertices_in_graph_online_match')
 
 lemma step_remove_vertices_graph_remove_vertices_rank:
-  "step (G \<setminus> X) u [v <- \<sigma>. v \<notin> X] M = step (G \<setminus> X) u \<sigma> M"
-  by (induction "G \<setminus> X" u \<sigma> M rule: step.induct)
+  "step (G -\<^sub>V X) u [v <- \<sigma>. v \<notin> X] M = step (G -\<^sub>V X) u \<sigma> M"
+  by (induction "G -\<^sub>V X" u \<sigma> M rule: step.induct)
      (simp_all add: remove_vertices_graph_def)
 
 lemma online_match'_remove_vertices_graph_remove_vertices_rank:
-  "online_match' (G \<setminus> X) \<pi> [v <- \<sigma>. v \<notin> X] M = online_match' (G \<setminus> X) \<pi> \<sigma> M"
-  by (induction "G \<setminus> X" \<pi> \<sigma> M rule: online_match'.induct)
+  "online_match' (G -\<^sub>V X) \<pi> [v <- \<sigma>. v \<notin> X] M = online_match' (G -\<^sub>V X) \<pi> \<sigma> M"
+  by (induction "G -\<^sub>V X" \<pi> \<sigma> M rule: online_match'.induct)
      (simp_all add: step_remove_vertices_graph_remove_vertices_rank)
 
 lemma online_match_remove_vertices_graph_remove_vertices_rank:
-  "online_match (G \<setminus> X) \<pi> [v <- \<sigma>. v \<notin> X] = online_match (G \<setminus> X) \<pi> \<sigma>"
+  "online_match (G -\<^sub>V X) \<pi> [v <- \<sigma>. v \<notin> X] = online_match (G -\<^sub>V X) \<pi> \<sigma>"
   using online_match'_remove_vertices_graph_remove_vertices_rank
   by blast
 
 lemma step_remove_unmatched_vertex_same:
   assumes "x \<notin> Vs (step G u \<sigma> M)"
-  shows "step (G \<setminus> {x}) u \<sigma> M = step G u \<sigma> M"
+  shows "step (G -\<^sub>V {x}) u \<sigma> M = step G u \<sigma> M"
   using assms
 proof (induction G u \<sigma> M rule: step.induct)
   case (2 G u v vs M)
@@ -1618,7 +1618,7 @@ text \<open>
 \<close>
 lemma online_match_remove_unmatched_vertex_same:
   assumes "x \<notin> Vs (online_match' G \<pi> \<sigma> M)"
-  shows "online_match' G \<pi> \<sigma> M = online_match' (G \<setminus> {x}) \<pi> \<sigma> M"
+  shows "online_match' G \<pi> \<sigma> M = online_match' (G -\<^sub>V {x}) \<pi> \<sigma> M"
   using assms
 proof (induction G \<pi> \<sigma> M rule: online_match'.induct)
   case (2 G u us \<sigma> M)
@@ -1674,7 +1674,7 @@ lemma remove_offline_vertices_before_shifts_to_mono:
   assumes "set \<pi> \<inter> set \<sigma> = {}"
   assumes "X \<subseteq> set \<sigma>"
   assumes "\<forall>x \<in> X. index \<sigma> x < index \<sigma> v"
-  assumes "shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+  assumes "shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
   shows "\<exists>v'. shifts_to G M u v v' \<pi> \<sigma>"
 proof -
   consider (same) "shifts_to G M u v v' \<pi> \<sigma>" | (earlier) "\<not>shifts_to G M u v v' \<pi> \<sigma>" by blast
@@ -1712,7 +1712,7 @@ lemma remove_online_vertices_before_shifts_to_mono:
   assumes "X \<subseteq> set \<pi>"
   assumes "matching M"
   assumes "(\<forall>x \<in> X. ((\<exists>v. {x,v} \<in> M) \<longrightarrow> index \<sigma> (THE v. {x,v} \<in> M) < index \<sigma> v))"
-  assumes "shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+  assumes "shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
   shows "\<exists>v'. shifts_to G M u v v' \<pi> \<sigma>"
 proof -
   {
@@ -1722,7 +1722,7 @@ proof -
     with assms have "u' \<notin> X"
       by (auto simp: shifts_to_def the_match')
 
-    with \<open>{u',v'} \<in> M\<close> assms have "{u',v'} \<in> M \<setminus> X"
+    with \<open>{u',v'} \<in> M\<close> assms have "{u',v'} \<in> M -\<^sub>V X"
       by (auto intro!: in_remove_verticesI dest: shifts_to_only_from_input)
   }
 
@@ -1764,7 +1764,7 @@ lemma no_shifts_to_mono:
   by (auto dest: shifts_to_mono)
                                     
 lemma remove_vertices_no_shifts_to_mono:
-  "xs \<subseteq> xs' \<Longrightarrow> \<nexists>v'. shifts_to (G \<setminus> xs) M u v v' \<pi> \<sigma> \<Longrightarrow> \<nexists>u'. shifts_to (G \<setminus> xs') M u v v' \<pi> \<sigma>"
+  "xs \<subseteq> xs' \<Longrightarrow> \<nexists>v'. shifts_to (G -\<^sub>V xs) M u v v' \<pi> \<sigma> \<Longrightarrow> \<nexists>u'. shifts_to (G -\<^sub>V xs') M u v v' \<pi> \<sigma>"
   by (auto dest: remove_vertices_inv_mono'[of xs xs' G] no_shifts_to_mono)
 
 lemma shifts_to_matched_vertex_later_match:
@@ -1783,8 +1783,8 @@ lemma remove_online_vertices_before_shifts_to_same:
   assumes subset: "xs \<subseteq> xs'"
   assumes disjoint: "set \<sigma> \<inter> set \<pi> = {}"
   assumes before: "\<forall>x \<in> xs' - xs. index \<pi> x < index \<pi> u"
-  assumes shift: "shifts_to (G \<setminus> xs) M u v v' \<pi> \<sigma>"
-  shows "shifts_to (G \<setminus> xs') M u v v' \<pi> \<sigma>"
+  assumes shift: "shifts_to (G -\<^sub>V xs) M u v v' \<pi> \<sigma>"
+  shows "shifts_to (G -\<^sub>V xs') M u v v' \<pi> \<sigma>"
   unfolding shifts_to_def
 proof (intro conjI allI impI, goal_cases)
   case 1
@@ -1797,13 +1797,13 @@ proof (intro conjI allI impI, goal_cases)
 
 
   case 4
-  from assms have "{u,v'} \<in> G \<setminus> xs"
+  from assms have "{u,v'} \<in> G -\<^sub>V xs"
     by (simp add: shifts_to_def)
 
   then have "u \<notin> xs"
     by (auto dest: remove_vertices_not_vs edges_are_Vs)
 
-  with subset_pi disjoint before \<open>v' \<in> set \<sigma>\<close> \<open>{u,v'} \<in> G \<setminus> xs\<close> show ?case
+  with subset_pi disjoint before \<open>v' \<in> set \<sigma>\<close> \<open>{u,v'} \<in> G -\<^sub>V xs\<close> show ?case
     by (auto dest: remove_vertices_subgraph' intro!: in_remove_verticesI)
 next
   case 3
@@ -1827,7 +1827,7 @@ lemma remove_online_vertices_shifts_to_same:
   assumes matching: "matching M"
   assumes before: "(\<forall>x \<in> X. ((\<exists>v. {x,v} \<in> M) \<longrightarrow> index \<sigma> (THE v. {x,v} \<in> M) < index \<sigma> v))"
   assumes shift: "shifts_to G M u v v' \<pi> \<sigma>"
-  shows "shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+  shows "shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
   unfolding shifts_to_def
 proof (intro conjI allI impI, goal_cases)
   case 1
@@ -1872,7 +1872,7 @@ next
     with \<open>{u',v''} \<in> M\<close> before 6 have "u' \<notin> X"
       by auto
 
-    with \<open>{u',v''} \<in> M\<close> subset_pi disjoint 6 have "{u',v''} \<in> M \<setminus> X"
+    with \<open>{u',v''} \<in> M\<close> subset_pi disjoint 6 have "{u',v''} \<in> M -\<^sub>V X"
       by (auto intro!: in_remove_verticesI dest: index_less_in_set)
 
     with u' show ?thesis
@@ -1885,8 +1885,8 @@ lemma remove_offline_vertices_before_shifts_to_same:
   assumes subset: "xs \<subseteq> xs'"
   assumes disjoint: "set \<sigma> \<inter> set \<pi> = {}"
   assumes before: "\<forall>x \<in> xs' - xs. index \<sigma> x < index \<sigma> v"
-  assumes shift: "shifts_to (G \<setminus> xs) M u v v' \<pi> \<sigma>"
-  shows "shifts_to (G \<setminus> xs') M u v v' \<pi> \<sigma>"
+  assumes shift: "shifts_to (G -\<^sub>V xs) M u v v' \<pi> \<sigma>"
+  shows "shifts_to (G -\<^sub>V xs') M u v v' \<pi> \<sigma>"
   unfolding shifts_to_def
 proof (intro conjI allI impI, goal_cases)
   case 1
@@ -1898,13 +1898,13 @@ proof (intro conjI allI impI, goal_cases)
     by (simp add: shifts_to_def)
 
   case 4
-  from shift have "{u,v'} \<in> G \<setminus> xs" and v'_after_v: "index \<sigma> v < index \<sigma> v'"
+  from shift have "{u,v'} \<in> G -\<^sub>V xs" and v'_after_v: "index \<sigma> v < index \<sigma> v'"
     by (auto simp: shifts_to_def)
 
   then have "v' \<notin> xs"
     by (auto dest: remove_vertices_not_vs edges_are_Vs_2)
 
-  with before subset subset_sigma disjoint shift v'_after_v \<open>u \<in> set \<pi>\<close> \<open>{u,v'} \<in> G \<setminus> xs\<close> show ?case
+  with before subset subset_sigma disjoint shift v'_after_v \<open>u \<in> set \<pi>\<close> \<open>{u,v'} \<in> G -\<^sub>V xs\<close> show ?case
     by (auto intro!: in_remove_verticesI dest: remove_vertices_subgraph' order.asym)
 next
   case 3
@@ -1916,7 +1916,7 @@ next
     by (simp add: shifts_to_def)
 next
   case (6 v'')
-  with shift consider "{u,v''} \<notin> G \<setminus> xs" | "\<exists>u'. index \<pi> u' < index \<pi> u \<and> {u',v''} \<in> M"
+  with shift consider "{u,v''} \<notin> G -\<^sub>V xs" | "\<exists>u'. index \<pi> u' < index \<pi> u \<and> {u',v''} \<in> M"
     by (auto simp: shifts_to_def)
 
   then show ?case
@@ -1936,7 +1936,7 @@ lemma remove_offline_vertices_before_shifts_to_same':
   assumes disjoint: "set \<pi> \<inter> set \<sigma> = {}"
   assumes before: "\<forall>x \<in> X. index \<sigma> x < index \<sigma> v"
   assumes shift: "shifts_to G M u v v' \<pi> \<sigma>"
-  shows "shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+  shows "shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
   unfolding shifts_to_def
 proof (intro conjI allI impI, goal_cases)
   case 1
@@ -1976,7 +1976,7 @@ next
     then obtain u' where u': "{u',v''} \<in> M" "index \<pi> u' < index \<pi> u"
       by blast
 
-    with disjoint subset_sigma before 6 have "{u',v''} \<in> M \<setminus> X"
+    with disjoint subset_sigma before 6 have "{u',v''} \<in> M -\<^sub>V X"
       by (auto intro!: in_remove_verticesI dest: index_less_in_set)
 
     with u' show ?thesis
@@ -1996,20 +1996,20 @@ lemma
    remove_online_vertices_zig_zig_eq: 
      "v \<in> set \<sigma> \<Longrightarrow> 
         \<forall>x \<in> X. ((\<exists>v'. {x,v'} \<in> M) \<longrightarrow> index \<sigma> (THE v'. {x,v'} \<in> M) < index \<sigma> v) \<Longrightarrow> 
-                  zig (G \<setminus> X) (M \<setminus> X) v \<pi> \<sigma> = zig G M v \<pi> \<sigma>" and
+                  zig (G -\<^sub>V X) (M -\<^sub>V X) v \<pi> \<sigma> = zig G M v \<pi> \<sigma>" and
    remove_online_vertices_zag_zag_eq:
      "u \<in> set \<pi> \<Longrightarrow>
      ((\<exists>v. {u,v} \<in> M \<Longrightarrow> 
            \<forall>x \<in> X. ((\<exists>v. {x,v} \<in> M) \<longrightarrow> 
                   index \<sigma> (THE v. {x,v} \<in> M) < index \<sigma> (THE v. {u,v} \<in> M)))) \<Longrightarrow>
-         zag (G \<setminus> X) (M \<setminus> X) u \<pi> \<sigma> = zag G M u \<pi> \<sigma>"
+         zag (G -\<^sub>V X) (M -\<^sub>V X) u \<pi> \<sigma> = zag G M u \<pi> \<sigma>"
   using assms
 proof (induction G M v \<pi> \<sigma> and G M u \<pi> \<sigma> rule: zig_zag_induct)
   case (zig_matched G M v \<pi> \<sigma> u)
   then have "u \<in> set \<pi>"
     by (auto dest: bipartite_edgeD)
 
-  from \<open>matching M\<close> have "matching (M \<setminus> X)"
+  from \<open>matching M\<close> have "matching (M -\<^sub>V X)"
     by (auto intro: matching_remove_vertices)
 
   from zig_matched.prems \<open>{u,v} \<in> M\<close> \<open>matching M\<close> have "u \<notin> X"
@@ -2018,14 +2018,14 @@ proof (induction G M v \<pi> \<sigma> and G M u \<pi> \<sigma> rule: zig_zag_ind
   from zig_matched.prems have "v \<notin> X"
     by (auto dest!: bipartite_disjointD)
 
-  with \<open>{u,v} \<in> M\<close> \<open>u \<notin> X\<close> have "{u,v} \<in> M \<setminus> X"
+  with \<open>{u,v} \<in> M\<close> \<open>u \<notin> X\<close> have "{u,v} \<in> M -\<^sub>V X"
     by (auto intro: in_remove_verticesI)
 
-  with zig_matched \<open>matching (M \<setminus> X)\<close> \<open>u \<in> set \<pi>\<close> show ?case
+  with zig_matched \<open>matching (M -\<^sub>V X)\<close> \<open>u \<in> set \<pi>\<close> show ?case
     by (auto simp: zig.simps the_match' the_match)
 next
   case (zig_unmatched G M v \<pi> \<sigma>)
-  then have "matching (M \<setminus> X)" "\<nexists>u. {u,v} \<in> M \<setminus> X"
+  then have "matching (M -\<^sub>V X)" "\<nexists>u. {u,v} \<in> M -\<^sub>V X"
     by (auto dest: matching_remove_vertices remove_vertices_subgraph')
 
   with zig_unmatched show ?case
@@ -2033,7 +2033,7 @@ next
 next
   case (zag G M u \<pi> \<sigma>)
 
-  have uv: "\<And>v. {u,v} \<in> M \<Longrightarrow> {u,v} \<in> M \<setminus> X"
+  have uv: "\<And>v. {u,v} \<in> M \<Longrightarrow> {u,v} \<in> M -\<^sub>V X"
   proof (intro in_remove_verticesI, simp)
     fix v
     assume "{u,v} \<in> M"
@@ -2048,7 +2048,7 @@ next
       by blast
   qed
 
-  from \<open>matching M\<close> have "matching (M \<setminus> X)"
+  from \<open>matching M\<close> have "matching (M -\<^sub>V X)"
     by (auto intro: matching_remove_vertices)
 
   from zag_casesE[of u M G \<pi> \<sigma>]
@@ -2057,7 +2057,7 @@ next
     case has_shifts_to
     then obtain v v' where vv': "{u,v} \<in> M" "shifts_to G M u v v' \<pi> \<sigma>" by blast
 
-    then have "{u,v} \<in> M \<setminus> X"
+    then have "{u,v} \<in> M -\<^sub>V X"
       by (auto intro: uv)
 
     from vv' have v': "v' \<in> set \<sigma>" "index \<sigma> v < index \<sigma> v'"
@@ -2066,26 +2066,26 @@ next
     from zag.prems vv' have "u \<notin> X"
       by (auto simp: the_match)
 
-    from zag.prems vv' \<open>u \<notin> X\<close> have "shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+    from zag.prems vv' \<open>u \<notin> X\<close> have "shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
       by (auto intro!: remove_online_vertices_shifts_to_same dest: bipartite_disjointD simp: the_match')
 
-    with zag vv' v' \<open>matching (M \<setminus> X)\<close> \<open>{u,v} \<in> M \<setminus> X\<close> show ?thesis
+    with zag vv' v' \<open>matching (M -\<^sub>V X)\<close> \<open>{u,v} \<in> M -\<^sub>V X\<close> show ?thesis
       by (auto simp: zag.simps the_match the_match' the_shifts_to)
          (meson order.strict_trans)
   next
     case has_no_shifts_to
     then obtain v where v: "{u,v} \<in> M" "\<nexists>v'. shifts_to G M u v v' \<pi> \<sigma>" by blast
 
-    then have "\<nexists>v'. shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+    then have "\<nexists>v'. shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
       using has_no_shifts_to remove_online_vertices_before_shifts_to_mono[OF bipartite_disjointD[OF \<open>bipartite M (set \<pi>) (set \<sigma>)\<close>]
           \<open>X \<subseteq> set \<pi>\<close> \<open>matching M\<close> zag(4) _] \<open>matching M\<close>
       by (auto simp: the_match') blast
 
-    with v uv[OF v(1)] \<open>matching M\<close> \<open>matching (M \<setminus> X)\<close> show ?thesis
+    with v uv[OF v(1)] \<open>matching M\<close> \<open>matching (M -\<^sub>V X)\<close> show ?thesis
       by (auto simp: zag.simps the_match' the_shifts_to)
   next
     case unmatched
-    with \<open>matching M\<close> \<open>matching (M \<setminus> X)\<close> show ?thesis
+    with \<open>matching M\<close> \<open>matching (M -\<^sub>V X)\<close> show ?thesis
       by (auto simp: zag.simps dest: remove_vertices_subgraph')
   qed
 qed blast+
@@ -2098,13 +2098,13 @@ lemma
   assumes "matching M"
   assumes "bipartite M (set \<pi>) (set \<sigma>)"
   shows
-    remove_offline_vertices_zig_zig_eq: "v \<in> set \<sigma> \<Longrightarrow> (\<forall>x \<in> X. index \<sigma> x < index \<sigma> v) \<Longrightarrow> zig (G \<setminus> X) (M \<setminus> X) v \<pi> \<sigma> = zig G M v \<pi> \<sigma>" and
-    remove_offline_vertices_zag_zag_eq: "u \<in> set \<pi> \<Longrightarrow> (\<exists>v. {u,v} \<in> M \<Longrightarrow> \<forall>x \<in> X. index \<sigma> x < index \<sigma> (THE v. {u,v} \<in> M)) \<Longrightarrow> zag (G \<setminus> X) (M \<setminus> X) u \<pi> \<sigma> = zag G M u \<pi> \<sigma>"
+    remove_offline_vertices_zig_zig_eq: "v \<in> set \<sigma> \<Longrightarrow> (\<forall>x \<in> X. index \<sigma> x < index \<sigma> v) \<Longrightarrow> zig (G -\<^sub>V X) (M -\<^sub>V X) v \<pi> \<sigma> = zig G M v \<pi> \<sigma>" and
+    remove_offline_vertices_zag_zag_eq: "u \<in> set \<pi> \<Longrightarrow> (\<exists>v. {u,v} \<in> M \<Longrightarrow> \<forall>x \<in> X. index \<sigma> x < index \<sigma> (THE v. {u,v} \<in> M)) \<Longrightarrow> zag (G -\<^sub>V X) (M -\<^sub>V X) u \<pi> \<sigma> = zag G M u \<pi> \<sigma>"
   using assms
 proof (induction G M v \<pi> \<sigma> and G M u \<pi> \<sigma> rule: zig_zag_induct)
   case (zig_matched G M v \<pi> \<sigma> u)
 
-  then have "matching (M \<setminus> X)"
+  then have "matching (M -\<^sub>V X)"
     by (simp add: matching_remove_vertices)
 
   from \<open>v \<in> set \<sigma>\<close> \<open>\<forall>x\<in>X. index \<sigma> x < index \<sigma> v\<close> have "v \<notin> X" by blast
@@ -2116,14 +2116,14 @@ proof (induction G M v \<pi> \<sigma> and G M u \<pi> \<sigma> rule: zig_zag_ind
   with \<open>X \<subseteq> set \<sigma>\<close> \<open>bipartite M (set \<pi>) (set \<sigma>)\<close> have "u \<notin> X"
     by (auto dest: bipartite_disjointD)
 
-  with \<open>{u,v} \<in> M\<close> \<open>v \<notin> X\<close> have "{u,v} \<in> M \<setminus> X"
+  with \<open>{u,v} \<in> M\<close> \<open>v \<notin> X\<close> have "{u,v} \<in> M -\<^sub>V X"
     by (auto intro: in_remove_verticesI)
 
-  with zig_matched \<open>matching (M \<setminus> X)\<close> \<open>{u,v} \<in> M \<setminus> X\<close> \<open>u \<in> set \<pi>\<close> show ?case
+  with zig_matched \<open>matching (M -\<^sub>V X)\<close> \<open>{u,v} \<in> M -\<^sub>V X\<close> \<open>u \<in> set \<pi>\<close> show ?case
     by (auto simp: zig.simps simp: the_match' the_match)
 next
   case (zig_unmatched G M v \<pi> \<sigma>)
-    then have "\<nexists>u. {u,v} \<in> M \<setminus> X"
+    then have "\<nexists>u. {u,v} \<in> M -\<^sub>V X"
       using remove_vertices_subgraph by blast
 
     with zig_unmatched \<open>matching M\<close> matching_remove_vertices[OF \<open>matching M\<close>] show ?case
@@ -2134,7 +2134,7 @@ next
   then have "u \<notin> X"
     by (auto dest!: bipartite_disjointD)
 
-  have uv: "\<And>v. {u,v} \<in> M \<Longrightarrow> {u,v} \<in> M \<setminus> X"
+  have uv: "\<And>v. {u,v} \<in> M \<Longrightarrow> {u,v} \<in> M -\<^sub>V X"
   proof (rule in_remove_verticesI, simp)
     fix v
     assume "{u,v} \<in> M"
@@ -2146,7 +2146,7 @@ next
       by blast
   qed
 
-  from \<open>matching M\<close> have "matching (M \<setminus> X)"
+  from \<open>matching M\<close> have "matching (M -\<^sub>V X)"
     by (simp add: matching_remove_vertices)
 
   from zag_casesE[of u M G \<pi> \<sigma>]
@@ -2158,36 +2158,36 @@ next
     then have v': "v' \<in> set \<sigma>" "index \<sigma> v < index \<sigma> v'"
       by (auto simp: shifts_to_def)
 
-    from vv' have "{u,v} \<in> M \<setminus> X"
+    from vv' have "{u,v} \<in> M -\<^sub>V X"
       by (auto intro: uv)
 
-    from zag.prems vv' have "shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+    from zag.prems vv' have "shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
       by (auto intro!: remove_offline_vertices_before_shifts_to_same' dest: bipartite_disjointD simp: the_match')
 
-    with zag vv' v' \<open>matching (M \<setminus> X)\<close> \<open>{u,v} \<in> M \<setminus> X\<close> \<open>v' \<in> set \<sigma>\<close> show ?thesis
+    with zag vv' v' \<open>matching (M -\<^sub>V X)\<close> \<open>{u,v} \<in> M -\<^sub>V X\<close> \<open>v' \<in> set \<sigma>\<close> show ?thesis
       by (auto simp: zag.simps simp: the_match the_match' the_shifts_to)
          (meson order.strict_trans)
   next
     case has_no_shifts_to
     then obtain v where v: "{u,v} \<in> M" "\<nexists>v'. shifts_to G M u v v' \<pi> \<sigma>" by blast
 
-    with zag.prems have "\<nexists>v'. shifts_to (G \<setminus> X) (M \<setminus> X) u v v' \<pi> \<sigma>"
+    with zag.prems have "\<nexists>v'. shifts_to (G -\<^sub>V X) (M -\<^sub>V X) u v v' \<pi> \<sigma>"
       using remove_offline_vertices_before_shifts_to_mono[OF bipartite_disjointD[OF \<open>bipartite M (set \<pi>) (set \<sigma>)\<close>]
           \<open>X \<subseteq> set \<sigma>\<close>]
       by (auto simp: the_match') blast
       
-    with v uv[OF v(1)] \<open>matching M\<close> \<open>matching (M \<setminus> X)\<close> show ?thesis
+    with v uv[OF v(1)] \<open>matching M\<close> \<open>matching (M -\<^sub>V X)\<close> show ?thesis
       by (auto simp: zag.simps the_match')
   next
     case unmatched
-    with \<open>matching M\<close> \<open>matching (M \<setminus> X)\<close> show ?thesis
+    with \<open>matching M\<close> \<open>matching (M -\<^sub>V X)\<close> show ?thesis
       by (auto simp: zag.simps dest: remove_vertices_subgraph')
   qed
 qed blast+
 
 lemma ranking_matching_shifts_to_reduced_edges:
   assumes rm_M: "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>"
   assumes "x \<in> set \<sigma>"
   assumes "{u,x} \<in> M"
   assumes "{u,x'} \<in> M'"
@@ -2199,14 +2199,14 @@ proof -
   have "u \<in> set \<pi>" using \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> rm_M
     by (auto intro: ranking_matching_bipartite_edges')
 
-  have "x \<notin> Vs M'" using \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close>
+  have "x \<notin> Vs M'" using \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close>
     by (auto dest!: Vs_subset simp: remove_vertices_not_vs elim!: ranking_matchingE)
 
   then have "x \<noteq> x'"
     using assms(5) insert_commute by auto
 
-  have rm_M': "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
-    using \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> ranking_matching_commute
+  have rm_M': "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
+    using \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> ranking_matching_commute
     by blast
 
   have "{u,x'} \<in> G"
@@ -2225,7 +2225,7 @@ proof -
       then have "{u',x'} \<in> G"
         by (auto elim: ranking_matchingE)
 
-      with disjoint \<open>x \<noteq> x'\<close> \<open>x \<in> set \<sigma>\<close> \<open>index \<pi> u' < index \<pi> u\<close> have "{u',x'} \<in> G \<setminus> {x}"
+      with disjoint \<open>x \<noteq> x'\<close> \<open>x \<in> set \<sigma>\<close> \<open>index \<pi> u' < index \<pi> u\<close> have "{u',x'} \<in> G -\<^sub>V {x}"
         by (auto intro!: in_remove_verticesI dest: index_less_in_set)
 
       with index_less.prems obtain x'' where earlier_match: "{u',x''} \<in> M'" "index \<sigma> x'' < index \<sigma> x'"
@@ -2280,13 +2280,13 @@ proof -
         and no_earlier_u_for_x'': "\<forall>u'. index \<pi> u' < index \<pi> u \<longrightarrow> {u',x''} \<notin> M"
         by blast
 
-      then have "{u,x''} \<in> G \<setminus> {x}"
+      then have "{u,x''} \<in> G -\<^sub>V {x}"
         by (metis \<open>u \<in> set \<pi>\<close> assms(3) disjoint disjoint_iff_not_equal empty_iff in_remove_verticesI insertE neq_iff)
 
       from \<open>index \<sigma> x < index \<sigma> x''\<close> have "x \<noteq> x''"
         by blast
 
-      with rm_M' \<open>{u,x'} \<in> M'\<close> \<open>{u,x''} \<in> G \<setminus> {x}\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close>
+      with rm_M' \<open>{u,x'} \<in> M'\<close> \<open>{u,x''} \<in> G -\<^sub>V {x}\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close>
       obtain u' where "{u',x''} \<in> M'" "index \<pi> u' < index \<pi> u"
         by (auto elim: ranking_matching_earlier_match_onlineE)
 
@@ -2331,7 +2331,7 @@ proof -
           with \<open>p \<noteq> u\<close> \<open>{u,x} \<in> M\<close> \<open>{p,s} \<in> M\<close> \<open>index \<pi> p < index \<pi> u\<close> rm_M have "s \<noteq> x"
             by (auto dest: ranking_matching_unique_match')
 
-          with index_less \<open>p \<noteq> x\<close> \<open>x \<notin> Vs M'\<close> rm_M have "{p,s} \<in> G \<setminus> {x}"
+          with index_less \<open>p \<noteq> x\<close> \<open>x \<notin> Vs M'\<close> rm_M have "{p,s} \<in> G -\<^sub>V {x}"
             by (auto intro!: in_remove_verticesI elim: ranking_matchingE)
 
           with index_less rm_M' obtain p' where p': "{p',s} \<in> M'" "index \<pi> p' < index \<pi> p"
@@ -2374,7 +2374,7 @@ proof -
             with x3 \<open>{u',x''} \<in> M'\<close> \<open>x \<noteq> x3\<close> \<open>u' \<in> set \<pi>\<close> \<open>index \<pi> u' < index \<pi> u\<close> show ?thesis
             proof (induction x3 \<sigma> arbitrary: u' x'' rule: index_less_induct)
               case (index_less s p)
-              with rm_M \<open>x \<in> set \<sigma>\<close> disjoint have "{p,s} \<in> G \<setminus> {x}"
+              with rm_M \<open>x \<in> set \<sigma>\<close> disjoint have "{p,s} \<in> G -\<^sub>V {x}"
                 by (auto intro: in_remove_verticesI elim: ranking_matchingE)
 
               with index_less rm_M'
@@ -2428,16 +2428,16 @@ qed
 
 lemma ranking_matching_shifts_to_original_edges:
   assumes rm_G: "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>"
   assumes "x \<in> set \<sigma>"
   assumes "{u,x} \<in> M"
   assumes "{u,x'} \<in> M'"
   assumes "{u',x'} \<in> M"
   assumes u_before_u': "index \<pi> u < index \<pi> u'"
-  shows "shifts_to (G \<setminus> {x}) M' x' u u' \<sigma> \<pi>"
+  shows "shifts_to (G -\<^sub>V {x}) M' x' u u' \<sigma> \<pi>"
   using assms
 proof -
-  have rm_G': "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>" using \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close>
+  have rm_G': "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>" using \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close>
     by (auto dest: ranking_matching_commute)
 
   have disjoint: "set \<pi> \<inter> set \<sigma> = {}" using \<open>ranking_matching G M \<pi> \<sigma>\<close>
@@ -2472,7 +2472,7 @@ proof -
   next
     show "index \<pi> u < index \<pi> u'" using assms by blast
   next
-    from \<open>x \<noteq> x'\<close> \<open>x \<noteq> u'\<close> \<open>{u',x'} \<in> G\<close> show "{x',u'} \<in> G \<setminus> {x}" 
+    from \<open>x \<noteq> x'\<close> \<open>x \<noteq> u'\<close> \<open>{u',x'} \<in> G\<close> show "{x',u'} \<in> G -\<^sub>V {x}" 
       by (auto intro!: in_remove_verticesI simp: insert_commute)
   next
     show "\<nexists>x''. index \<sigma> x'' < index \<sigma> x' \<and> {x'',u'} \<in> M'"
@@ -2497,7 +2497,7 @@ proof -
         from rm_G' \<open>{u', x''} \<in> M'\<close> have "x \<noteq> x''"
           by (metis in_mono insertI1 insert_commute ranking_matchingE remove_vertices_not_vs vs_member_intro)
 
-        with \<open>{u'',x''} \<in> M\<close> \<open>u'' \<noteq> x\<close> rm_G have "{u'',x''} \<in> G \<setminus> {x}" 
+        with \<open>{u'',x''} \<in> M\<close> \<open>u'' \<noteq> x\<close> rm_G have "{u'',x''} \<in> G -\<^sub>V {x}" 
           by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
         with index_less u'' rm_G'
@@ -2510,12 +2510,12 @@ proof -
     qed
   next
     show "\<forall>u''. index \<pi> u < index \<pi> u'' \<and> index \<pi> u'' < index \<pi> u' \<longrightarrow> 
-      {x',u''} \<notin> G \<setminus> {x} \<or> (\<exists>x''. index \<sigma> x'' < index \<sigma> x' \<and> {x'',u''} \<in> M')"
+      {x',u''} \<notin> G -\<^sub>V {x} \<or> (\<exists>x''. index \<sigma> x'' < index \<sigma> x' \<and> {x'',u''} \<in> M')"
     proof (rule ccontr, simp)
-      assume "\<exists>u''. index \<pi> u < index \<pi> u'' \<and> index \<pi> u'' < index \<pi> u' \<and> {x', u''} \<in> G \<setminus> {x} \<and> 
+      assume "\<exists>u''. index \<pi> u < index \<pi> u'' \<and> index \<pi> u'' < index \<pi> u' \<and> {x', u''} \<in> G -\<^sub>V {x} \<and> 
         (\<forall>x''. index \<sigma> x'' < index \<sigma> x' \<longrightarrow> {x'', u''} \<notin> M')"
 
-      then obtain u'' where u'': "index \<pi> u < index \<pi> u''" "index \<pi> u'' < index \<pi> u'" "{u'',x'} \<in> G \<setminus> {x}"
+      then obtain u'' where u'': "index \<pi> u < index \<pi> u''" "index \<pi> u'' < index \<pi> u'" "{u'',x'} \<in> G -\<^sub>V {x}"
         and no_x''_before_x'_for_u'': "\<nexists>x''. index \<sigma> x'' < index \<sigma> x' \<and> {u'',x''} \<in> M'"
         by (auto simp: insert_commute)
 
@@ -2536,7 +2536,7 @@ proof -
         case (index_less x'')
         
         from rm_G disjoint \<open>{u'',x''} \<in> M\<close> \<open>x \<noteq> x''\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> \<open>x \<in> set \<sigma>\<close>
-        have "{u'',x''} \<in> G \<setminus> {x}"
+        have "{u'',x''} \<in> G -\<^sub>V {x}"
           by (auto intro!: in_remove_verticesI dest: ranking_matchingE ranking_matching_bipartite_edges' index_less_in_set)
 
         then show ?case
@@ -2570,7 +2570,7 @@ proof -
           next
             case after_x''
 
-            with rm_G' \<open>{u'',x3} \<in> M'\<close> \<open>{u'',x''} \<in> G \<setminus> {x}\<close> obtain u3 where "{u3,x''} \<in> M'" "index \<pi> u3 < index \<pi> u''"
+            with rm_G' \<open>{u'',x3} \<in> M'\<close> \<open>{u'',x''} \<in> G -\<^sub>V {x}\<close> obtain u3 where "{u3,x''} \<in> M'" "index \<pi> u3 < index \<pi> u''"
               by (auto elim: ranking_matching_earlier_match_onlineE)
 
             with rm_G' have "{u3,x''} \<in> G" 
@@ -2596,11 +2596,11 @@ proof -
           with rm_G' have "u'' \<notin> Vs M'"
             by (intro graph_invar_no_edge_no_vertex) (auto dest: ranking_matchingE graph_invar_subgraph)
 
-          with rm_G' \<open>{u'',x''} \<in> G \<setminus> {x}\<close> obtain u3 where "{u3,x''} \<in> M'"
+          with rm_G' \<open>{u'',x''} \<in> G -\<^sub>V {x}\<close> obtain u3 where "{u3,x''} \<in> M'"
             unfolding ranking_matching_def
             by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE rm_G')
 
-          with rm_G' \<open>u'' \<notin> Vs M'\<close> \<open>{u'', x''} \<in> G \<setminus> {x}\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> have "index \<pi> u3 < index \<pi> u''"
+          with rm_G' \<open>u'' \<notin> Vs M'\<close> \<open>{u'', x''} \<in> G -\<^sub>V {x}\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> have "index \<pi> u3 < index \<pi> u''"
             by (smt (verit, best) edges_are_Vs(1) index_eq_index_conv index_less_in_set linorder_neqE_nat ranking_matching_bipartite_edges' ranking_matching_earlier_match_offlineE)
 
           from rm_G' \<open>{u3,x''} \<in> M'\<close> have "{u3,x''} \<in> G" 
@@ -2628,7 +2628,7 @@ qed
 
 lemma shifts_to_implies_reduced_edge:
   assumes rm_G: "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>"
   assumes "x \<in> set \<sigma>"
   assumes "{u,x} \<in> M"
 
@@ -2637,9 +2637,9 @@ lemma shifts_to_implies_reduced_edge:
 proof (rule ccontr)
   assume "{u,x'} \<notin> M'"
 
-  from \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> have rm_G': "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>" by (auto dest: ranking_matching_commute)
+  from \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> have rm_G': "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>" by (auto dest: ranking_matching_commute)
 
-  from x_to_x' rm_G \<open>x \<in> set \<sigma>\<close> have "{u,x'} \<in> G \<setminus> {x}"
+  from x_to_x' rm_G \<open>x \<in> set \<sigma>\<close> have "{u,x'} \<in> G -\<^sub>V {x}"
     by (auto intro!: in_remove_verticesI simp: shifts_to_def dest: ranking_matchingE bipartite_disjointD)
 
   with \<open>{u,x'} \<notin> M'\<close> rm_G' consider (u_matched) "\<exists>x''. {u,x''} \<in> M'" | (u_unmatched) "\<exists>u'. {u',x'} \<in> M'"
@@ -2694,7 +2694,7 @@ proof (rule ccontr)
               with rm_G \<open>{u,x} \<in> M\<close> \<open>{u',x''} \<in> M\<close> \<open>index \<pi> u' < index \<pi> u\<close> have "x \<noteq> x''"
                 by (auto dest: ranking_matching_unique_match')
 
-              with rm_G \<open>{u',x''} \<in> M\<close> \<open>x \<noteq> u'\<close> have "{u',x''} \<in> G \<setminus> {x}"
+              with rm_G \<open>{u',x''} \<in> M\<close> \<open>x \<noteq> u'\<close> have "{u',x''} \<in> G -\<^sub>V {x}"
                 by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
               with rm_G' \<open>{u',x'} \<in> M'\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> obtain u'' where u'': "{u'',x''} \<in> M'" "index \<pi> u'' < index \<pi> u'"
@@ -2748,7 +2748,7 @@ proof (rule ccontr)
               with rm_G \<open>{u,x} \<in> M\<close> \<open>index \<pi> u' < index \<pi> u\<close> \<open>{u',x''} \<in> M\<close> have "x \<noteq> x''"
                 by (auto dest: ranking_matching_unique_match')
 
-              with rm_G \<open>{u',x''} \<in> M\<close> \<open>x \<noteq> u'\<close> have "{u',x''} \<in> G \<setminus> {x}"
+              with rm_G \<open>{u',x''} \<in> M\<close> \<open>x \<noteq> u'\<close> have "{u',x''} \<in> G -\<^sub>V {x}"
                 by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
               with rm_G' \<open>{u',x'} \<in> M'\<close> \<open>index \<sigma> x'' < index \<sigma> x'\<close> obtain u3 where "{u3,x''} \<in> M'" "index \<pi> u3 < index \<pi> u'"
@@ -2766,7 +2766,7 @@ proof (rule ccontr)
     next
       case after_u
 
-      with rm_G' \<open>{u,x'} \<in> G \<setminus> {x}\<close> \<open>{u',x'} \<in> M'\<close> obtain x'' where "{u,x''} \<in> M'" "index \<sigma> x'' < index \<sigma> x'"
+      with rm_G' \<open>{u,x'} \<in> G -\<^sub>V {x}\<close> \<open>{u',x'} \<in> M'\<close> obtain x'' where "{u,x''} \<in> M'" "index \<sigma> x'' < index \<sigma> x'"
         by (auto elim: ranking_matching_earlier_match_offlineE)
 
       with assms rm_G x_to_x' show ?thesis
@@ -2777,19 +2777,19 @@ qed
 
 lemma shifts_to_implies_original_edge:
   assumes rm_G: "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>"
   assumes "x \<in> set \<sigma>"
   assumes "{u,x} \<in> M"
   assumes "{u,x'} \<in> M'"
 
-  assumes u_to_u': "shifts_to (G \<setminus> {x}) M' x' u u' \<sigma> \<pi>"
+  assumes u_to_u': "shifts_to (G -\<^sub>V {x}) M' x' u u' \<sigma> \<pi>"
   shows "{u',x'} \<in> M"
 proof (rule ccontr)
   assume "{u',x'} \<notin> M"
 
-  from \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> have rm_G': "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>" by (auto dest: ranking_matching_commute)
+  from \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> have rm_G': "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>" by (auto dest: ranking_matching_commute)
 
-  from u_to_u' have "{u',x'} \<in> G" "{u',x'} \<in> G \<setminus> {x}"
+  from u_to_u' have "{u',x'} \<in> G" "{u',x'} \<in> G -\<^sub>V {x}"
     unfolding shifts_to_def
     by (auto simp: insert_commute dest: remove_vertices_subgraph')
 
@@ -2809,7 +2809,7 @@ proof (rule ccontr)
     from rm_G \<open>{u,x} \<in> M\<close> \<open>{u',x''} \<in> M\<close> \<open>index \<pi> u < index \<pi> u'\<close> have "x \<noteq> x''"
       by (auto dest: ranking_matching_unique_match')
 
-    with rm_G \<open>{u',x''} \<in> M\<close> \<open>x \<noteq> u'\<close> have "{u',x''} \<in> G \<setminus> {x}"
+    with rm_G \<open>{u',x''} \<in> M\<close> \<open>x \<noteq> u'\<close> have "{u',x''} \<in> G -\<^sub>V {x}"
       by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
     from \<open>{u',x''} \<in> M\<close> rm_G u_to_u' \<open>{u',x'} \<notin> M\<close> consider (before_x') "index \<sigma> x'' < index \<sigma> x'" | (after_x') "index \<sigma> x' < index \<sigma> x''"
@@ -2821,7 +2821,7 @@ proof (rule ccontr)
       have "{u',x''} \<in> M'"
       proof (rule ccontr)
         assume "{u',x''} \<notin> M'"
-        with rm_G' \<open>{u',x''} \<in> G \<setminus> {x}\<close> consider (u'_matched') "\<exists>x3. {u',x3} \<in> M'" | (u'_unmatched') "\<exists>u''. {u'',x''} \<in> M'"
+        with rm_G' \<open>{u',x''} \<in> G -\<^sub>V {x}\<close> consider (u'_matched') "\<exists>x3. {u',x3} \<in> M'" | (u'_unmatched') "\<exists>u''. {u'',x''} \<in> M'"
           by (metis graph_invar_no_edge_no_vertex insert_commute maximal_matching_def ranking_matchingE)
 
         then show False
@@ -2838,7 +2838,7 @@ proof (rule ccontr)
               by (metis (no_types, lifting) insert_commute order.strict_trans shifts_to_def)
           next
             case after_x''
-            with \<open>{u',x3} \<in> M'\<close> \<open>{u',x''} \<in> G \<setminus> {x}\<close> \<open>{u',x''} \<in> M\<close> before_x' show ?thesis
+            with \<open>{u',x3} \<in> M'\<close> \<open>{u',x''} \<in> G -\<^sub>V {x}\<close> \<open>{u',x''} \<in> M\<close> before_x' show ?thesis
             proof (induction u' \<pi> arbitrary: x3 x'' rule: index_less_induct)
               case (index_less u')
               with rm_G' obtain u'' where "{u'',x''} \<in> M'" "index \<pi> u'' < index \<pi> u'"
@@ -2858,7 +2858,7 @@ proof (rule ccontr)
               with rm_G \<open>{u'',x4} \<in> M\<close> \<open>{u,x} \<in> M\<close> have "x \<noteq> x4"
                 by (auto elim!: ranking_matchingE dest: the_match simp: doubleton_in_matching)
 
-              with rm_G \<open>{u'',x4} \<in> M\<close> \<open>x \<noteq> u''\<close> have "{u'',x4} \<in> G \<setminus> {x}"
+              with rm_G \<open>{u'',x4} \<in> M\<close> \<open>x \<noteq> u''\<close> have "{u'',x4} \<in> G -\<^sub>V {x}"
                 by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
               with index_less \<open>index \<pi> u'' < index \<pi> u'\<close> \<open>{u'',x''} \<in> M'\<close> \<open>{u'',x4} \<in> M\<close> \<open>index \<sigma> x4 < index \<sigma> x''\<close>
@@ -2894,7 +2894,7 @@ proof (rule ccontr)
               with rm_G \<open>{u, x} \<in> M\<close> \<open>{u'',x3} \<in> M\<close> have "x \<noteq> x3"
                 by (auto elim!: ranking_matchingE dest: the_match simp: doubleton_in_matching)
 
-              with rm_G \<open>{u'',x3} \<in> M\<close> \<open>x \<noteq> u''\<close> have "{u'',x3} \<in> G \<setminus> {x}"
+              with rm_G \<open>{u'',x3} \<in> M\<close> \<open>x \<noteq> u''\<close> have "{u'',x3} \<in> G -\<^sub>V {x}"
                 by (auto intro: in_remove_verticesI dest: ranking_matchingE)
 
               with rm_G' \<open>{u'',x''} \<in> M'\<close> \<open>index \<sigma> x3 < index \<sigma> x''\<close> obtain u3 where "{u3,x3} \<in> M'" "index \<pi> u3 < index \<pi> u''"
@@ -2906,7 +2906,7 @@ proof (rule ccontr)
             qed
           next
             case after_u'
-            with rm_G' u_to_u' before_x' \<open>{u'', x''} \<in> M'\<close> \<open>{u', x''} \<in> G \<setminus> {x}\<close> show ?thesis
+            with rm_G' u_to_u' before_x' \<open>{u'', x''} \<in> M'\<close> \<open>{u', x''} \<in> G -\<^sub>V {x}\<close> show ?thesis
               by (meson dual_order.strict_trans edge_commute ranking_matching_earlier_match_offlineE shifts_to_def)
           qed
         qed
@@ -2920,7 +2920,7 @@ proof (rule ccontr)
       with rm_G \<open>{u',x''} \<in> M\<close> \<open>{u',x'} \<in> G\<close> obtain u'' where "{u'',x'} \<in> M" "index \<pi> u'' < index \<pi> u'"
         by (auto elim: ranking_matching_earlier_match_onlineE)
 
-      with rm_G \<open>{u', x'} \<in> G \<setminus> {x}\<close> \<open>{u,x} \<in> M\<close> have "u \<noteq> u''"
+      with rm_G \<open>{u', x'} \<in> G -\<^sub>V {x}\<close> \<open>{u,x} \<in> M\<close> have "u \<noteq> u''"
         by (metis edges_are_Vs_2 insertI1 ranking_matchingE remove_vertices_not_vs the_match')
 
       with \<open>index \<pi> u'' < index \<pi> u'\<close> consider (before_u) "index \<pi> u'' < index \<pi> u" | (after_u) "index \<pi> u < index \<pi> u''"
@@ -2948,18 +2948,18 @@ qed
 text \<open>
   A key lemma for employing the induction hypothesis in the eventual proof of Lemma 2. It shows
   the relationship of the two steps in the cascading (\<^term>\<open>zig\<close> and \<^term>\<open>zag\<close>) on a graph
-  \<^term>\<open>G::'a graph\<close> and on \<^term>\<open>G \<setminus> {x}\<close> (the graph where we removed \<^term>\<open>x\<close>).
+  \<^term>\<open>G::'a graph\<close> and on \<^term>\<open>G -\<^sub>V {x}\<close> (the graph where we removed \<^term>\<open>x\<close>).
 \<close>
 lemma\<^marker>\<open>tag important\<close> ranking_matching_zig_zag_eq:
   assumes "{u,x} \<in> M"
   assumes "x \<in> set \<sigma>"
   assumes "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>"
-  shows "zig (G \<setminus> {x}) M' u \<sigma> \<pi> = zag G M u \<pi> \<sigma>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>"
+  shows "zig (G -\<^sub>V {x}) M' u \<sigma> \<pi> = zag G M u \<pi> \<sigma>"
   using assms
 proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
   case (index_gt u)
-  let ?lhs = "zig (G \<setminus> {x}) M' u \<sigma> \<pi>"
+  let ?lhs = "zig (G -\<^sub>V {x}) M' u \<sigma> \<pi>"
   and ?rhs = "zag G M u \<pi> \<sigma>"
 
   have matching_M: "matching M" and matching_M': "matching M'" using index_gt
@@ -2977,7 +2977,7 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
       by (auto intro: the_match)
  
 
-    with \<open>{x',u} \<in> M'\<close> matching_M' have lhs_Cons: "?lhs = u # zag (G \<setminus> {x}) M' x' \<sigma> \<pi>"
+    with \<open>{x',u} \<in> M'\<close> matching_M' have lhs_Cons: "?lhs = u # zag (G -\<^sub>V {x}) M' x' \<sigma> \<pi>"
       by (auto simp: zig.simps)
       
 
@@ -2985,7 +2985,7 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
       by (auto simp: insert_commute intro: the_match)
    
 
-    from \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close>
+    from \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close>
       \<open>{x',u} \<in> M'\<close>
     have x_to_x': "shifts_to G M u x x' \<pi> \<sigma>"
       by (auto intro!: ranking_matching_shifts_to_reduced_edges simp: insert_commute)
@@ -3014,15 +3014,15 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
       from \<open>{u,x} \<in> M\<close> \<open>{u',x'} \<in> M\<close> \<open>matching M\<close> x_to_x' have "index \<pi> u < index \<pi> u'"
         by (auto intro!: shifts_to_matched_vertex_later_match simp: shifts_to_def)
 
-      with \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close>
+      with \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close>
         \<open>{x',u} \<in> M'\<close> \<open>{u',x'} \<in> M\<close>
-      have u_to_u': "shifts_to (G \<setminus> {x}) M' x' u u' \<sigma> \<pi>"
+      have u_to_u': "shifts_to (G -\<^sub>V {x}) M' x' u u' \<sigma> \<pi>"
         by (auto intro!: ranking_matching_shifts_to_original_edges simp: insert_commute)
 
-      then have the_u_to_u': "(THE u'. shifts_to (G \<setminus> {x}) M' x' u u' \<sigma> \<pi>) = u'"
+      then have the_u_to_u': "(THE u'. shifts_to (G -\<^sub>V {x}) M' x' u u' \<sigma> \<pi>) = u'"
         by (simp add: the_shifts_to)
 
-      with u_to_u' \<open>{x',u} \<in> M'\<close> unique_x'_M'_match matching_M' have lhs: "zag (G \<setminus> {x}) M' x' \<sigma> \<pi> = x' # zig (G \<setminus> {x}) M' u' \<sigma> \<pi>"
+      with u_to_u' \<open>{x',u} \<in> M'\<close> unique_x'_M'_match matching_M' have lhs: "zag (G -\<^sub>V {x}) M' x' \<sigma> \<pi> = x' # zig (G -\<^sub>V {x}) M' u' \<sigma> \<pi>"
         by (auto simp: zag.simps)
 
       from u_to_u' have index_gt_prem: "index \<pi> u < index \<pi> u'"
@@ -3030,37 +3030,37 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
         by blast
 
 
-      from \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>{u,x} \<in> M\<close> have ranking_matching_reduced: "ranking_matching (G \<setminus> {u,x}) (M \<setminus> {u,x}) \<pi> \<sigma>"
+      from \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>{u,x} \<in> M\<close> have ranking_matching_reduced: "ranking_matching (G -\<^sub>V {u,x}) (M -\<^sub>V {u,x}) \<pi> \<sigma>"
         by (simp add: remove_edge_ranking_matching)
 
-      from x'u_in_M' \<open>{u,x} \<in> M\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>{u',x'} \<in> M\<close> \<open>matching M\<close> \<open>index \<pi> u < index \<pi> u'\<close> 
-      have "{u', x'} \<in> M \<setminus> {u, x}"
+      from x'u_in_M' \<open>{u,x} \<in> M\<close> \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> \<open>{u',x'} \<in> M\<close> \<open>matching M\<close> \<open>index \<pi> u < index \<pi> u'\<close> 
+      have "{u', x'} \<in> M -\<^sub>V {u, x}"
         by (fastforce simp add: remove_edge_matching doubleton_eq_iff elim: ranking_matchingE dest: graph_invar_edgeD)
 
-      have "G \<setminus> {u,x} \<setminus> {x'} = G \<setminus> {x} \<setminus> {u,x'}"
+      have "G -\<^sub>V {u,x} -\<^sub>V {x'} = G -\<^sub>V {x} -\<^sub>V {u,x'}"
         by (simp add: remove_remove_union insert_commute)
 
-      with \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>{x',u} \<in> M'\<close> have ranking_matching_reduced': "ranking_matching (G \<setminus> {u,x} \<setminus> {x'}) (M' \<setminus> {u,x'}) \<sigma> \<pi>"
+      with \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> \<open>{x',u} \<in> M'\<close> have ranking_matching_reduced': "ranking_matching (G -\<^sub>V {u,x} -\<^sub>V {x'}) (M' -\<^sub>V {u,x'}) \<sigma> \<pi>"
         by (auto dest!: remove_edge_ranking_matching simp: insert_commute)
 
 
-      from \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> have "x \<notin> Vs M'"
+      from \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> have "x \<notin> Vs M'"
         by (auto elim!: ranking_matchingE dest!: Vs_subset dest: subsetD intro: remove_vertices_not_vs')
 
-      then have "M' \<setminus> {x} = M'"
+      then have "M' -\<^sub>V {x} = M'"
         by (subst remove_vertices_only_vs)
            (simp add: remove_vertices_empty)
 
       have "x' \<in> Vs M'"
         by (meson edges_are_Vs(1) x'u_in_M')
 
-      with \<open>x \<notin> Vs M'\<close> have "M' \<setminus> {x,x'} = M' \<setminus> {x'}"
+      with \<open>x \<notin> Vs M'\<close> have "M' -\<^sub>V {x,x'} = M' -\<^sub>V {x'}"
         by (subst remove_vertices_only_vs) simp
 
-      then have "zig (G \<setminus> {u, x} \<setminus> {x'}) (M' \<setminus> {u, x'}) u' \<sigma> \<pi> = zig (G \<setminus> {x} \<setminus> {x'} \<setminus> {u}) (M' \<setminus> {x} \<setminus> {x'} \<setminus> {u}) u' \<sigma> \<pi>"
+      then have "zig (G -\<^sub>V {u, x} -\<^sub>V {x'}) (M' -\<^sub>V {u, x'}) u' \<sigma> \<pi> = zig (G -\<^sub>V {x} -\<^sub>V {x'} -\<^sub>V {u}) (M' -\<^sub>V {x} -\<^sub>V {x'} -\<^sub>V {u}) u' \<sigma> \<pi>"
         by (simp add: insert_commute remove_remove_union)
 
-      also have "\<dots> = zig (G \<setminus> {x} \<setminus> {x'}) (M' \<setminus> {x} \<setminus> {x'}) u' \<sigma> \<pi>"
+      also have "\<dots> = zig (G -\<^sub>V {x} -\<^sub>V {x'}) (M' -\<^sub>V {x} -\<^sub>V {x'}) u' \<sigma> \<pi>"
       proof (rule remove_offline_vertices_zig_zig_eq, goal_cases)
         case 1
         from u_to_u' show ?case
@@ -3071,7 +3071,7 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
           by (auto intro: matching_remove_vertices)
       next
         case 3
-        from \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> show ?case
+        from \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> show ?case
           by (auto dest: ranking_matchingE intro: bipartite_remove_vertices)
       next
         case 4
@@ -3082,13 +3082,13 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
         from \<open>index \<pi> u < index \<pi> u'\<close> show ?case by blast
       qed
 
-      also have "\<dots> = zig (G \<setminus> {x}) (M' \<setminus> {x}) u' \<sigma> \<pi>"
+      also have "\<dots> = zig (G -\<^sub>V {x}) (M' -\<^sub>V {x}) u' \<sigma> \<pi>"
       proof (rule remove_online_vertices_zig_zig_eq, goal_cases)
         case 1
         from \<open>x' \<in> set \<sigma>\<close> show ?case by blast
       next
         case 2
-        from \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> show ?case
+        from \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> show ?case
           by (auto intro: bipartite_remove_vertices dest: ranking_matchingE)
       next
         case 3
@@ -3101,21 +3101,21 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
       next
         case 5
         from matching_M' unique_x'_M'_match \<open>index \<pi> u < index \<pi> u'\<close> show ?case
-          by (simp add: \<open>M' \<setminus> {x} = M'\<close>)
+          by (simp add: \<open>M' -\<^sub>V {x} = M'\<close>)
       qed
 
-      also have "\<dots> = zig (G \<setminus> {x}) M' u' \<sigma> \<pi>"
-        by (simp add: \<open>M' \<setminus> {x} = M'\<close>)
+      also have "\<dots> = zig (G -\<^sub>V {x}) M' u' \<sigma> \<pi>"
+        by (simp add: \<open>M' -\<^sub>V {x} = M'\<close>)
 
-      finally have zig_zig_eq: "zig (G \<setminus> {u, x} \<setminus> {x'}) (M' \<setminus> {u, x'}) u' \<sigma> \<pi> = zig (G \<setminus> {x}) M' u' \<sigma> \<pi>" .
+      finally have zig_zig_eq: "zig (G -\<^sub>V {u, x} -\<^sub>V {x'}) (M' -\<^sub>V {u, x'}) u' \<sigma> \<pi> = zig (G -\<^sub>V {x}) M' u' \<sigma> \<pi>" .
 
       from x_to_x' have "index \<sigma> x < index \<sigma> x'"
         by (simp add: shifts_to_def)
 
-      have "zag (G \<setminus> {u, x}) (M \<setminus> {u, x}) u' \<pi> \<sigma> = zag (G \<setminus> {x} \<setminus> {u}) (M \<setminus> {x} \<setminus> {u}) u' \<pi> \<sigma>"
+      have "zag (G -\<^sub>V {u, x}) (M -\<^sub>V {u, x}) u' \<pi> \<sigma> = zag (G -\<^sub>V {x} -\<^sub>V {u}) (M -\<^sub>V {x} -\<^sub>V {u}) u' \<pi> \<sigma>"
         by (simp add: remove_remove_union)
 
-      also have "\<dots> = zag (G \<setminus> {x}) (M \<setminus> {x}) u' \<pi> \<sigma>"
+      also have "\<dots> = zag (G -\<^sub>V {x}) (M -\<^sub>V {x}) u' \<pi> \<sigma>"
       proof (rule remove_online_vertices_zag_zag_eq, goal_cases)
         case 1
         from u_to_u' show ?case
@@ -3159,10 +3159,10 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
           by (auto simp: the_match')
       qed
 
-      finally have zag_zag_eq: "zag (G \<setminus> {u, x}) (M \<setminus> {u, x}) u' \<pi> \<sigma> = zag G M u' \<pi> \<sigma>" .
+      finally have zag_zag_eq: "zag (G -\<^sub>V {u, x}) (M -\<^sub>V {u, x}) u' \<pi> \<sigma> = zag G M u' \<pi> \<sigma>" .
       
-      with zig_zig_eq zag_zag_eq \<open>M' \<setminus> {x} = M'\<close>
-        index_gt.IH[OF index_gt_prem \<open>{u',x'} \<in> M \<setminus> {u,x}\<close> \<open>x' \<in> set \<sigma>\<close> ranking_matching_reduced ranking_matching_reduced']
+      with zig_zig_eq zag_zag_eq \<open>M' -\<^sub>V {x} = M'\<close>
+        index_gt.IH[OF index_gt_prem \<open>{u',x'} \<in> M -\<^sub>V {u,x}\<close> \<open>x' \<in> set \<sigma>\<close> ranking_matching_reduced ranking_matching_reduced']
       show ?thesis
         unfolding lhs_Cons rhs_Cons lhs rhs
         by auto
@@ -3173,21 +3173,21 @@ proof (induction u \<pi> arbitrary: x G M M' rule: index_gt_induct)
         by (simp add: zig.simps)
 
 
-      with False x_to_x' \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>{u,x} \<in> M\<close> \<open>{x',u} \<in> M'\<close> \<open>x \<in> set \<sigma>\<close>
-      have "\<nexists>u'. shifts_to (G \<setminus> {x}) M' x' u u' \<sigma> \<pi>"
+      with False x_to_x' \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> \<open>{u,x} \<in> M\<close> \<open>{x',u} \<in> M'\<close> \<open>x \<in> set \<sigma>\<close>
+      have "\<nexists>u'. shifts_to (G -\<^sub>V {x}) M' x' u u' \<sigma> \<pi>"
         by (meson shifts_to_implies_original_edge shifts_to_implies_reduced_edge)
 
-      with \<open>{x',u} \<in> M'\<close> unique_x'_M'_match matching_M' have lhs: "zag (G \<setminus> {x}) M' x' \<sigma> \<pi> = [x']"
+      with \<open>{x',u} \<in> M'\<close> unique_x'_M'_match matching_M' have lhs: "zag (G -\<^sub>V {x}) M' x' \<sigma> \<pi> = [x']"
         by (auto simp: zag.simps)
 
       with lhs_Cons rhs_Cons rhs show ?thesis by simp
     qed
   next
     case False
-    with matching_M' have lhs: "zig (G \<setminus> {x}) M' u \<sigma> \<pi> = [u]"
+    with matching_M' have lhs: "zig (G -\<^sub>V {x}) M' u \<sigma> \<pi> = [u]"
       by (simp add: zig.simps)
 
-    with \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> False
+    with \<open>ranking_matching G M \<pi> \<sigma>\<close> \<open>ranking_matching (G -\<^sub>V {x}) M' \<sigma> \<pi>\<close> \<open>x \<in> set \<sigma>\<close> \<open>{u,x} \<in> M\<close> False
     have "\<nexists>x'. shifts_to G M u x x' \<pi> \<sigma>"
       by (metis (full_types) insert_commute shifts_to_implies_reduced_edge)
 
@@ -3206,7 +3206,7 @@ text \<open>
 \<close>
 lemma\<^marker>\<open>tag important\<close> remove_offline_vertex_diff_is_zig:
   assumes "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
   assumes "x \<in> set \<sigma>"
   shows "M \<oplus> M' = set (edges_of_path (zig G M x \<pi> \<sigma>))"
   using assms
@@ -3227,10 +3227,10 @@ proof (induction "card G" arbitrary: G M M' \<pi> \<sigma> x rule: less_induct)
     with \<open>x \<in> set \<sigma>\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> have "u \<in> set \<pi>"
       by (auto dest: ranking_matching_bipartite_edges')
 
-    have "{u,x} \<notin> G \<setminus> {x}"
+    have "{u,x} \<notin> G -\<^sub>V {x}"
       by (auto dest: edges_are_Vs_2 intro: remove_vertices_not_vs')
 
-    from \<open>{u,x} \<in> M\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> have rm_Gxu: "ranking_matching (G \<setminus> {x} \<setminus> {u}) (M \<setminus> {u,x}) \<sigma> \<pi>"
+    from \<open>{u,x} \<in> M\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> have rm_Gxu: "ranking_matching (G -\<^sub>V {x} -\<^sub>V {u}) (M -\<^sub>V {u,x}) \<sigma> \<pi>"
       by (auto simp: remove_remove_union intro: remove_edge_ranking_matching ranking_matching_commute)
 
     interpret graph_abs G
@@ -3238,19 +3238,19 @@ proof (induction "card G" arbitrary: G M M' \<pi> \<sigma> x rule: less_induct)
       using \<open>ranking_matching G M \<pi> \<sigma>\<close> 
       by (auto elim: ranking_matchingE)
 
-    from \<open>{u,x} \<in> M\<close> \<open>{u,x} \<notin> G \<setminus> {x}\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> finite_E have "card (G \<setminus> {x}) < card G"
+    from \<open>{u,x} \<in> M\<close> \<open>{u,x} \<notin> G -\<^sub>V {x}\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> finite_E have "card (G -\<^sub>V {x}) < card G"
       by (auto intro!: psubset_card_mono dest: remove_vertices_subgraph' elim!: ranking_matchingE )
 
 
-    from \<open>{u,x} \<in> M\<close> \<open>{u,x} \<notin> G \<setminus> {x}\<close> \<open>matching M\<close> \<open>ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>\<close> have "M \<oplus> M' = insert {u,x} (M' \<oplus> (M \<setminus> {u,x}))"
+    from \<open>{u,x} \<in> M\<close> \<open>{u,x} \<notin> G -\<^sub>V {x}\<close> \<open>matching M\<close> \<open>ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>\<close> have "M \<oplus> M' = insert {u,x} (M' \<oplus> (M -\<^sub>V {u,x}))"
       by (auto simp: remove_edge_matching symmetric_diff_def dest: ranking_matchingE)
  
-    also have "\<dots> = insert {u,x} (set (edges_of_path (zig (G \<setminus> {x}) M' u \<sigma> \<pi>)))"
-      using less.hyps[OF \<open>card (G \<setminus> {x}) < card G\<close> ranking_matching_commute[OF less.prems(2)] rm_Gxu \<open>u \<in> set \<pi>\<close>]
+    also have "\<dots> = insert {u,x} (set (edges_of_path (zig (G -\<^sub>V {x}) M' u \<sigma> \<pi>)))"
+      using less.hyps[OF \<open>card (G -\<^sub>V {x}) < card G\<close> ranking_matching_commute[OF less.prems(2)] rm_Gxu \<open>u \<in> set \<pi>\<close>]
       by simp
 
     also have "\<dots> = insert {u,x} (set (edges_of_path (zag G M u \<pi> \<sigma>)))"
-      using ranking_matching_zig_zag_eq[OF \<open>{u,x} \<in> M\<close> \<open>x \<in> set \<sigma>\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> ranking_matching_commute[OF\<open>ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>\<close>]]
+      using ranking_matching_zig_zag_eq[OF \<open>{u,x} \<in> M\<close> \<open>x \<in> set \<sigma>\<close> \<open>ranking_matching G M \<pi> \<sigma>\<close> ranking_matching_commute[OF\<open>ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>\<close>]]
       by simp
 
     also from \<open>matching M\<close> have "\<dots> = set (edges_of_path (x # zag G M u \<pi> \<sigma>))"
@@ -3276,7 +3276,7 @@ qed
 
 lemma remove_online_vertex_diff_is_zig:
   assumes "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
   assumes "x \<in> set \<pi>"
   shows "M \<oplus> M' = set (edges_of_path (zig G M x \<sigma> \<pi>))"
   using assms
@@ -3309,7 +3309,7 @@ text \<open>
 \<close>
 lemma\<^marker>\<open>tag important\<close> remove_vertex_diff_is_zig:
   assumes "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
   shows "M \<oplus> M' = set (edges_of_path (remove_vertex_path G M x \<pi> \<sigma>))"
   using assms
 proof -
@@ -3344,7 +3344,7 @@ qed
 
 lemma remove_vertex_diff_is_zigE:
   assumes "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
   obtains "M \<oplus> M' = set (edges_of_path (remove_vertex_path G M x \<pi> \<sigma>))"
   using assms
   by (auto dest: remove_vertex_diff_is_zig)
@@ -3354,7 +3354,7 @@ text \<open>
 \<close>
 lemma remove_vertex_alt_path:
   assumes "ranking_matching G M \<pi> \<sigma>"
-  assumes "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
+  assumes "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
   shows "alt_path M' (remove_vertex_path G M x \<pi> \<sigma>)"
   using assms
   by (auto intro: rev_alt_path_sym_diff_alt_path[OF remove_vertex_diff_is_zig]
@@ -3400,12 +3400,12 @@ lemma remove_vertex_path_butlast_subset_M:
   by (auto intro!: zig_butlast_subset_M)
 
 text \<open>
-  Hence, the matching on \<^term>\<open>G::'a graph\<close> is always at least as big as the one on \<^term>\<open>G \<setminus> {x}\<close>.
+  Hence, the matching on \<^term>\<open>G::'a graph\<close> is always at least as big as the one on \<^term>\<open>G -\<^sub>V {x}\<close>.
   This proof crucially depends on Berge's Lemma, formalized by Abdulaziz~\cite{abdulaziz2019}.
 \<close>
 lemma remove_vertex_matching_card_leq:
   assumes rm_M: "ranking_matching G M \<pi> \<sigma>"
-  assumes rm_M': "ranking_matching (G \<setminus> {x}) M' \<pi> \<sigma>"
+  assumes rm_M': "ranking_matching (G -\<^sub>V {x}) M' \<pi> \<sigma>"
   shows "card M' \<le> card M"
 proof (cases "x \<in> Vs M")
   case True
@@ -3475,7 +3475,7 @@ next
   then show ?case
   proof (cases "\<exists>x. x \<in> Vs G \<and> x \<notin> Vs N")
     case True
-    with 1 obtain M'' where M'': "ranking_matching (G \<setminus> {SOME x. x \<in> Vs G \<and> x \<notin> Vs N}) M'' \<pi> \<sigma>"
+    with 1 obtain M'' where M'': "ranking_matching (G -\<^sub>V {SOME x. x \<in> Vs G \<and> x \<notin> Vs N}) M'' \<pi> \<sigma>"
       by (meson bipartite_remove_vertices ranking_matchingE bipartite_ranking_matchingE)
 
     with 1 True have *: "card M' \<le> card M''"

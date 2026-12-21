@@ -61,10 +61,10 @@ provenance human
   setup \<open>Simplifier.method_setup (Named_Simpsets.named_ss_mod :: Splitter.split_modifiers)\<close>
       
   named_simpset HOL_basic_ss_nomatch = HOL_basic_ss
-  declaration \<open>fn _ => Named_Simpsets.map_ctxt @{named_simpset HOL_basic_ss_nomatch} (fn ctxt => ctxt addsimprocs [@{simproc NO_MATCH}])\<close>
+  declaration \<open>fn _ => Named_Simpsets.map_ctxt @{named_simpset HOL_basic_ss_nomatch} (Simplifier.add_proc @{simproc NO_MATCH})\<close>
   
   named_simpset HOL_ss_nomatch = HOL_ss
-  declaration \<open>fn _ => Named_Simpsets.map_ctxt @{named_simpset HOL_ss_nomatch} (fn ctxt => ctxt addsimprocs [@{simproc NO_MATCH}])\<close>
+  declaration \<open>fn _ => Named_Simpsets.map_ctxt @{named_simpset HOL_ss_nomatch} (Simplifier.add_proc @{simproc NO_MATCH})\<close>
 
   
   subsection \<open>Convenience\<close>

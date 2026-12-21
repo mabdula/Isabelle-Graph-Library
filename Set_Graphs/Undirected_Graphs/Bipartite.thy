@@ -150,7 +150,7 @@ proof -
 qed
 
 lemma bipartite_remove_vertices:
-  "bipartite G U V \<Longrightarrow> bipartite (G \<setminus> X) U V"
+  "bipartite G U V \<Longrightarrow> bipartite (G -\<^sub>V X) U V"
   using remove_vertices_subgraph
   by (auto intro: bipartite_subgraph)
 

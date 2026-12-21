@@ -71,7 +71,7 @@ structure Data = Generic_Data
 (
   type T = simpset Name_Space.table;
   val empty: T = Name_Space.empty_table "named-simpset";
-  val merge : T * T -> T = Name_Space.join_tables (K merge_ss);
+  val merge : T * T -> T = Name_Space.join_tables (K Simplifier.merge_ss);
 );
 
 
@@ -87,12 +87,12 @@ fun put name ctxt = put_simpset (get ctxt name) ctxt
 fun map name f context =
   (content context name; Data.map (Name_Space.map_table_entry name f) context);
 
-fun map_ctxt name f context = map name (simpset_map (Context.proof_of context) f) context
+fun map_ctxt name f context = map name (Simplifier.simpset_map (Context.proof_of context) f) context
 
 
 (* maintain content *)
 
-fun clear name = map_ctxt name clear_simpset;
+fun clear name = map_ctxt name Simplifier.clear_simpset;
 
 fun add_simp name thm = map_ctxt name (Simplifier.add_simp thm)
 fun del_simp name thm = map_ctxt name (Simplifier.del_simp thm)
@@ -100,8 +100,8 @@ fun del_simp name thm = map_ctxt name (Simplifier.del_simp thm)
 fun add_cong name thm = map_ctxt name (Simplifier.add_cong thm)
 fun del_cong name thm = map_ctxt name (Simplifier.del_cong thm)
 
-fun add_procs name procs = map_ctxt name (fn ctxt => ctxt addsimprocs procs)
-fun del_procs name procs = map_ctxt name (fn ctxt => ctxt delsimprocs procs)
+fun add_procs name procs = map_ctxt name (fn ctxt => fold Simplifier.add_proc procs ctxt)
+fun del_procs name procs = map_ctxt name (fn ctxt => fold Simplifier.del_proc procs ctxt)
 
 
 fun add_split name thm = map_ctxt name (Splitter.add_split thm)
@@ -127,7 +127,7 @@ fun check ctxt = let val context = Context.Proof ctxt in Name_Space.check contex
 fun new_entry binding init = let
   fun decl _ context = let
     val sstab = Data.get context
-    val ss = the_default (Raw_Simplifier.clear_simpset (Context.proof_of context) |> simpset_of) init
+    val ss = the_default (Raw_Simplifier.clear_simpset (Context.proof_of context) |> Simplifier.simpset_of) init
     val (_,sstab) = Name_Space.define context true (binding,ss) sstab
   in Data.put sstab context end  
   
@@ -188,10 +188,10 @@ fun conv_mode x =
 
 fun simp_aux ctxt ((f,NONE),thms) = 
   f ((if null thms then I else Raw_Simplifier.clear_simpset)
-        ctxt addsimps thms)    
+        ctxt |> Simplifier.add_simps thms)    
   | simp_aux ctxt ((f,SOME raw_name),thms) = let
       val name = check ctxt raw_name
-      val ctxt = put name ctxt addsimps thms
+      val ctxt = put name ctxt |> Simplifier.add_simps thms
     in
       f ctxt
     end
@@ -232,20 +232,20 @@ val named_ss_mod = Args.$$$ "named_ss" |-- Parse.position Parse.name --| Args.co
 
 (* Convenience *)      
       
-  fun simp_tac ns thms ctxt = Simplifier.simp_tac (put ns ctxt addsimps thms)
-  fun asm_simp_tac ns thms ctxt = Simplifier.asm_simp_tac (put ns ctxt addsimps thms)
-  fun full_simp_tac ns thms ctxt = Simplifier.full_simp_tac (put ns ctxt addsimps thms)
-  fun asm_full_simp_tac ns thms ctxt = Simplifier.asm_full_simp_tac (put ns ctxt addsimps thms)
+  fun simp_tac ns thms ctxt = Simplifier.simp_tac (put ns ctxt |> Simplifier.add_simps thms)
+  fun asm_simp_tac ns thms ctxt = Simplifier.asm_simp_tac (put ns ctxt |> Simplifier.add_simps thms)
+  fun full_simp_tac ns thms ctxt = Simplifier.full_simp_tac (put ns ctxt |> Simplifier.add_simps thms)
+  fun asm_full_simp_tac ns thms ctxt = Simplifier.asm_full_simp_tac (put ns ctxt |> Simplifier.add_simps thms)
   
-  fun simplify ns thms ctxt = Simplifier.simplify (put ns ctxt addsimps thms)
-  fun asm_simplify ns thms ctxt = Simplifier.asm_simplify (put ns ctxt addsimps thms)
-  fun full_simplify ns thms ctxt = Simplifier.full_simplify (put ns ctxt addsimps thms)
-  fun asm_full_simplify ns thms ctxt = Simplifier.asm_full_simplify (put ns ctxt addsimps thms)
+  fun simplify ns thms ctxt = Simplifier.simplify (put ns ctxt |> Simplifier.add_simps thms)
+  fun asm_simplify ns thms ctxt = Simplifier.asm_simplify (put ns ctxt |> Simplifier.add_simps thms)
+  fun full_simplify ns thms ctxt = Simplifier.full_simplify (put ns ctxt |> Simplifier.add_simps thms)
+  fun asm_full_simplify ns thms ctxt = Simplifier.asm_full_simplify (put ns ctxt |> Simplifier.add_simps thms)
 
-  fun rewrite ns thms ctxt = Simplifier.rewrite (put ns ctxt addsimps thms)
-  fun asm_rewrite ns thms ctxt = Simplifier.asm_rewrite (put ns ctxt addsimps thms)
-  fun full_rewrite ns thms ctxt = Simplifier.full_rewrite (put ns ctxt addsimps thms)
-  fun asm_full_rewrite ns thms ctxt = Simplifier.asm_full_rewrite (put ns ctxt addsimps thms)
+  fun rewrite ns thms ctxt = Simplifier.rewrite (put ns ctxt |> Simplifier.add_simps thms)
+  fun asm_rewrite ns thms ctxt = Simplifier.asm_rewrite (put ns ctxt |> Simplifier.add_simps thms)
+  fun full_rewrite ns thms ctxt = Simplifier.full_rewrite (put ns ctxt |> Simplifier.add_simps thms)
+  fun asm_full_rewrite ns thms ctxt = Simplifier.asm_full_rewrite (put ns ctxt |> Simplifier.add_simps thms)
       
                   
 end;

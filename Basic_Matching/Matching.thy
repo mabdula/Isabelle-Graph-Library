@@ -422,13 +422,13 @@ lemma remove_matching_edge_Vs:
     (auto simp add: Vs_def dest: matching_unique_match)
 
 lemma matching_remove_vertices:
-  "matching M \<Longrightarrow> matching (M \<setminus> X)"
+  "matching M \<Longrightarrow> matching (M -\<^sub>V X)"
   using remove_vertices_subgraph
   by (auto intro: matching_subgraph)
 
 lemma remove_edge_matching:
   assumes "matching M" and "{u,v} \<in> M"
-  shows "M \<setminus> {u,v} = M - {{u,v}}"
+  shows "M -\<^sub>V {u,v} = M - {{u,v}}"
   unfolding remove_vertices_graph_def
 proof \<^marker>\<open>provenance ai\<close> (rule set_eqI)
   fix e
@@ -453,7 +453,7 @@ qed
 
 lemma remove_vertex_matching:
   assumes "matching M" and "{u,v} \<in> M"
-  shows "M \<setminus> {u} = M - {{u,v}}"
+  shows "M -\<^sub>V {u} = M - {{u,v}}"
   unfolding remove_vertices_graph_def
 proof \<^marker>\<open>provenance ai\<close> (rule set_eqI)
   fix e
@@ -481,7 +481,7 @@ qed
 
 lemma remove_vertex_matching':
   assumes "matching M" and "{u,v} \<in> M"
-  shows "M \<setminus> {v} = M - {{u,v}}"
+  shows "M -\<^sub>V {v} = M - {{u,v}}"
   unfolding remove_vertices_graph_def
 proof \<^marker>\<open>provenance ai\<close> (intro set_eqI iffI)
   fix e
@@ -521,18 +521,18 @@ next
     using eM vnotine by simp
 qed
 
-lemma remove_edge_matching_vs: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M \<setminus> {u,v}) = Vs M - {u,v}"
+lemma remove_edge_matching_vs: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M -\<^sub>V {u,v}) = Vs M - {u,v}"
 proof \<^marker>\<open>provenance ai\<close> -
   assume matching: "matching M" and edge_in: "{u,v} \<in> M"
-  show "Vs (M \<setminus> {u,v}) = Vs M - {u,v}"
+  show "Vs (M -\<^sub>V {u,v}) = Vs M - {u,v}"
   proof (rule equalityI)
-    show "Vs (M \<setminus> {u,v}) \<subseteq> Vs M - {u,v}"
+    show "Vs (M -\<^sub>V {u,v}) \<subseteq> Vs M - {u,v}"
     proof (rule subsetI)
       fix x
-      assume "x \<in> Vs (M \<setminus> {u,v})"
-      then have "x \<in> \<Union>(M \<setminus> {u,v})" by (simp add: Vs_def)
-      then have "\<exists>e. e \<in> M \<setminus> {u,v} \<and> x \<in> e" by blast
-      then obtain e where e_rem: "e \<in> M \<setminus> {u,v}" and x_in_e: "x \<in> e" by blast
+      assume "x \<in> Vs (M -\<^sub>V {u,v})"
+      then have "x \<in> \<Union>(M -\<^sub>V {u,v})" by (simp add: Vs_def)
+      then have "\<exists>e. e \<in> M -\<^sub>V {u,v} \<and> x \<in> e" by blast
+      then obtain e where e_rem: "e \<in> M -\<^sub>V {u,v}" and x_in_e: "x \<in> e" by blast
       from e_rem have e_mem: "e \<in> M"
         unfolding remove_vertices_graph_def by simp
       have x_in_Vs: "x \<in> Vs M"
@@ -549,7 +549,7 @@ proof \<^marker>\<open>provenance ai\<close> -
       qed
       with x_in_Vs show "x \<in> Vs M - {u,v}" by simp
     qed
-    show "Vs M - {u,v} \<subseteq> Vs (M \<setminus> {u,v})"
+    show "Vs M - {u,v} \<subseteq> Vs (M -\<^sub>V {u,v})"
     proof (rule subsetI)
       fix x
       assume "x \<in> Vs M - {u,v}"
@@ -567,19 +567,19 @@ proof \<^marker>\<open>provenance ai\<close> -
           by (rule matching_unique_match[OF matching z_in_e z_in_uv e_mem edge_in])
         with e_ne show False by simp
       qed
-      have e_rem: "e \<in> M \<setminus> {u,v}"
+      have e_rem: "e \<in> M -\<^sub>V {u,v}"
         unfolding remove_vertices_graph_def
         using e_mem e_disjoint by simp
-      show "x \<in> Vs (M \<setminus> {u,v})"
+      show "x \<in> Vs (M -\<^sub>V {u,v})"
         using e_rem x_in_e by (auto simp: Vs_def)
     qed
   qed
 qed
 
-lemma remove_vertex_matching_vs: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M \<setminus> {u}) = Vs M - {u,v}"
+lemma remove_vertex_matching_vs: "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M -\<^sub>V {u}) = Vs M - {u,v}"
 proof \<^marker>\<open>provenance ai\<close> -
   assume matching: "matching M" and edge_in: "{u,v} \<in> M"
-  have vertex_eq: "M \<setminus> {u} = M - {{u,v}}"
+  have vertex_eq: "M -\<^sub>V {u} = M - {{u,v}}"
     using matching edge_in by (rule remove_vertex_matching)
   have vs_eq: "Vs (M - {{u,v}}) = Vs M - {u,v}"
     using matching edge_in
@@ -588,10 +588,10 @@ proof \<^marker>\<open>provenance ai\<close> -
     by (simp only: vertex_eq vs_eq)
 qed
 
-lemma remove_vertex_matching_vs': "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M \<setminus> {v}) = Vs M - {u,v}"
+lemma remove_vertex_matching_vs': "matching M \<Longrightarrow> {u,v} \<in> M \<Longrightarrow> Vs (M -\<^sub>V {v}) = Vs M - {u,v}"
 proof \<^marker>\<open>provenance ai\<close> -
   assume matching: "matching M" and edge_in: "{u,v} \<in> M"
-  have vertex_eq: "M \<setminus> {v} = M - {{u,v}}"
+  have vertex_eq: "M -\<^sub>V {v} = M - {{u,v}}"
     using matching edge_in by (rule remove_vertex_matching')
   have vs_eq: "Vs (M - {{u,v}}) = Vs M - {u,v}"
     using matching edge_in
@@ -2602,14 +2602,14 @@ lemma maximal_matching_remove_edges:
   assumes "E \<subseteq> M"
   assumes "X = Vs E"
   assumes "maximal_matching G M"
-  shows "maximal_matching (G \<setminus> X) (M \<setminus> X)"
+  shows "maximal_matching (G -\<^sub>V X) (M -\<^sub>V X)"
   unfolding maximal_matching_def
 proof (intro conjI allI impI)
-  show "matching (M \<setminus> X)" using assms
+  show "matching (M -\<^sub>V X)" using assms
     by (auto simp: maximal_matching_def intro: matching_remove_vertices)
 next
   fix u v
-  assume "{u,v} \<in> G \<setminus> X"
+  assume "{u,v} \<in> G -\<^sub>V X"
 
   then have "{u,v} \<in> G" "u \<notin> X" "v \<notin> X"
     using remove_vertices_subgraph'
@@ -2618,13 +2618,13 @@ next
   with \<open>maximal_matching G M\<close> consider "u \<in> Vs M" | "v \<in> Vs M"
     by (auto dest: maximal_matching_edgeD)
 
-  then show "u \<in> Vs (M \<setminus> X) \<or> v \<in> Vs (M \<setminus> X)"
+  then show "u \<in> Vs (M -\<^sub>V X) \<or> v \<in> Vs (M -\<^sub>V X)"
   proof cases
     case 1
     then obtain e where "e \<in> M" "u \<in> e"
       by (auto simp: vs_member)
 
-    with assms \<open>u \<notin> X\<close> have "e \<in> M \<setminus> X"
+    with assms \<open>u \<notin> X\<close> have "e \<in> M -\<^sub>V X"
     proof (intro in_remove_verticesI, goal_cases)
       case 2
       then show ?case
@@ -2654,7 +2654,7 @@ next
     then obtain e where "e \<in> M" "v \<in> e"
       by (auto simp: vs_member)
 
-    with assms \<open>v \<notin> X\<close> have "e \<in> M \<setminus> X"
+    with assms \<open>v \<notin> X\<close> have "e \<in> M -\<^sub>V X"
     proof (intro in_remove_verticesI, goal_cases)
       case 2
       then show ?case
@@ -2685,14 +2685,14 @@ qed
 lemma max_card_matching_remove_vertices:
   assumes "max_card_matching G M"
   assumes "X \<subseteq> Vs G - Vs M"
-  shows "max_card_matching (G \<setminus> X) M"
+  shows "max_card_matching (G -\<^sub>V X) M"
 proof (rule ccontr)
-  assume contr: "\<not>max_card_matching (G \<setminus> X) M"
+  assume contr: "\<not>max_card_matching (G -\<^sub>V X) M"
 
-  from assms have "M \<subseteq> G \<setminus> X"
+  from assms have "M \<subseteq> G -\<^sub>V X"
     by (auto dest: max_card_matchingD intro: in_remove_verticesI)
 
-  with assms contr obtain M' where M': "M' \<subseteq> G \<setminus> X" "matching M'" "card M' > card M"
+  with assms contr obtain M' where M': "M' \<subseteq> G -\<^sub>V X" "matching M'" "card M' > card M"
     by (auto simp: max_card_matching_def)
 
   then have "M' \<subseteq> G"
@@ -2719,7 +2719,7 @@ text \<open>
 function make_perfect_matching :: "'a graph \<Rightarrow> 'a graph \<Rightarrow> 'a graph" where
   "make_perfect_matching G M = (
     if (\<exists>x. x \<in> Vs G \<and> x \<notin> Vs M)
-    then make_perfect_matching (G \<setminus> {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}) M
+    then make_perfect_matching (G -\<^sub>V {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}) M
     else G
   )
   " if "finite G"
@@ -2749,11 +2749,11 @@ next
   proof (cases "\<exists>x. x \<in> Vs G \<and> x \<notin> Vs M")
     case True
 
-    interpret graph_abs2: graph_abs "G \<setminus> {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}"
+    interpret graph_abs2: graph_abs "G -\<^sub>V {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}"
       apply unfold_locales 
       by (simp add: graph_abs1.graph  graph_invar_remove_vertices)
 
-    from True \<open>M \<subseteq> G\<close> have "M \<subseteq> G \<setminus> {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}"
+    from True \<open>M \<subseteq> G\<close> have "M \<subseteq> G -\<^sub>V {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}"
       by (intro subgraph_remove_some_ex)
 
 

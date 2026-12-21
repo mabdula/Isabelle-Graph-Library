@@ -601,7 +601,7 @@ lemma edmonds_gallai_on_matching_props:
     "A = Neighbourhood G (\<Union> \<D>)" (is ?neighbourhood_thesis)
     "\<And> X x. \<lbrakk>X \<in> \<D>; x \<in> X\<rbrakk> \<Longrightarrow> \<exists> M. graph_matching (G \<lbrakk>X\<rbrakk>) M \<and> Vs M = X - {x}"
     "\<And> X. X \<in> \<D> \<Longrightarrow> \<exists> x. x \<in> X \<and> Vs (M\<lbrakk>X\<rbrakk>) = X - {x}"
-    "perfect_matching (G \<setminus> (\<Union> \<D> \<union> A)) (M \<setminus> (\<Union> \<D> \<union> A))" (is ?thesis_perfect)
+    "perfect_matching (G -\<^sub>V (\<Union> \<D> \<union> A)) (M -\<^sub>V (\<Union> \<D> \<union> A))" (is ?thesis_perfect)
     "\<And> X. \<lbrakk>X \<subseteq> A; X \<noteq> {}\<rbrakk> \<Longrightarrow> card X \<le> card {D | D . D \<in> \<D> \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D}"
     "\<And> X. \<lbrakk>X \<subseteq> A; X \<noteq> {}; card X = card {D |D. D \<in> \<D> \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D}\<rbrakk> 
           \<Longrightarrow> X \<union>  \<Union> {D |D. D \<in> \<D> \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D} \<subseteq> Vs M"
@@ -636,7 +636,7 @@ proof-
   have unconnected_sides: "Vs G - A - \<Union> \<D> \<leftarrow>|\<rightarrow>\<^bsub>G\<^esub> \<Union> \<D>" 
     by(auto elim!: not_in_NeighbourhoodE 
         simp add: first_theses(1) connected_set_of_vertices_def doubleton_eq_iff  insert_commute)
-  hence unconnected_sides_A_removed: "Vs G - A - \<Union> \<D> \<leftarrow>|\<rightarrow>\<^bsub>G \<setminus> A\<^esub> \<Union> \<D>" 
+  hence unconnected_sides_A_removed: "Vs G - A - \<Union> \<D> \<leftarrow>|\<rightarrow>\<^bsub>G -\<^sub>V A\<^esub> \<Union> \<D>" 
     using  un_connected_sets_of_certices_anti_mono[OF _ remove_vertices_subgraph] by force
   have unconnected_D: "D \<in> \<D> \<Longrightarrow> Vs G - A - D \<leftarrow>|\<rightarrow>\<^bsub>G\<^esub> D" for D
   proof(rule ccontr, goal_cases)
@@ -651,52 +651,52 @@ proof-
       using "1"(1) edmonds_gallaiD(5) uv(1,3,4)
       by(auto simp add:  connected_set_of_vertices_def)
   qed
-  hence unconnected_D_A_removed: "D \<in> \<D> \<Longrightarrow> Vs G - A - D \<leftarrow>|\<rightarrow>\<^bsub>G \<setminus> A\<^esub> D" for D
+  hence unconnected_D_A_removed: "D \<in> \<D> \<Longrightarrow> Vs G - A - D \<leftarrow>|\<rightarrow>\<^bsub>G -\<^sub>V A\<^esub> D" for D
     using  un_connected_sets_of_certices_anti_mono[OF _ remove_vertices_subgraph] by force
-  have Vs1: "Vs (G \<setminus> A) \<subseteq> Vs G - A \<union> (Vs G - A - \<Union> \<D>)" 
+  have Vs1: "Vs (G -\<^sub>V A) \<subseteq> Vs G - A \<union> (Vs G - A - \<Union> \<D>)" 
     using remove_vertices_not_vs[of _ A G] remove_vertices_subgraph_Vs[of _ G A]
     by auto
-  have Vs2:"Vs (G \<setminus> A) \<subseteq> Vs G - A - \<Union> \<D> \<union> \<Union> \<D>"
+  have Vs2:"Vs (G -\<^sub>V A) \<subseteq> Vs G - A - \<Union> \<D> \<union> \<Union> \<D>"
     using Vs1 by auto
-  have Vs3: "Vs(G \<setminus> A) \<subseteq> Vs G  -A"
+  have Vs3: "Vs(G -\<^sub>V A) \<subseteq> Vs G  -A"
     using Vs1 by auto
-  have D_delta_A_removed_empty: "D \<in> \<D> \<Longrightarrow> Delta (G \<setminus> A) D = {}" for D 
+  have D_delta_A_removed_empty: "D \<in> \<D> \<Longrightarrow> Delta (G -\<^sub>V A) D = {}" for D 
   proof(rule ccontr, goal_cases)
     case 1
-    then obtain u v where "{u, v} \<in> G \<setminus> A" "u \<in> D" "v \<notin> D"
+    then obtain u v where "{u, v} \<in> G -\<^sub>V A" "u \<in> D" "v \<notin> D"
       by (auto elim!: in_DeltaE)
     thus ?case 
       using Vs3 doubleton_eq_iff[of u v v u]  unconnected_D_A_removed[OF 1(1)]
-        connected_set_of_vertices_def[of "Vs G - A - D" "G \<setminus> A" D]
-        edges_are_Vs_2[of u v "G \<setminus> A"]
+        connected_set_of_vertices_def[of "Vs G - A - D" "G -\<^sub>V A" D]
+        edges_are_Vs_2[of u v "G -\<^sub>V A"]
       by auto
   qed
   have a_comp_in_remainings_or_in_some_D:
-    "X \<in> comps (Vs G - A) (G \<setminus> A) \<Longrightarrow> X \<subseteq> Vs G - A - \<Union> \<D> \<or> (\<exists> X'. X' \<in> \<D> \<and> X \<subseteq> X')" for X
+    "X \<in> comps (Vs G - A) (G -\<^sub>V A) \<Longrightarrow> X \<subseteq> Vs G - A - \<Union> \<D> \<or> (\<exists> X'. X' \<in> \<D> \<and> X \<subseteq> X')" for X
   proof(cases "X \<subseteq> Vs G - A - \<Union> \<D>", goal_cases)
     case 2
     then obtain x where x: "x \<in> X" "x \<notin>  Vs G - A - \<Union> \<D>"
       by auto
-    obtain x' where x': "x' \<in> Vs G - A" "X = connected_component (G \<setminus> A) x'"
+    obtain x' where x': "x' \<in> Vs G - A" "X = connected_component (G -\<^sub>V A) x'"
       using 2 by(auto simp add: comps_def)
     have X_in_G: "X \<subseteq> Vs G" 
-      using x'(1,2)remove_vertices_subgraph_Vs[of _ G A] in_connected_component_in_edges[of _ "G \<setminus> A" x']
+      using x'(1,2)remove_vertices_subgraph_Vs[of _ G A] in_connected_component_in_edges[of _ "G -\<^sub>V A" x']
       by fastforce
     then obtain D where D: "D \<in> \<D>" "x \<in> D" 
       using x(1,2) x'(1,2) remove_vertices_not_vs[of x A G] DiffI[of x "Vs G" A]
-        in_connected_component_in_edges[of x "G \<setminus> A" x']
+        in_connected_component_in_edges[of x "G -\<^sub>V A" x']
       by auto
     have X_in_D: "X \<subseteq> \<Union> \<D>"
     proof(rule ccontr, goal_cases)
       case 1
       then obtain y where "y \<in> X" "y \<in> Vs G - A - \<Union> \<D>"
         using 2(1) remove_vertices_not_vs[of _ A G] remove_vertices_subgraph_Vs[of _ G A]
-          in_connected_component_in_edges[of _ "G \<setminus> A"] 
+          in_connected_component_in_edges[of _ "G -\<^sub>V A"] 
         by(fastforce simp add: comps_def)
       then show ?case 
         using x'(2)  D(1,2) x(1) Vs2 unconnected_sides_A_removed
         by(intro two_unconnected_sets_connected_component_not_inter_both[
-              of "G \<setminus> A" x' "Vs G - A - \<Union> \<D>" "\<Union> \<D>"])
+              of "G -\<^sub>V A" x' "Vs G - A - \<Union> \<D>" "\<Union> \<D>"])
           auto
     qed
     then obtain D x'' where D: "D \<in> \<D>" "X \<inter> D \<noteq> {}" "x'' \<in> X" "x'' \<in> D"
@@ -709,18 +709,18 @@ proof-
         using X_in_D by force
       show ?case
       proof(rule two_unconnected_sets_connected_component_not_inter_both[of 
-            "G \<setminus> A" x' D "Vs (G \<setminus> A) - D"], goal_cases)
+            "G -\<^sub>V A" x' D "Vs (G -\<^sub>V A) - D"], goal_cases)
         case 1
         then show ?case 
           using calculation(2) x'(2) by auto
       next
         case 2
-        have hlp:"x'' \<in> connected_component (G \<setminus> A) x'" 
+        have hlp:"x'' \<in> connected_component (G -\<^sub>V A) x'" 
           using D(3) x'(2) by auto
         show ?case 
           using  "1" 1 calculation(3,4) x'(2)
           by(cases rule: in_connected_componentE[OF hlp] )
-            (auto dest: in_connected_component_in_edges[of _ "G \<setminus> A"])
+            (auto dest: in_connected_component_in_edges[of _ "G -\<^sub>V A"])
       next
         case 3
         then show ?case 
@@ -731,7 +731,7 @@ proof-
           by simp
       next
         case 5
-        hence "D \<leftarrow>|\<rightarrow>\<^bsub>G \<setminus> A\<^esub> Vs G - A - D"
+        hence "D \<leftarrow>|\<rightarrow>\<^bsub>G -\<^sub>V A\<^esub> Vs G - A - D"
           using unconnected_D_A_removed[of D] calculation(1) 
           by(auto simp add: connected_sym)
         then show ?case 
@@ -746,14 +746,14 @@ proof-
     using assms(1,2) max_card_matchingDs(1) by fastforce
 
   have x_in_G_without_a_without_D_in_M_Vs: 
-    "x \<in> Vs G - A- \<Union> \<D> \<Longrightarrow> x \<in> Vs (M \<setminus> \<Union> \<D> \<union> A)" for x
+    "x \<in> Vs G - A- \<Union> \<D> \<Longrightarrow> x \<in> Vs (M -\<^sub>V \<Union> \<D> \<union> A)" for x
   proof(goal_cases)
     case 1
     note one = this
     then obtain e' where e': "e' \<in> M" "x \<in> e'" "x \<notin> A" "x \<notin> \<Union> \<D>"
       using edmonds_gallaiD(11) subsetD[of "Vs G - \<Union> \<D>" "Vs M" x]
       by (auto simp add: vs_member)
-    moreover have "e' \<in> M \<setminus> \<Union> \<D> \<union> A"
+    moreover have "e' \<in> M -\<^sub>V \<Union> \<D> \<union> A"
     proof(rule in_remove_verticesI[OF e'(1)], rule ccontr, goal_cases)
       case 1
       obtain y where "e' = {x, y}" "x \<noteq> y" 
@@ -771,7 +771,7 @@ proof-
       by auto
   qed
 
-  have Vs_G_without_D_A_is_Vs_M:  "Vs (G \<setminus> \<Union> \<D> \<union> A) = Vs (M \<setminus> \<Union> \<D> \<union> A)"
+  have Vs_G_without_D_A_is_Vs_M:  "Vs (G -\<^sub>V \<Union> \<D> \<union> A) = Vs (M -\<^sub>V \<Union> \<D> \<union> A)"
   proof(rule, all \<open>rule, elim vs_member_elim in_remove_vertices_graphE\<close>, goal_cases)
     case (1 x e)
     note one = this
@@ -785,7 +785,7 @@ proof-
       by(auto intro: in_remove_vertices_vsI dest!: max_card_matchingD)
   qed
 
-  show perfect_on_remainder: "perfect_matching (G \<setminus> (\<Union> \<D> \<union> A)) (M \<setminus> (\<Union> \<D> \<union> A))"
+  show perfect_on_remainder: "perfect_matching (G -\<^sub>V (\<Union> \<D> \<union> A)) (M -\<^sub>V (\<Union> \<D> \<union> A))"
   proof(rule perfect_matchingI, goal_cases)
     case 1
     then show ?case 
@@ -803,22 +803,22 @@ proof-
   qed
 
   have x_in_G_without_a_without_D_in_G_Vs: 
-    "x \<in> Vs G - A- \<Union> \<D> \<Longrightarrow> x \<in> Vs (G \<setminus> \<Union> \<D> \<union> A)" for x
+    "x \<in> Vs G - A- \<Union> \<D> \<Longrightarrow> x \<in> Vs (G -\<^sub>V \<Union> \<D> \<union> A)" for x
     using Vs_G_without_D_A_is_Vs_M x_in_G_without_a_without_D_in_M_Vs by presburger
 
   have other_component_is_even:
-    "connected_component (G \<setminus> A) x \<subseteq> Vs G - A- \<Union> \<D>
-          \<Longrightarrow> even (card ( connected_component (G \<setminus> A) x))"
+    "connected_component (G -\<^sub>V A) x \<subseteq> Vs G - A- \<Union> \<D>
+          \<Longrightarrow> even (card ( connected_component (G -\<^sub>V A) x))"
     for x
   proof(goal_cases)
     case 1
-    have same_comp:"connected_component (G \<setminus> A) x = connected_component (G \<setminus>  \<Union> \<D> \<union> A) x"
+    have same_comp:"connected_component (G -\<^sub>V A) x = connected_component (G -\<^sub>V  \<Union> \<D> \<union> A) x"
       using 1
-      by(subst connected_component_same_if_indep_of_removeds[of "G \<setminus> A" x "\<Union> \<D>", symmetric])
+      by(subst connected_component_same_if_indep_of_removeds[of "G -\<^sub>V A" x "\<Union> \<D>", symmetric])
         (auto simp add: remove_remove_union sup_commute)
     show ?case 
       unfolding same_comp
-      using perfect_on_remainder 1 in_own_connected_component[of x "G \<setminus> A"]
+      using perfect_on_remainder 1 in_own_connected_component[of x "G -\<^sub>V A"]
       by(intro perfect_matching_component_even)
         (auto intro!: x_in_G_without_a_without_D_in_G_Vs 
           simp add: assms(1) graph_invar_remove_vertices)
@@ -832,11 +832,11 @@ proof-
     unfolding odd_comps_in_diff_def
   proof(rule, all \<open>rule\<close>, goal_cases)
     case (1 X)
-    then obtain x where x: "x \<in> Vs G - A" "X = connected_component (G \<setminus> A) x" "odd (card X)"
-      using  graph_diff_subset[of G A] Vs_subset[of "G \<setminus> A" G] remove_vertices_not_vs[of _ A G]
-        connected_components_notE_singletons[of _ "G \<setminus> A"]
+    then obtain x where x: "x \<in> Vs G - A" "X = connected_component (G -\<^sub>V A) x" "odd (card X)"
+      using  graph_diff_subset[of G A] Vs_subset[of "G -\<^sub>V A" G] remove_vertices_not_vs[of _ A G]
+        connected_components_notE_singletons[of _ "G -\<^sub>V A"]
       by (fastforce simp add: odd_components_def singl_in_diff_def odd_component_def) 
-    obtain D where D: "D \<in> \<D>" "connected_component (G \<setminus> A) x \<subseteq> D"
+    obtain D where D: "D \<in> \<D>" "connected_component (G -\<^sub>V A) x \<subseteq> D"
       using a_comp_in_remainings_or_in_some_D[of X] other_component_is_even[of x] x(2) x
       by(auto simp add: comps_def)
     moreover have "X = D"
@@ -861,8 +861,8 @@ proof-
     case (2 X)
     then obtain x where x: "x \<in> X"
       using local.edmonds_gallaiD(3) by auto
-    have "connected_component (G \<setminus> A) x = X \<and> odd (card X)"
-    proof(rule factor_critical_is_component_and_odd[of X "G \<setminus> A" x], goal_cases)
+    have "connected_component (G -\<^sub>V A) x = X \<and> odd (card X)"
+    proof(rule factor_critical_is_component_and_odd[of X "G -\<^sub>V A" x], goal_cases)
       case 1
       then show ?case
         using X_in_D_inter_A_empty x first_theses(2) 2
@@ -876,9 +876,9 @@ proof-
       then show ?case 
         using D_delta_A_removed_empty 2 by auto
     qed (simp add: assms(1) graph_invar_remove_vertices)
-    moreover have "x \<in> Vs (G \<setminus> A) \<or> (x \<in> Vs G \<and> x \<notin> A \<and> x \<notin> Vs (G \<setminus> A))"
+    moreover have "x \<in> Vs (G -\<^sub>V A) \<or> (x \<in> Vs G \<and> x \<notin> A \<and> x \<notin> Vs (G -\<^sub>V A))"
       using "2" local.edmonds_gallaiD(2) x X_in_D_inter_A_empty by auto
-    moreover have "\<lbrakk>x \<in> Vs G; x \<notin> A; x \<notin> Vs (G \<setminus> A)\<rbrakk> \<Longrightarrow> X = {x}"
+    moreover have "\<lbrakk>x \<in> Vs G; x \<notin> A; x \<notin> Vs (G -\<^sub>V A)\<rbrakk> \<Longrightarrow> X = {x}"
       using calculation(1) by(auto intro!: connected_components_notE_singletons)
     ultimately show ?case
       by(auto simp add: odd_components_def odd_component_def singl_in_diff_def)
@@ -1433,7 +1433,7 @@ theorem edmonds_gallai_decomposition_all:
   shows 
     "\<lbrakk>X \<in> \<oo>\<cc> G (\<A> G); x \<in> X\<rbrakk> \<Longrightarrow> \<exists>M. graph_matching ( G \<lbrakk>X\<rbrakk>) M \<and> Vs M = X - {x}"
     "X \<in> \<oo>\<cc> G (\<A> G) \<Longrightarrow> \<exists>x. x \<in> X \<and> Vs ( M \<lbrakk>X\<rbrakk>) = X - {x}"
-    "perfect_matching (G \<setminus> \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) (M \<setminus> \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G)"
+    "perfect_matching (G -\<^sub>V \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) (M -\<^sub>V \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G)"
     "\<lbrakk>X \<subseteq> \<A> G; X \<noteq> {}\<rbrakk> \<Longrightarrow> card X < card {D |D. D \<in> \<oo>\<cc> G (\<A> G) \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D}"
     "\<exists>m. inj_on m (\<A> G) \<and> m ` \<A> G \<subseteq> \<Union> (\<oo>\<cc> G (\<A> G)) \<and>
         (\<forall>x\<in>\<A> G. {x, m x} \<in> M) \<and>
@@ -1472,7 +1472,7 @@ proof-
 
   show   "\<lbrakk>X \<in> \<oo>\<cc> G (\<A> G); x \<in> X\<rbrakk> \<Longrightarrow> \<exists>M. graph_matching ( G \<lbrakk>X\<rbrakk>) M \<and> Vs M = X - {x}"
     "X \<in> \<oo>\<cc> G (\<A> G) \<Longrightarrow> \<exists>x. x \<in> X \<and> Vs ( M \<lbrakk>X\<rbrakk>) = X - {x}"
-    "perfect_matching (G \<setminus> \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) (M \<setminus> \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G)"
+    "perfect_matching (G -\<^sub>V \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) (M -\<^sub>V \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G)"
     "\<lbrakk>X \<subseteq> \<A> G; X \<noteq> {}\<rbrakk> \<Longrightarrow> card X < card {D |D. D \<in> \<oo>\<cc> G (\<A> G) \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D}"
     "\<exists>m. inj_on m (\<A> G) \<and> m ` \<A> G \<subseteq> \<Union> (\<oo>\<cc> G (\<A> G)) \<and>
         (\<forall>x\<in>\<A> G. {x, m x} \<in> M) \<and>
@@ -1497,7 +1497,7 @@ theorem edmonds_gallai_decomposition_general:
   assumes "graph_invar G"
   shows 
     "\<lbrakk>X \<in> \<oo>\<cc> G (\<A> G); x \<in> X\<rbrakk> \<Longrightarrow> \<exists>M. graph_matching ( G \<lbrakk>X\<rbrakk>) M \<and> Vs M = X - {x}"
-    "\<exists> M. perfect_matching (G \<setminus> \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) M"
+    "\<exists> M. perfect_matching (G -\<^sub>V \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) M"
     "\<lbrakk>X \<subseteq> \<A> G; X \<noteq> {}\<rbrakk> \<Longrightarrow> card X < card {D |D. D \<in> \<oo>\<cc> G (\<A> G) \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D}"
     "2 * \<nu> G + (int (card (\<oo>\<cc> G (\<A> G))) - int (card (\<A> G))) = card (Vs G)"
     "\<Union> (\<oo>\<cc> G (\<A> G)) = \<I> G"
@@ -1509,7 +1509,7 @@ proof-
   obtain M where M: "max_card_matching G M"
     using assms finite_Vs_then_finite max_card_matching_exists by auto
   show"\<lbrakk>X \<in> \<oo>\<cc> G (\<A> G); x \<in> X\<rbrakk> \<Longrightarrow> \<exists>M. graph_matching ( G \<lbrakk>X\<rbrakk>) M \<and> Vs M = X - {x}"
-    "\<exists> M. perfect_matching (G \<setminus> \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) M"
+    "\<exists> M. perfect_matching (G -\<^sub>V \<Union> (\<oo>\<cc> G (\<A> G)) \<union> \<A> G) M"
     "\<lbrakk>X \<subseteq> \<A> G; X \<noteq> {}\<rbrakk> \<Longrightarrow> card X < card {D |D. D \<in> \<oo>\<cc> G (\<A> G) \<and> X \<longleftrightarrow>\<^bsub>G\<^esub> D}"
     "2 * \<nu> G + (int (card (\<oo>\<cc> G (\<A> G))) - int (card (\<A> G))) = card (Vs G)"
     "\<Union> (\<oo>\<cc> G (\<A> G)) = \<I> G"

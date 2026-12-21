@@ -2619,7 +2619,7 @@ proof rule
         then have "dim_row (submatrix ?A' I J) > 0" 
           using dim_submatrix(1)[of ?A' I J] by linarith
         then have "dim_row B - 1 < dim_row B" 
-          using I_J diff_less verit_comp_simplify(28) by blast
+          unfolding I_J by \<^marker>\<open>provenance ai_human\<close> simp
         have 4: "det B = (\<Sum>j<dim_row B. B $$ (dim_row B - 1,j) * cofactor B (dim_row B - 1) j)"
           using laplace_expansion_row[OF 2] \<open>dim_row B - 1 < dim_row B\<close> by blast
         have 3:"dim_row (mat_of_rows n [unit_vec n i]) =  1"
@@ -3146,7 +3146,7 @@ proof rule
           using dim_submatrix(1)[of ?A' I J]  
           by linarith
         then have "dim_row B - 1 < dim_row B" 
-          using I_J diff_less verit_comp_simplify(28) by blast
+          unfolding I_J by \<^marker>\<open>provenance ai_human\<close> simp
         have 4: "det B = (\<Sum>j<dim_row B. B $$ (dim_row B - 1,j) * cofactor B (dim_row B - 1) j)"
           using laplace_expansion_row[OF 2] 
           using \<open>dim_row B - 1 < dim_row B\<close> by blast

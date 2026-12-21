@@ -652,7 +652,7 @@ method_setup fr_rot = \<open>
     fun rot_tac ctxt = 
       resolve_tac ctxt @{thms fr_rot} THEN'
       simp_tac (put_simpset HOL_basic_ss ctxt 
-        addsimps @{thms star_assoc[symmetric]})
+        |> Simplifier.add_simps @{thms star_assoc[symmetric]})
 
   in
     Scan.lift Parse.nat >> 
@@ -667,7 +667,7 @@ method_setup fr_rot_rhs = \<open>
     fun rot_tac ctxt = 
       resolve_tac ctxt @{thms fr_rot_rhs} THEN'
       simp_tac (put_simpset HOL_basic_ss ctxt 
-        addsimps @{thms star_assoc[symmetric]})
+        |> Simplifier.add_simps @{thms star_assoc[symmetric]})
 
   in
     Scan.lift Parse.nat >> 

@@ -363,7 +363,7 @@ global_interpretation alt_bfs: Alt_BFS.BFS
   subgoal by (auto intro: alt_dist_subs.upd_dists_impl_axioms)
   done
 
-declare alt_dist_subs.upd_dists_impl_def[code del]
+declare alt_dist_subs.upd_dists_impl_def[code drop]
 
 lemma upd_dists_exec_code[code]:
   "upd_dists_exec parity G dm frontier vis =

@@ -458,8 +458,7 @@ proof-
   next
     case (2 XX x)
     then show ?case 
-      using  assms(2)[of x]  verit_sko_ex'[of "\<lambda>uub. uub \<in> \<X> \<and> x \<in> uub"
-          "(SOME uub. uub \<in> \<X> \<and> x \<in> uub) \<in> \<X> \<and> x \<in> (SOME uub. uub \<in> \<X> \<and> x \<in> uub)"]
+      using assms(2)[of x] someI_ex[of "\<lambda>uub. uub \<in> \<X> \<and> x \<in> uub"]
       by(auto simp add: f1_def)
   qed
 

@@ -57,9 +57,9 @@ definition ropvw_dual_sol :: "('a \<Rightarrow> real) \<Rightarrow> 'a graph \<R
 
 definition y\<^sub>c :: "('a \<Rightarrow> real) \<Rightarrow> 'a list \<Rightarrow> 'a \<Rightarrow> 'a \<Rightarrow> real" where
   "y\<^sub>c Y js i j = (
-    if j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) js)
+    if j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) js)
     then
-      let i' = (THE i'. {i', j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) js) in
+      let i' = (THE i'. {i', j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) js) in
       \<comment> \<open>intuitively, \<^term>\<open>i\<close> will only ever get matched if it has large enough value compared to \<^term>\<open>i'\<close> (depending on \<^term>\<open>Y i'\<close>)\<close>
       if 1 - v i' * (1 - g (Y i')) / v i > exp(-1)
       then ln (1 - v i' * (1 - g (Y i')) / v i) + 1
@@ -246,19 +246,19 @@ lemma set_\<pi>[simp]: "set \<pi> = R"
 
 lemma ranking_fun_upd_remove_eq:
   assumes "set js \<subseteq> R"
-  shows "ranking (weighted_linorder_from_keys L v g (Y(i:=y))) (G \<setminus> {i}) js = ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) js"
+  shows "ranking (weighted_linorder_from_keys L v g (Y(i:=y))) (G -\<^sub>V {i}) js = ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) js"
   (is "?L = ?R")
 proof -
-  from assms have "?L = ranking (Restr (weighted_linorder_from_keys L v g (Y(i := y))) (L - {i})) (G \<setminus> {i}) js"
+  from assms have "?L = ranking (Restr (weighted_linorder_from_keys L v g (Y(i := y))) (L - {i})) (G -\<^sub>V {i}) js"
     by (subst ranking_Restr_to_vertices[symmetric])
        (auto intro: preorder_on_imp_preorder_on')
     
-  also have "\<dots> = ranking (weighted_linorder_from_keys (L - {i}) v g (Y)) (G \<setminus> {i}) js" (is "_ = ?M")
+  also have "\<dots> = ranking (weighted_linorder_from_keys (L - {i}) v g (Y)) (G -\<^sub>V {i}) js" (is "_ = ?M")
     by (simp add: weighted_linorder_from_keys_Restr weighted_linorder_from_keys_update_eq)
 
   finally have "?L = ?M" .
 
-  from assms have "?R = ranking (Restr (weighted_linorder_from_keys L v g Y) (L - {i})) (G \<setminus> {i}) js"
+  from assms have "?R = ranking (Restr (weighted_linorder_from_keys L v g Y) (L - {i})) (G -\<^sub>V {i}) js"
     by (subst ranking_Restr_to_vertices[symmetric])
        (auto intro: preorder_on_imp_preorder_on')
 
@@ -273,7 +273,7 @@ lemma y\<^sub>c_fun_upd_eq:
   assumes "j \<in> R"
   shows "y\<^sub>c (Y(i:=y)) \<pi> i j = y\<^sub>c Y \<pi> i j"
 proof -
-  let ?M' = "ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>"
+  let ?M' = "ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>"
   have "j \<in> Vs ?M' \<Longrightarrow> (THE i'. {i',j} \<in> ?M') = i \<Longrightarrow> False"
   proof -
     assume "j \<in> Vs ?M'" 
@@ -283,10 +283,10 @@ proof -
       by (intro the_ranking_match_left)
          (auto dest: remove_vertices_subgraph')
 
-    have "{(THE i'. {i',j} \<in> ?M'), j} \<in> G \<setminus> {i}"
+    have "{(THE i'. {i',j} \<in> ?M'), j} \<in> G -\<^sub>V {i}"
       by (auto intro: ranking_subgraph'[OF _ _ _ the_i'_M] dest: remove_vertices_subgraph')
 
-    then have "(THE i'. {i',j} \<in> ?M') \<in> Vs (G \<setminus> {i})"
+    then have "(THE i'. {i',j} \<in> ?M') \<in> Vs (G -\<^sub>V {i})"
       by (auto dest: edges_are_Vs)
 
     with the_i'_eq show False
@@ -300,16 +300,16 @@ qed
 
 lemma the_ranking_match_remove_left:
   assumes "j \<in> R"
-  assumes "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>)"
-  shows "(THE i'. {i',j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>) \<in> L - {i}"
+  assumes "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>)"
+  shows "(THE i'. {i',j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>) \<in> L - {i}"
 proof -
-  let ?M = "ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>"
+  let ?M = "ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>"
 
   from assms have the_i': "{(THE i'. {i',j} \<in> ?M), j} \<in> ?M"
     "(THE i'. {i',j} \<in> ?M) \<in> L"
     by (auto intro!: the_ranking_match_left dest: remove_vertices_subgraph')
 
-  have subg: "?M \<subseteq> G \<setminus> {i}"
+  have subg: "?M \<subseteq> G -\<^sub>V {i}"
     by (intro ranking_subgraph) (auto dest: remove_vertices_subgraph')
 
   with the_i' show "(THE i'. {i',j} \<in> ?M) \<in> L - {i}"
@@ -322,10 +322,10 @@ lemma y\<^sub>c_bounded:
   assumes "Y \<in> L - {i} \<rightarrow> {0..1}"
   shows "y\<^sub>c Y \<pi> i j \<in> {0..1}"
 proof -
-  let ?i' = "THE i'. {i',j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>"
-  consider (unmatched) "j \<notin> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>)" |
-    (has_threshold) "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>) \<and> 1 - v ?i' * (1 - g (Y ?i')) / v i > exp(-1)" |
-    (no_threshold) "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>) \<and> 1 - v ?i' * (1 - g (Y ?i')) / v i \<le> exp(-1)"
+  let ?i' = "THE i'. {i',j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>"
+  consider (unmatched) "j \<notin> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>)" |
+    (has_threshold) "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>) \<and> 1 - v ?i' * (1 - g (Y ?i')) / v i > exp(-1)" |
+    (no_threshold) "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>) \<and> 1 - v ?i' * (1 - g (Y ?i')) / v i \<le> exp(-1)"
     by linarith
 
   then show ?thesis
@@ -352,9 +352,9 @@ lemma dominance:
   shows "i \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) G \<pi>)"
 proof (intro dominance_order[where j = j], goal_cases)
   case 6
-  assume "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>)" (is "j \<in> Vs ?M'")
+  assume "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>)" (is "j \<in> Vs ?M'")
 
-  have "?M' \<subseteq> G \<setminus> {i}"
+  have "?M' \<subseteq> G -\<^sub>V {i}"
     by (intro ranking_subgraph) (auto dest: remove_vertices_subgraph')
 
   with graph have "graph_invar ?M'"
@@ -405,10 +405,10 @@ lemma monotonicity:
 
   shows "ropvw_dual_sol Y (ranking (weighted_linorder_from_keys L v g Y) G \<pi>) $ Vs_enum j \<ge> v i * (1 - g (y\<^sub>c Y \<pi> i j)) / F"
     (is "ropvw_dual_sol Y ?M $ ?j \<ge> ?\<beta>")
-proof (cases "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>)")
+proof (cases "j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>)")
   case True
   note j_matched' = this
-  let ?M' = "ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>"
+  let ?M' = "ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>"
 
   from \<open>{i,j} \<in> G\<close> \<open>j \<in> R\<close> have index_j: "?j < n" "\<not> ?j < card L"
     by (auto intro: Vs_enum_less_n dest: edges_are_Vs, simp add: Vs_enum_R)
@@ -504,7 +504,7 @@ qed
 
 lemma ranking_measurable_remove_vertices:
   assumes "set js \<subseteq> R"
-  shows "(\<lambda>Y. ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) js) \<in> (\<Pi>\<^sub>M i \<in> L - X. \<U>) \<rightarrow>\<^sub>M count_space {M. M \<subseteq> G}"
+  shows "(\<lambda>Y. ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) js) \<in> (\<Pi>\<^sub>M i \<in> L - X. \<U>) \<rightarrow>\<^sub>M count_space {M. M \<subseteq> G}"
 proof (rule measurable_compose[of "weighted_linorder_from_keys (L - X) v g" _ "count_space (preorders_on (L - X))"], goal_cases)
   case 1
   from finite_L have "finite (L - X)" by blast
@@ -512,7 +512,7 @@ proof (rule measurable_compose[of "weighted_linorder_from_keys (L - X) v g" _ "c
     by measurable
 next
   case 2
-  from \<open>set js \<subseteq> R\<close> have "preorder_on (L - X) r \<Longrightarrow> ranking r (G \<setminus> X) js \<subseteq> G \<setminus> X" for r
+  from \<open>set js \<subseteq> R\<close> have "preorder_on (L - X) r \<Longrightarrow> ranking r (G -\<^sub>V X) js \<subseteq> G -\<^sub>V X" for r
     by (intro Ranking_Order.ranking_subgraph) (auto simp: finite_vs_subgraph remove_vertices_subgraph)
 
   with finite_subsets finite_vs show ?case
@@ -563,17 +563,17 @@ lemma online_matched_with_borel_iff:
   \<comment> \<open>should we lift this assumption (since it is always true)? would need to use \<^term>\<open>takeWhile (\<lambda>x. x \<noteq> j)\<close>
       and \<^term>\<open>dropWhile\<close> in statement\<close>
   assumes \<pi>_decomp: "\<pi> = \<pi>' @ j # \<pi>''"
-  defines "M' \<equiv> ranking r (G \<setminus> X) \<pi>'"
+  defines "M' \<equiv> ranking r (G -\<^sub>V X) \<pi>'"
 
-  shows "j \<in> Vs (ranking r (G \<setminus> X) \<pi>) \<and> v (THE i. {i,j} \<in> ranking r (G \<setminus> X) \<pi>) * (1 - g(Y (THE i. {i,j} \<in> ranking r (G \<setminus> X) \<pi>))) \<in> A
-    \<longleftrightarrow> (\<exists>i\<in>{i. {i,j} \<in> G \<setminus> X}. i \<notin> Vs M' \<and> v i * (1 - g(Y i)) \<in> A \<and>
-          (\<forall>i'\<in>{i. {i,j} \<in> G \<setminus> X}. i' \<notin> Vs M' \<longrightarrow> v i * (1 - g(Y i)) \<ge> v i' * (1 - g(Y i'))))"
+  shows "j \<in> Vs (ranking r (G -\<^sub>V X) \<pi>) \<and> v (THE i. {i,j} \<in> ranking r (G -\<^sub>V X) \<pi>) * (1 - g(Y (THE i. {i,j} \<in> ranking r (G -\<^sub>V X) \<pi>))) \<in> A
+    \<longleftrightarrow> (\<exists>i\<in>{i. {i,j} \<in> G -\<^sub>V X}. i \<notin> Vs M' \<and> v i * (1 - g(Y i)) \<in> A \<and>
+          (\<forall>i'\<in>{i. {i,j} \<in> G -\<^sub>V X}. i' \<notin> Vs M' \<longrightarrow> v i * (1 - g(Y i)) \<ge> v i' * (1 - g(Y i'))))"
   (is "j \<in> Vs ?M \<and> ?w (THE i. {i,j} \<in> ?M) \<in> A \<longleftrightarrow> ?F")
 proof
   assume j_matched: "j \<in> Vs ?M \<and> ?w (THE i. {i,j} \<in> ?M) \<in> A"
-  let ?i = "min_on_rel {i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X} r"
+  let ?i = "min_on_rel {i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X} r"
 
-  from \<pi>_decomp have "?M = ranking' r (G \<setminus> X) M' (j#\<pi>'')"
+  from \<pi>_decomp have "?M = ranking' r (G -\<^sub>V X) M' (j#\<pi>'')"
     unfolding M'_def
     by (simp add: ranking_append)
 
@@ -582,14 +582,14 @@ proof
     by (intro unmatched_R_in_ranking_if ballI preorder_on_neighborsI_remove_vertices)
        (auto dest: permutations_of_setD remove_vertices_subgraph')
 
-  have neighbor_ex: "\<exists>i\<in>{i. {i,j} \<in> G \<setminus> X}. i \<notin> Vs M'" (is "?Ex")
+  have neighbor_ex: "\<exists>i\<in>{i. {i,j} \<in> G -\<^sub>V X}. i \<notin> Vs M'" (is "?Ex")
   proof (rule ccontr)
     assume "\<not> ?Ex"
 
-    then have step_unchanged: "step r (G \<setminus> X) M' j = M'"
+    then have step_unchanged: "step r (G -\<^sub>V X) M' j = M'"
       by (auto simp: step_def)
 
-    with \<pi>_decomp have M: "?M = ranking' r (G \<setminus> X) M' \<pi>''"
+    with \<pi>_decomp have M: "?M = ranking' r (G -\<^sub>V X) M' \<pi>''"
       unfolding ranking'_def M'_def
       by simp
 
@@ -602,16 +602,16 @@ proof
       by blast
   qed
 
-  with \<open>j \<notin> Vs M'\<close> have step_eq: "step r (G \<setminus> X) M' j = insert {?i, j} M'"
+  with \<open>j \<notin> Vs M'\<close> have step_eq: "step r (G -\<^sub>V X) M' j = insert {?i, j} M'"
     by (auto simp add: step_def)
 
-  from neighbor_ex \<open>j \<in> R\<close> bipartite_graph have i_unmatched: "?i \<in> {i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"
-    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"] finite_unmatched_neighbors)
+  from neighbor_ex \<open>j \<in> R\<close> bipartite_graph have i_unmatched: "?i \<in> {i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"
+    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"] finite_unmatched_neighbors)
        (auto simp: r_def intro: preorder_on_imp_preorder_on' dest: bipartite_edgeD remove_vertices_subgraph' edges_are_Vs remove_vertices_not_vs')
 
   from neighbor_ex \<open>j \<in> R\<close> bipartite_graph have i_min: 
-    "\<not>(\<exists>i'\<in>{i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}. (i',?i) \<in> r \<and> (?i,i') \<notin> r)"
-    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"] finite_unmatched_neighbors)
+    "\<not>(\<exists>i'\<in>{i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}. (i',?i) \<in> r \<and> (?i,i') \<notin> r)"
+    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"] finite_unmatched_neighbors)
        (auto simp: r_def intro: preorder_on_imp_preorder_on' dest: bipartite_edgeD remove_vertices_subgraph' edges_are_Vs remove_vertices_not_vs')
 
   have the_i: "(THE i. {i,j} \<in> ?M) = ?i"
@@ -637,15 +637,15 @@ proof
   qed (use i_unmatched j_matched in \<open>simp_all add: the_i\<close>)
 next
   assume eligible_neighbor: ?F
-  let ?ns = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"
+  let ?ns = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"
 
   from eligible_neighbor obtain i where 
-    i_eligible: "i \<notin> Vs M'" "{i,j} \<in> G \<setminus> X" and
+    i_eligible: "i \<notin> Vs M'" "{i,j} \<in> G -\<^sub>V X" and
     w_i: "?w i \<in> A" and
     i_min_on_r: "\<forall>i'\<in>?ns. ?w i \<ge> ?w i'"
     by auto
 
-  from \<pi>_decomp have "?M = ranking' r (G \<setminus> X) M' (j#\<pi>'')"
+  from \<pi>_decomp have "?M = ranking' r (G -\<^sub>V X) M' (j#\<pi>'')"
     unfolding ranking'_def M'_def
     by simp
 
@@ -656,24 +656,24 @@ next
 
   let ?min = "min_on_rel ?ns r"
 
-  from j_unmatched_before i_eligible have step_eq: "step r (G \<setminus> X) M' j = insert {?min, j} M'"
+  from j_unmatched_before i_eligible have step_eq: "step r (G -\<^sub>V X) M' j = insert {?min, j} M'"
     unfolding step_def
     by auto
 
-  with finite_vs perm \<pi>_decomp \<open>j \<in> R\<close> have the_i_step: "(THE i. {i,j} \<in> step r (G \<setminus> X) M' j) = ?min"
+  with finite_vs perm \<pi>_decomp \<open>j \<in> R\<close> have the_i_step: "(THE i. {i,j} \<in> step r (G -\<^sub>V X) M' j) = ?min"
     unfolding M'_def
     by (intro the_match matching_step matching_ranking ballI preorder_on_neighborsI_remove_vertices)
        (auto simp: graph graph_invar_remove_vertices r_def dest: permutations_of_setD)
 
 
-  from \<open>j \<in> R\<close> bipartite_graph i_eligible have min_unmatched: "?min \<in> {i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"
+  from \<open>j \<in> R\<close> bipartite_graph i_eligible have min_unmatched: "?min \<in> {i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"
     unfolding r_def
-    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"] preorder_on_imp_preorder_on' finite_unmatched_neighbors)
+    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"] preorder_on_imp_preorder_on' finite_unmatched_neighbors)
        (auto dest: bipartite_edgeD neighbors_right_subset_left_remove_vertices remove_vertices_subgraph')
 
   from \<open>j \<in> R\<close> bipartite_graph i_eligible have min_is_min: "\<not>(\<exists>x \<in> ?ns. (x,?min) \<in> r \<and> (?min, x) \<notin> r)"
     unfolding r_def
-    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G \<setminus> X}"] preorder_on_imp_preorder_on' finite_unmatched_neighbors)
+    by (intro min_if_finite preorder_on'_subset[where S = "L - X" and T = "{i. i \<notin> Vs M' \<and> {i,j} \<in> G -\<^sub>V X}"] preorder_on_imp_preorder_on' finite_unmatched_neighbors)
        (auto dest: bipartite_edgeD neighbors_right_subset_left_remove_vertices remove_vertices_subgraph')
 
   have w_min: "?w ?min = ?w i"
@@ -689,7 +689,7 @@ next
         by auto
     next
       case 2
-      with \<open>{i,j} \<in> G \<setminus> X\<close> \<open>j \<in> R\<close> bipartite_graph min_unmatched have "(i, ?min) \<in> r" "(?min, i) \<notin> r"
+      with \<open>{i,j} \<in> G -\<^sub>V X\<close> \<open>j \<in> R\<close> bipartite_graph min_unmatched have "(i, ?min) \<in> r" "(?min, i) \<notin> r"
         unfolding r_def weighted_linorder_from_keys_def
         by (auto dest: bipartite_edgeD remove_vertices_subgraph' neighbors_right_subset_left_remove_vertices)
 
@@ -706,7 +706,7 @@ next
       by (auto simp: ranking_append ranking_Cons vs_insert intro: ranking_mono_vs)
   next
     case 2
-    from finite_vs perm \<pi>_decomp step_eq \<open>j \<in> R\<close> have "(THE i. {i,j} \<in> ranking r (G \<setminus> X) \<pi>) = ?min"
+    from finite_vs perm \<pi>_decomp step_eq \<open>j \<in> R\<close> have "(THE i. {i,j} \<in> ranking r (G -\<^sub>V X) \<pi>) = ?min"
     unfolding M'_def
     by (intro the_match matching_step matching_ranking ballI preorder_on_neighborsI_remove_vertices)
        (auto intro: ranking_mono dest: permutations_of_setD
@@ -720,9 +720,9 @@ qed
 lemma dual_component_online_in_sets:
   assumes "j \<in> R"
   assumes "A \<in> sets (borel::real measure)"
-  shows  "{Y \<in> space (\<Pi>\<^sub>M i \<in> L - X. \<U>). j \<in> Vs (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) \<and> 
-              v (THE l. {l, j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) * 
-              (1 - g(Y (THE l. {l, j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>))) \<in> A}
+  shows  "{Y \<in> space (\<Pi>\<^sub>M i \<in> L - X. \<U>). j \<in> Vs (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) \<and> 
+              v (THE l. {l, j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) * 
+              (1 - g(Y (THE l. {l, j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>))) \<in> A}
     \<in> sets (\<Pi>\<^sub>M i \<in> L - X. \<U>)"
 proof -
   from \<open>j \<in> R\<close> perm obtain pre suff where \<pi>_decomp: "\<pi> = pre @ j # suff"
@@ -757,16 +757,16 @@ qed
 
 lemma dual_component_online_borel_measurable:
   assumes "j \<in> R"
-  shows "(\<lambda>Y. v (THE l. {l,j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) * 
-              (1 - g(Y (THE l. {l, j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>))))
-       \<in> borel_measurable (restrict_space (\<Pi>\<^sub>M i \<in> L - X. \<U>) {Y. j \<in> Vs (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>)})"
+  shows "(\<lambda>Y. v (THE l. {l,j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) * 
+              (1 - g(Y (THE l. {l, j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>))))
+       \<in> borel_measurable (restrict_space (\<Pi>\<^sub>M i \<in> L - X. \<U>) {Y. j \<in> Vs (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>)})"
 proof (rule measurableI, goal_cases)
   case (2 A)
   show ?case
   proof (simp add: space_restrict_space sets_restrict_space image_def vimage_def Int_def,
-      rule bexI[of _ "{Y \<in> space (\<Pi>\<^sub>M i \<in> L - X. \<U>). j \<in> Vs (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) \<and> 
-        v (THE l. {l,j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) * 
-        (1 - g(Y (THE l. {l,j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>))) \<in> A}"], goal_cases)
+      rule bexI[of _ "{Y \<in> space (\<Pi>\<^sub>M i \<in> L - X. \<U>). j \<in> Vs (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) \<and> 
+        v (THE l. {l,j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) * 
+        (1 - g(Y (THE l. {l,j} \<in> ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>))) \<in> A}"], goal_cases)
     case 2
     from \<open>j \<in> R\<close> \<open>A \<in> sets borel\<close> show ?case
       by (rule dual_component_online_in_sets)
@@ -776,7 +776,7 @@ qed simp
 lemma measurable_dual_component_remove_vertices[measurable]:
   assumes "k < n"
   assumes "k < card L \<Longrightarrow> from_nat_into L k \<notin> X"
-  shows "(\<lambda>Y. ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) $ k) \<in> borel_measurable (\<Pi>\<^sub>M i \<in> L - X. \<U>)"
+  shows "(\<lambda>Y. ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) $ k) \<in> borel_measurable (\<Pi>\<^sub>M i \<in> L - X. \<U>)"
   unfolding ropvw_dual_sol_def
 proof (subst index_vec[OF \<open>k < n\<close>], subst measurable_If_restrict_space_iff, goal_cases)
   case 2
@@ -825,13 +825,13 @@ next
   have "set \<pi> \<subseteq> R"
     by simp
 
-  then have *: "(THE i'. {i', j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>) =
-     (THE i'. {i',j} \<in> ranking (weighted_linorder_from_keys (L - {i}) v g Y) (G \<setminus> {i}) \<pi>)" for Y
+  then have *: "(THE i'. {i', j} \<in> ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>) =
+     (THE i'. {i',j} \<in> ranking (weighted_linorder_from_keys (L - {i}) v g Y) (G -\<^sub>V {i}) \<pi>)" for Y
     by (subst ranking_Restr_to_vertices[symmetric])
        (auto intro: preorder_on_imp_preorder_on' simp: weighted_linorder_from_keys_Restr)
 
-  from \<open>set \<pi> \<subseteq> R\<close> have **: "restrict_space (\<Pi>\<^sub>M i \<in> L - {i}. \<U>) {Y. j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G \<setminus> {i}) \<pi>)} =
-    restrict_space (\<Pi>\<^sub>M i \<in> L - {i}. \<U>) {Y. j \<in> Vs (ranking (weighted_linorder_from_keys (L - {i}) v g Y) (G \<setminus> {i}) \<pi>)}"
+  from \<open>set \<pi> \<subseteq> R\<close> have **: "restrict_space (\<Pi>\<^sub>M i \<in> L - {i}. \<U>) {Y. j \<in> Vs (ranking (weighted_linorder_from_keys L v g Y) (G -\<^sub>V {i}) \<pi>)} =
+    restrict_space (\<Pi>\<^sub>M i \<in> L - {i}. \<U>) {Y. j \<in> Vs (ranking (weighted_linorder_from_keys (L - {i}) v g Y) (G -\<^sub>V {i}) \<pi>)}"
     by (subst ranking_Restr_to_vertices[symmetric])
        (auto intro: preorder_on_imp_preorder_on' simp: weighted_linorder_from_keys_Restr)
 
@@ -852,16 +852,16 @@ qed auto
 lemma ropvw_dual_sol_funcset:
   assumes Y_nonneg: "\<And>i. i \<in> L - X \<Longrightarrow> 0 \<le> Y i"
   assumes Y_less_eq_One: "\<And>i. i \<in> L - X \<Longrightarrow> Y i \<le> 1"
-  shows "($) (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>)) \<in> {..<n} \<rightarrow> {0..max_weight/F}"
+  shows "($) (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>)) \<in> {..<n} \<rightarrow> {0..max_weight/F}"
 proof (intro funcsetI)
   fix i
   assume "i \<in> {..<n}"
   then have "i < n"
     by blast
 
-  let ?ranking = "ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>"
+  let ?ranking = "ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>"
 
-  have "?ranking \<subseteq> G \<setminus> X"
+  have "?ranking \<subseteq> G -\<^sub>V X"
     by (intro Ranking_Order.ranking_subgraph)
        (auto simp: finite_vs_subgraph remove_vertices_subgraph)
 
@@ -889,11 +889,11 @@ proof (intro funcsetI)
 qed
 
 lemma ropvw_dual_sol_funcset_if_funcset:
-  shows "Y \<in> (L - X) \<rightarrow> {0..1} \<Longrightarrow> ($) (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>)) \<in> {..<n} \<rightarrow> {0..max_weight/F}"
+  shows "Y \<in> (L - X) \<rightarrow> {0..1} \<Longrightarrow> ($) (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>)) \<in> {..<n} \<rightarrow> {0..max_weight/F}"
   by (intro ropvw_dual_sol_funcset) auto
 
 lemma AE_ropvw_dual_sol_funcset:
-  shows "AE Y in \<Pi>\<^sub>M i \<in> L - X. \<U>. ($) (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>)) \<in> {..<n} \<rightarrow> {0..max_weight/F}" 
+  shows "AE Y in \<Pi>\<^sub>M i \<in> L - X. \<U>. ($) (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>)) \<in> {..<n} \<rightarrow> {0..max_weight/F}" 
   using AE_PiM_subset_L_\<U>_funcset[OF Diff_subset]
   by eventually_elim
      (auto dest: ropvw_dual_sol_funcset_if_funcset)
@@ -924,7 +924,7 @@ qed auto
 lemma integrable_dual_component_remove_vertices:
   assumes "i < n"
   assumes "i < card L \<Longrightarrow> from_nat_into L i \<notin> X"
-  shows "integrable (\<Pi>\<^sub>M i \<in> L - X. \<U>) (\<lambda>Y. ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) $ i)"
+  shows "integrable (\<Pi>\<^sub>M i \<in> L - X. \<U>) (\<lambda>Y. ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) $ i)"
   using assms
 proof (intro integrableI_nonneg measurable_dual_component, goal_cases)
   case 2
@@ -934,7 +934,7 @@ proof (intro integrableI_nonneg measurable_dual_component, goal_cases)
        (use 2 in auto)
 next
   case 3
-  have "\<integral>\<^sup>+ Y. ennreal (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G \<setminus> X) \<pi>) $ i) \<partial>\<Pi>\<^sub>M i \<in> L - X. \<U> \<le> max_weight/F"
+  have "\<integral>\<^sup>+ Y. ennreal (ropvw_dual_sol Y (ranking (weighted_linorder_from_keys (L - X) v g Y) (G -\<^sub>V X) \<pi>) $ i) \<partial>\<Pi>\<^sub>M i \<in> L - X. \<U> \<le> max_weight/F"
     by (intro subprob_space.nn_integral_le_const prob_space_imp_subprob_space prob_space_PiM_\<U> eventually_mono[OF AE_ropvw_dual_sol_funcset])
        (use 3 in auto)
 

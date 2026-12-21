@@ -608,7 +608,7 @@ ML \<open>
     end handle Pattern.MATCH => no_tac )
 
     fun gen_simp_only_tac tac thms ctxt = 
-      tac (put_simpset HOL_basic_ss ctxt addsimprocs [@{simproc NO_MATCH}] addsimps thms)
+      tac (put_simpset HOL_basic_ss ctxt |> Simplifier.add_proc @{simproc NO_MATCH} |> Simplifier.add_simps thms)
     
     val simp_only_tac = gen_simp_only_tac simp_tac
     val asm_simp_only_tac = gen_simp_only_tac asm_simp_tac
@@ -749,10 +749,10 @@ ML \<open>
 
     
     fun simplified [] ctxt = asm_full_simplify ctxt
-      | simplified thms ctxt = asm_full_simplify (Raw_Simplifier.clear_simpset ctxt addsimps thms)
+      | simplified thms ctxt = asm_full_simplify (Raw_Simplifier.clear_simpset ctxt |> Simplifier.add_simps thms)
         
       
-    fun gen_rewrite f thms ctxt = f (put_simpset HOL_basic_ss ctxt addsimps thms)
+    fun gen_rewrite f thms ctxt = f (put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps thms)
     
     
     val rewrite = gen_rewrite Simplifier.rewrite

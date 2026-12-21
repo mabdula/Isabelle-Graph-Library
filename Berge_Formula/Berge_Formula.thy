@@ -263,15 +263,15 @@ qed
           by (simp add: e_eq x_not_X y_not_X)
       qed
 
-      then have "e \<in> (G \<setminus> X)" 
+      then have "e \<in> (G -\<^sub>V X)" 
         using \<open>M \<subseteq> G\<close> \<open>e \<in> M\<close> 
         by (simp add: graph_diffI subsetD)
       then have "x \<in> C"
       proof \<^marker>\<open>provenance ai\<close> -
-        have inv: "graph_invar (G \<setminus> X)"
+        have inv: "graph_invar (G -\<^sub>V X)"
           by (rule graph_invar_remove_vertices[OF assms(1)])
-        have "x \<in> connected_component (G \<setminus> X) y"
-          by (rule edge_same_comp[OF inv \<open>e \<in> (G \<setminus> X)\<close> assms_edge(2) assms_edge(4)])
+        have "x \<in> connected_component (G -\<^sub>V X) y"
+          by (rule edge_same_comp[OF inv \<open>e \<in> (G -\<^sub>V X)\<close> assms_edge(2) assms_edge(4)])
         with odd_comps_in_diff_is_component[OF \<open>C \<in> odd_comps_in_diff G X\<close> assms_edge(5)] show "x \<in> C"
           by auto
       qed
@@ -699,7 +699,7 @@ next
       have 13:"odd_comps_in_diff ?H {} = {}"
       proof \<^marker>\<open>provenance ai\<close> -
         from odd_comps_in_diff_are_components[of ?H "{}"]
-        have "odd_comps_in_diff ?H {} = {C. \<exists>v\<in>Vs ?H - {}. connected_component (?H \<setminus> {}) v = C \<and> odd (card C)}"
+        have "odd_comps_in_diff ?H {} = {C. \<exists>v\<in>Vs ?H - {}. connected_component (?H -\<^sub>V {}) v = C \<and> odd (card C)}"
           by simp
         also have "... = {C. \<exists>v\<in>Vs ?H. connected_component ?H v = C \<and> odd (card C)}"
           by (simp add: graph_diff_empty [symmetric])
@@ -768,15 +768,15 @@ next
           using a y by blast
         then have "{y, a} \<in> ?H" 
           by auto
-        then have "{y, a} \<in> ?H \<setminus> Y" 
+        then have "{y, a} \<in> ?H -\<^sub>V Y" 
           by (simp add: a y graph_diffI)
-        then have 10:"a \<in> Vs (?H \<setminus> Y)" 
+        then have 10:"a \<in> Vs (?H -\<^sub>V Y)" 
           by auto
-        have 9: "\<forall>x\<in>Vs ?H - Y. x \<in> connected_component (?H \<setminus> Y) a"
+        have 9: "\<forall>x\<in>Vs ?H - Y. x \<in> connected_component (?H -\<^sub>V Y) a"
         proof
           fix x
           assume asmx:"x \<in> Vs ?H - Y"
-          show "x \<in> connected_component (?H \<setminus> Y) a" 
+          show "x \<in> connected_component (?H -\<^sub>V Y) a" 
           proof(cases "x \<in> Vs G")
             case True
             then have "{x, a} \<in> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}" 
@@ -789,9 +789,9 @@ next
             proof \<^marker>\<open>provenance ai\<close> -
               have hcap: "{x, a} \<inter> Y = {}" 
                 using a asmx by blast
-              have "{x, a} \<in> (?H \<setminus> Y)"
+              have "{x, a} \<in> (?H -\<^sub>V Y)"
                 by (rule graph_diffI[OF \<open>{x, a} \<in> ?H\<close> hcap])
-              then have "{a, x} \<in> (?H \<setminus> Y)"
+              then have "{a, x} \<in> (?H -\<^sub>V Y)"
                 by (simp add: insert_commute)
               then show ?thesis
                 by (rule vertices_edges_in_same_component)
@@ -802,67 +802,67 @@ next
               using 5 asmx by auto
             then have "{x, y} \<in> ?H" 
               using y by blast
-            then have "{x, y} \<in> ?H \<setminus> Y" 
+            then have "{x, y} \<in> ?H -\<^sub>V Y" 
               using  asmx y  by (simp add: graph_diffI)
             then show ?thesis
             proof \<^marker>\<open>provenance ai\<close> -
-              have hxy: "{y, x} \<in> (?H \<setminus> Y)"
-                using \<open>{x, y} \<in> (?H \<setminus> Y)\<close> by (simp add: insert_commute)
-              have hay: "{a, y} \<in> (?H \<setminus> Y)"
-                using \<open>{y, a} \<in> (?H \<setminus> Y)\<close> by (simp add: insert_commute)
-              have hx_in: "x \<in> connected_component (?H \<setminus> Y) y"
+              have hxy: "{y, x} \<in> (?H -\<^sub>V Y)"
+                using \<open>{x, y} \<in> (?H -\<^sub>V Y)\<close> by (simp add: insert_commute)
+              have hay: "{a, y} \<in> (?H -\<^sub>V Y)"
+                using \<open>{y, a} \<in> (?H -\<^sub>V Y)\<close> by (simp add: insert_commute)
+              have hx_in: "x \<in> connected_component (?H -\<^sub>V Y) y"
                 by (rule vertices_edges_in_same_component[OF hxy])
-              moreover have hy_in: "y \<in> connected_component (?H \<setminus> Y) a"
+              moreover have hy_in: "y \<in> connected_component (?H -\<^sub>V Y) a"
                 by (rule vertices_edges_in_same_component[OF hay])
               ultimately show ?thesis
                 by (rule connected_components_member_trans)
             qed
           qed
         qed
-        have 11:"connected_components (?H \<setminus> Y) = {connected_component (?H \<setminus> Y) a}"
+        have 11:"connected_components (?H -\<^sub>V Y) = {connected_component (?H -\<^sub>V Y) a}"
         proof 
-          show "connected_components ((G \<union> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}) \<setminus> Y)
-                \<subseteq> {connected_component ((G \<union> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}) \<setminus> Y) a}"
+          show "connected_components ((G \<union> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}) -\<^sub>V Y)
+                \<subseteq> {connected_component ((G \<union> {{x, y} |x y. x \<in> Vs G \<and> y \<in> A}) -\<^sub>V Y) a}"
           proof
             fix C
-            assume "C \<in> connected_components (?H \<setminus> Y)"
-            then obtain c where c: "C = connected_component (?H \<setminus> Y) c \<and> 
-                                    c \<in> (Vs (?H \<setminus> Y))"
+            assume "C \<in> connected_components (?H -\<^sub>V Y)"
+            then obtain c where c: "C = connected_component (?H -\<^sub>V Y) c \<and> 
+                                    c \<in> (Vs (?H -\<^sub>V Y))"
               by (meson connected_comp_has_vert)
             then have "c \<in> Vs ?H - Y" 
               by (meson subsetD vs_graph_diff)
-            then have "C = connected_component (?H \<setminus> Y) a" 
+            then have "C = connected_component (?H -\<^sub>V Y) a" 
               by (simp add: c 9 connected_components_member_eq)
-            then show "C \<in> {connected_component (?H \<setminus> Y) a}"
+            then show "C \<in> {connected_component (?H -\<^sub>V Y) a}"
               by auto
           qed
-          then show "{connected_component (?H \<setminus> Y) a} \<subseteq> 
-                connected_components (?H \<setminus> Y)"
+          then show "{connected_component (?H -\<^sub>V Y) a} \<subseteq> 
+                connected_components (?H -\<^sub>V Y)"
           proof \<^marker>\<open>provenance ai\<close> -
-            have "connected_component (?H \<setminus> Y) a 
-                    \<in> connected_components (?H \<setminus> Y)"
+            have "connected_component (?H -\<^sub>V Y) a 
+                    \<in> connected_components (?H -\<^sub>V Y)"
               by (rule Connected_Components.connected_component_in_components[OF 10])
             then show ?thesis by simp
           qed
         qed
-        have 12:"(odd_components (?H \<setminus> Y)) \<subseteq> connected_components (?H \<setminus> Y)" 
+        have 12:"(odd_components (?H -\<^sub>V Y)) \<subseteq> connected_components (?H -\<^sub>V Y)" 
           by (simp add: components_is_union_even_and_odd)
         have "singl_in_diff ?H Y = {}" 
         proof(rule ccontr)
           assume " singl_in_diff ?H Y \<noteq> {}"
           then obtain v where v: "{v} \<in> singl_in_diff ?H Y \<and> v \<in> Vs ?H \<and> v \<notin> Y \<and> 
-                                  v \<notin> Vs (?H \<setminus> Y)"
+                                  v \<notin> Vs (?H -\<^sub>V Y)"
             by (meson ex_in_conv singl_in_diff_member)
-          then have "v \<in> connected_component (?H \<setminus> Y) a" 
+          then have "v \<in> connected_component (?H -\<^sub>V Y) a" 
             by (simp add: 9)
           then show False 
             using "10" in_connected_component_in_edges v by fastforce
         qed
-        then have "(odd_components (?H \<setminus> Y)) = (odd_comps_in_diff ?H Y)" 
+        then have "(odd_components (?H -\<^sub>V Y)) = (odd_comps_in_diff ?H Y)" 
           by (simp add: odd_comps_in_diff_def)
-        then have 14:"(odd_comps_in_diff ?H Y) \<subseteq> {connected_component (?H \<setminus> Y) a}" 
+        then have 14:"(odd_comps_in_diff ?H Y) \<subseteq> {connected_component (?H -\<^sub>V Y) a}" 
           using 11 12 by presburger
-        then have "card (odd_comps_in_diff ?H Y) \<le> card {connected_component (?H \<setminus> Y) a}" 
+        then have "card (odd_comps_in_diff ?H Y) \<le> card {connected_component (?H -\<^sub>V Y) a}" 
           by (meson card_mono finite.emptyI finite.insertI)
         then have "card (odd_comps_in_diff ?H Y) \<le> 1" 
           by force
@@ -890,7 +890,7 @@ next
           qed
         qed
       qed
-      then have 14:"?H \<setminus> Y = G \<setminus> Y" 
+      then have 14:"?H -\<^sub>V Y = G -\<^sub>V Y" 
         unfolding graph_diff_def by (safe;blast)
       then have "singl_in_diff ?H Y = singl_in_diff G Y" 
         unfolding singl_in_diff_def
@@ -1321,13 +1321,13 @@ next
       qed
     then have "card {e. e \<in> Mh \<and> e \<inter> A = {}} = card Mh - card A" 
       using 11 by presburger
-    then have 12:"card (Mh \<setminus> A) = card Mh - card A" 
+    then have 12:"card (Mh -\<^sub>V A) = card Mh - card A" 
       unfolding graph_diff_def  by blast
-    have "(Mh \<setminus> A) \<subseteq> Mh" 
+    have "(Mh -\<^sub>V A) \<subseteq> Mh" 
       by (simp add: graph_diff_subset)
-    then have "matching (Mh \<setminus> A)" 
+    then have "matching (Mh -\<^sub>V A)" 
       using \<open>matching Mh\<close> unfolding matching_def by (meson subset_eq)
-    have "Mh \<setminus> A \<subseteq> G " 
+    have "Mh -\<^sub>V A \<subseteq> G " 
       unfolding graph_diff_def
     proof(safe)    
       fix e
@@ -1339,12 +1339,12 @@ next
       then show "e \<in> G" 
         using \<open>e \<in> ?H\<close> by blast
     qed
-    then have "graph_matching G (Mh \<setminus> A)" 
-      by (simp add: \<open>matching (Mh \<setminus> A)\<close>)
+    then have "graph_matching G (Mh -\<^sub>V A)" 
+      by (simp add: \<open>matching (Mh -\<^sub>V A)\<close>)
     then have "card M \<ge> card Mh - card A" 
       proof \<^marker>\<open>provenance ai\<close> -
-        assume match_diff: "graph_matching G (Mh \<setminus> A)"
-        have "card (Mh \<setminus> A) \<le> card M"
+        assume match_diff: "graph_matching G (Mh -\<^sub>V A)"
+        have "card (Mh -\<^sub>V A) \<le> card M"
           using assms(5) match_diff by blast
         then show ?thesis
           using 12 by simp

@@ -8,6 +8,7 @@ package isabelle.ai_provenance
 import isabelle._
 
 import scala.collection.mutable
+import scala.language.unsafeNulls
 
 
 object AI_Provenance {
@@ -56,7 +57,7 @@ object AI_Provenance {
 
   private def depth_after(keyword_kind: Option[String], depth: Int): Int =
     keyword_kind match {
-      case Some(kind) if Keyword.theory_goal(kind) || Keyword.proof_goal(kind) => depth + 1
+      case Some(kind) if Keyword.theory_goal_kinds(kind) || Keyword.proof_goal_kinds(kind) => depth + 1
       case Some(Keyword.PRF_BLOCK) | Some(Keyword.PRF_OPEN) => depth + 1
       case Some(Keyword.QED) | Some(Keyword.QED_SCRIPT) | Some(Keyword.PRF_CLOSE) =>
         (depth - 1) max 0
@@ -123,7 +124,7 @@ object AI_Provenance {
                 .filterNot(tok => tok.is_ignored || tok.is_marker).map(_.content)
             switch = Some(check_kind(where, args))
           }
-          if (depth > 0 && keyword_kind.exists(Keyword.theory)) {
+          if (depth > 0 && keyword_kind.exists(Keyword.theory_kinds)) {
             warning("Proof structure not recognised before command " + quote(name) + where)
             depth = 0
           }
@@ -198,7 +199,8 @@ object AI_Provenance {
       (for {
         session <- selected
         base = deps(session)
-        (name, _) <- base.used_theories
+        thy <- base.used_theories
+        name = thy.name
         if selected.contains(deps.sessions_structure.theory_qualifier(name))
       } yield (name, base.theory_syntax(name)))
         .distinctBy({ case (name, _) => name.theory })

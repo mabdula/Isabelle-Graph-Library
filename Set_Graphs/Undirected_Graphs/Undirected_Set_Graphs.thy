@@ -446,110 +446,110 @@ lemma Delta_union_bound: "Delta G (X \<union> Y) \<subseteq> Delta G X \<union> 
 
 subsection \<open>Removing Vertices\<close>
 
-definition remove_vertices_graph :: "'a graph \<Rightarrow> 'a set \<Rightarrow> 'a graph" (infixl "\<setminus>" 60) where
-  "G \<setminus> X = {e \<in> G. e \<inter> X = {}}"
+definition remove_vertices_graph :: "'a graph \<Rightarrow> 'a set \<Rightarrow> 'a graph" (infixl "-\<^sub>V" 60) where
+  "G -\<^sub>V X = {e \<in> G. e \<inter> X = {}}"
 
 lemma remove_vertices_empty[simp]:
-  "G \<setminus> {} = G"
+  "G -\<^sub>V {} = G"
   unfolding remove_vertices_graph_def by simp
 
 lemma remove_vertices_not_vs:
-  "v \<in> X \<Longrightarrow> v \<notin> Vs (G \<setminus> X)"
+  "v \<in> X \<Longrightarrow> v \<notin> Vs (G -\<^sub>V X)"
   unfolding Vs_def remove_vertices_graph_def by blast
 
 lemma remove_vertices_not_vs':
-  "\<lbrakk>v \<in> X; v \<in> Vs (G \<setminus> X)\<rbrakk> \<Longrightarrow> False"
+  "\<lbrakk>v \<in> X; v \<in> Vs (G -\<^sub>V X)\<rbrakk> \<Longrightarrow> False"
   using remove_vertices_not_vs by force
 
 lemma remove_vertices_subgraph:
-  "G \<setminus> X \<subseteq> G"
+  "G -\<^sub>V X \<subseteq> G"
   unfolding remove_vertices_graph_def
   by simp
 
 lemma remove_vertices_subgraph':
-  "e \<in> G \<setminus> X \<Longrightarrow> e \<in> G"
+  "e \<in> G -\<^sub>V X \<Longrightarrow> e \<in> G"
   using remove_vertices_subgraph 
   by fast
 
 lemma remove_vertices_subgraph_Vs:
-  "v \<in> Vs (G \<setminus> X) \<Longrightarrow> v \<in> Vs G" 
+  "v \<in> Vs (G -\<^sub>V X) \<Longrightarrow> v \<in> Vs G" 
   using Vs_subset[OF remove_vertices_subgraph]
   by fast
 
 lemma in_remove_verticesI:
-  "\<lbrakk>e \<in> G; e \<inter> X = {}\<rbrakk> \<Longrightarrow> e \<in> G \<setminus> X"
+  "\<lbrakk>e \<in> G; e \<inter> X = {}\<rbrakk> \<Longrightarrow> e \<in> G -\<^sub>V X"
   unfolding remove_vertices_graph_def
   by blast
 
 lemma in_remove_vertices_graphE: 
-  "\<lbrakk>e \<in> G \<setminus> X; \<lbrakk>e \<in> G; e \<inter> X = {}\<rbrakk> \<Longrightarrow> P\<rbrakk> \<Longrightarrow> P"
+  "\<lbrakk>e \<in> G -\<^sub>V X; \<lbrakk>e \<in> G; e \<inter> X = {}\<rbrakk> \<Longrightarrow> P\<rbrakk> \<Longrightarrow> P"
   by(auto simp add: remove_vertices_graph_def)
 
 lemma in_remove_vertices_subsetI:
-  "\<lbrakk>X' \<subseteq> X; e \<in> G \<setminus> X'; e \<inter> X - X' = {}\<rbrakk> \<Longrightarrow> e \<in> G \<setminus> X"
+  "\<lbrakk>X' \<subseteq> X; e \<in> G -\<^sub>V X'; e \<inter> X - X' = {}\<rbrakk> \<Longrightarrow> e \<in> G -\<^sub>V X"
   unfolding remove_vertices_graph_def
   by blast
 
 lemma in_remove_vertices_vsI:
-  "\<lbrakk>e \<in> G; e \<inter> X = {}; u \<in> e\<rbrakk> \<Longrightarrow> u \<in> Vs (G \<setminus> X)"
+  "\<lbrakk>e \<in> G; e \<inter> X = {}; u \<in> e\<rbrakk> \<Longrightarrow> u \<in> Vs (G -\<^sub>V X)"
   by (auto dest: in_remove_verticesI)
 
 lemma remove_vertices_only_vs:
-  "G \<setminus> X = G \<setminus> (X \<inter> Vs G)"
+  "G -\<^sub>V X = G -\<^sub>V (X \<inter> Vs G)"
   unfolding remove_vertices_graph_def Vs_def
   by blast
 
 lemma remove_vertices_mono:
-  "\<lbrakk>G' \<subseteq> G; e \<in> G' \<setminus> X\<rbrakk> \<Longrightarrow> e \<in> G \<setminus> X"
+  "\<lbrakk>G' \<subseteq> G; e \<in> G' -\<^sub>V X\<rbrakk> \<Longrightarrow> e \<in> G -\<^sub>V X"
   unfolding remove_vertices_graph_def by blast
 
 lemma remove_vertices_inv_mono:
-  "\<lbrakk>X \<subseteq> X'; e \<in> G \<setminus> X'\<rbrakk> \<Longrightarrow> e \<in> G \<setminus> X"
+  "\<lbrakk>X \<subseteq> X'; e \<in> G -\<^sub>V X'\<rbrakk> \<Longrightarrow> e \<in> G -\<^sub>V X"
   unfolding remove_vertices_graph_def by blast
 
 lemma remove_vertices_inv_mono':
-  "X \<subseteq> X' \<Longrightarrow> G \<setminus> X' \<subseteq> G \<setminus> X"
+  "X \<subseteq> X' \<Longrightarrow> G -\<^sub>V X' \<subseteq> G -\<^sub>V X"
   by (auto dest: remove_vertices_inv_mono)
 
-lemma remove_vertices_graph_disjoint: "X \<inter> Vs G = {} \<Longrightarrow> G \<setminus> X = G"
+lemma remove_vertices_graph_disjoint: "X \<inter> Vs G = {} \<Longrightarrow> G -\<^sub>V X = G"
   unfolding Vs_def remove_vertices_graph_def by blast
 
-lemma remove_vertex_not_in_graph: "x \<notin> Vs G \<Longrightarrow> G \<setminus> {x} = G"
+lemma remove_vertex_not_in_graph: "x \<notin> Vs G \<Longrightarrow> G -\<^sub>V {x} = G"
   by (auto intro!: remove_vertices_graph_disjoint)
 
-lemma remove_vertex_psubset: "\<lbrakk>x \<in> Vs G; x \<in> X\<rbrakk> \<Longrightarrow> G \<setminus> X \<subset> G"
+lemma remove_vertex_psubset: "\<lbrakk>x \<in> Vs G; x \<in> X\<rbrakk> \<Longrightarrow> G -\<^sub>V X \<subset> G"
   by (auto intro: remove_vertices_subgraph' dest: remove_vertices_not_vs vs_neq_graphs_neq)
 
-lemma remove_vertex_card_less: "\<lbrakk>finite G; x \<in> Vs G; x \<in> X\<rbrakk> \<Longrightarrow> card (G \<setminus> X) < card G"
+lemma remove_vertex_card_less: "\<lbrakk>finite G; x \<in> Vs G; x \<in> X\<rbrakk> \<Longrightarrow> card (G -\<^sub>V X) < card G"
   by (auto intro: psubset_card_mono intro!: remove_vertex_psubset)
 
 lemma subgraph_remove_some_ex:
-  "\<exists>x. x \<in> Vs G \<and> x \<notin> Vs M \<Longrightarrow> M \<subseteq> G \<Longrightarrow> M \<subseteq> G \<setminus> {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}"
+  "\<exists>x. x \<in> Vs G \<and> x \<notin> Vs M \<Longrightarrow> M \<subseteq> G \<Longrightarrow> M \<subseteq> G -\<^sub>V {SOME x. x \<in> Vs G \<and> x \<notin> Vs M}"
   by (auto intro: in_remove_verticesI dest!: someI_ex)
 
 lemma finite_remove_vertices:
-  "finite G \<Longrightarrow> finite (G \<setminus> X)"
+  "finite G \<Longrightarrow> finite (G -\<^sub>V X)"
   by (auto intro: finite_subset[OF remove_vertices_subgraph])
 
-lemma remove_remove_union: "G \<setminus> X \<setminus> Y = G \<setminus> X \<union> Y"
+lemma remove_remove_union: "G -\<^sub>V X -\<^sub>V Y = G -\<^sub>V X \<union> Y"
   unfolding remove_vertices_graph_def by blast
 
-lemma graph_diff_trans: "G \<setminus> (X \<union> Y) =  (G \<setminus> X) \<setminus>Y"
+lemma graph_diff_trans: "G -\<^sub>V (X \<union> Y) =  (G -\<^sub>V X) -\<^sub>VY"
   by (simp add: remove_remove_union)
 
 lemma remove_vertices_in_diff: 
-  "\<lbrakk>{u,v} \<in> G \<setminus> X; {u,v} \<notin> G \<setminus> X'\<rbrakk> \<Longrightarrow> u \<in> X' - X \<or> v \<in> X' - X"
+  "\<lbrakk>{u,v} \<in> G -\<^sub>V X; {u,v} \<notin> G -\<^sub>V X'\<rbrakk> \<Longrightarrow> u \<in> X' - X \<or> v \<in> X' - X"
   unfolding remove_vertices_graph_def
   by simp
 
 lemmas graph_diff_def = remove_vertices_graph_def
 
-lemma graph_diff_member[iff?]: "e \<in> G  \<setminus> X \<longleftrightarrow>
+lemma graph_diff_member[iff?]: "e \<in> G  -\<^sub>V X \<longleftrightarrow>
    e \<in> G \<and> e \<inter> X = {}"
   unfolding graph_diff_def by simp
 
 lemma graph_diffE:
-  "e \<in> G  \<setminus> X \<Longrightarrow>
+  "e \<in> G  -\<^sub>V X \<Longrightarrow>
    (\<lbrakk>e \<in> G \<and> e \<inter> X = {}\<rbrakk> \<Longrightarrow> R)
    \<Longrightarrow> R"
   by (simp add: graph_diff_member)
@@ -557,13 +557,13 @@ lemma graph_diffE:
 lemma graph_diffI:
   assumes "e \<in> G"
   assumes "e \<inter> X = {}"
-  shows "e \<in> G  \<setminus> X" 
+  shows "e \<in> G  -\<^sub>V X" 
   using assms graph_diff_def by auto
 
-lemma graph_diff_subset: "G  \<setminus> X \<subseteq> G"
+lemma graph_diff_subset: "G  -\<^sub>V X \<subseteq> G"
   by (simp add: graph_diff_def)
 
-lemma vs_graph_diff: "Vs (G \<setminus> X) \<subseteq> Vs G - X"
+lemma vs_graph_diff: "Vs (G -\<^sub>V X) \<subseteq> Vs G - X"
   unfolding graph_diff_def Vs_def
   by blast
 
@@ -612,11 +612,11 @@ proof(rule, all \<open>rule\<close>, goal_cases)
     by(auto intro!: in_graph_inter_VsI rev_image_eqI[of ee "G\<lbrakk>X\<rbrakk>" "f ` ee" "image f"])
 qed (auto simp add: graph_inter_Vs_def)
 
-lemma graph_inter_vert_minus:"graph_inter_Vs G (X - Y) = graph_inter_Vs G X \<setminus> Y"
+lemma graph_inter_vert_minus:"graph_inter_Vs G (X - Y) = graph_inter_Vs G X -\<^sub>V Y"
   by(auto simp add: graph_inter_Vs_def remove_vertices_graph_def)
 
 lemma graph_inter_Vs_remove_vertices_commute:
-  "graph_inter_Vs (E \<setminus> Y) X = (graph_inter_Vs E X) \<setminus> Y"
+  "graph_inter_Vs (E -\<^sub>V Y) X = (graph_inter_Vs E X) -\<^sub>V Y"
   by(auto simp add: graph_inter_Vs_def remove_vertices_graph_def)
 
 lemma Vs_of_graph_inter_Vs: "Vs (G\<lbrakk>Vs G\<rbrakk>) = Vs G"
@@ -629,15 +629,15 @@ lemma is_part_of_graph_inter_Vs:
   by(auto simp add: graph_inter_Vs_def)
 
 lemma remove_irrelevants_graph_inter_Vs:
-  "A \<inter> D = {} \<Longrightarrow> (G \<setminus> A) \<lbrakk>D\<rbrakk> = G \<lbrakk>D\<rbrakk>"
+  "A \<inter> D = {} \<Longrightarrow> (G -\<^sub>V A) \<lbrakk>D\<rbrakk> = G \<lbrakk>D\<rbrakk>"
   by(auto simp add: remove_vertices_graph_def graph_inter_Vs_def)
 
 lemma graph_diff_empty:
-  shows "G = G \<setminus> {}" 
+  shows "G = G -\<^sub>V {}" 
   unfolding graph_diff_def by auto
 
 lemma graph_diff_of_empty: 
-  "{} \<setminus> X = {}"
+  "{} -\<^sub>V X = {}"
   using graph_diff_subset by auto
 
 subsection \<open>Bigraphs\<close>
@@ -934,11 +934,11 @@ proof
 qed
 
 lemma dblton_graph_remove_vertices:
-  "dblton_graph G \<Longrightarrow> dblton_graph (G \<setminus> X)"
+  "dblton_graph G \<Longrightarrow> dblton_graph (G -\<^sub>V X)"
   by (simp add: dblton_graph_def graph_invar_subgraph remove_vertices_graph_def)
 
 lemma graph_invar_remove_vertices:
-  "graph_invar G \<Longrightarrow> graph_invar (G \<setminus> X)"
+  "graph_invar G \<Longrightarrow> graph_invar (G -\<^sub>V X)"
   by (simp add: dblton_graph_def graph_invar_subgraph remove_vertices_graph_def)
 
 lemma graph_invar_graph_inter_Vs:

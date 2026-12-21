@@ -274,7 +274,7 @@ lemma partition_quotient_matching_refine_factor_critical:
           "perfect_matching (partition_quotient_graph E \<P>) M"
           "{Y, X} \<in> M"  "X' \<in> \<P>\<^sub>X"
           "x \<in> X'" "y \<in> Y" "{x, y} \<in> E"
-          "graph_matching (partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X  \<setminus> {X'}) M'"
+          "graph_matching (partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X  -\<^sub>V {X'}) M'"
           "Vs  M' = \<P>\<^sub>X - {X'}"
     shows "perfect_matching (partition_quotient_graph E (\<P> - {X} \<union> \<P>\<^sub>X)) 
                    (M - {{Y, X}} \<union> {{Y, X'}} \<union> M')"
@@ -487,7 +487,7 @@ proof-
                 case (2 XX) 
                 then obtain ee where ee: "ee \<in> M'" "XX \<in> ee"
                   by(auto simp add: vs_member)
-                hence "ee \<in> partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X \<setminus> {X'}"
+                hence "ee \<in> partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X -\<^sub>V {X'}"
                   using assms(10) by blast
                 hence ee_in_quot: "ee \<in> partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X"
                           "X' \<notin> ee"
@@ -518,7 +518,7 @@ lemma partition_quotient_matching_refine_factor_critical_selection:
           "{Y, X} \<in> M"
           "\<P>' = \<P> - {X} \<union> \<P>\<^sub>X"
           "\<And> X'. X' \<in> \<P>\<^sub>X \<Longrightarrow> 
-            graph_matching (partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X  \<setminus> {X'}) (f X') \<and>
+            graph_matching (partition_quotient_graph (graph_inter_Vs E X) \<P>\<^sub>X  -\<^sub>V {X'}) (f X') \<and>
             Vs  (f X') = \<P>\<^sub>X - {X'}"
     shows "\<exists> X' \<in>  \<P>\<^sub>X. perfect_matching (partition_quotient_graph E (\<P> - {X} \<union> \<P>\<^sub>X)) 
                    (M - {{Y, X}} \<union> {{Y, X'}} \<union> f X')"

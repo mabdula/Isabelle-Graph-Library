@@ -91,7 +91,17 @@ provenance human
     done    
           
   lemma hoare_triple_admissible[simp]: "heap.admissible (\<lambda>D. <P> D x <Q>)"
-    by (smt (verit, best) ccpo.admissibleI hoare_triple_def run_heap_lub_SomeE)
+  proof \<^marker>\<open>provenance ai_human\<close> (rule ccpo.admissibleI, goal_cases)
+    case (1 A)
+    have "\<exists>f\<in>A. run (f x) (Some h) \<sigma> r"
+      if "run (heap.lub_fun A x) (Some h) \<sigma> r" "\<not> is_exn \<sigma>" for h \<sigma> r
+      using that 1(1)
+      by (blast elim: run_heap_lub_SomeE)
+    then show ?case
+      using 1(3)
+      unfolding hoare_triple_def
+      by blast
+  qed
     
 
       
@@ -162,5 +172,5 @@ provenance human
 
     
     
-            
+
 end
