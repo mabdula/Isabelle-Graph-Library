@@ -69,8 +69,8 @@ For the more practically usable algorithms, we include imperative implementation
 
 # How to use
 
- - Go to https://isabelle.in.tum.de/, pick and download the version of Isabelle2025-2 specific to your OS
- - Go to https://www.isa-afp.org/download/ and download the 2025-2 version of the AFP (we build the library with the AFP snapshot of 17 March 2026)
+ - Go to https://isabelle.in.tum.de/, pick and download the version of Isabelle2026 specific to your OS
+ - Go to https://www.isa-afp.org/download/ and download the 2026 version of the AFP (we build the library with the AFP snapshot of 7 December 2026)
  - Add the AFP as a collection of components to your local Isabelle: 'isabelle components -u [path to afp]/afp/thys'
  - Same for this directory: 'isabelle components -u [path to this directory]'
  - All theories in this formalisation should be available now!
