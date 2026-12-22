@@ -79,25 +79,6 @@ For the more practically usable algorithms, we include imperative implementation
 
 Once this directory is registered as a component, its sessions can be used like those of the AFP. For example, a development that builds on the theory of matchings lists `Basic_Matching` among the `sessions` in its `ROOT` file and imports `Basic_Matching.Matching` in its theories. To check one session and the sessions it depends on, run `isabelle build SESSION`, e.g. `isabelle build Graph_Algorithms_Dev`. To check the whole library, run `isabelle build -D .` in this directory.
 
-## Generated code
-
-The executable algorithms are refined to imperative programs, from which the build generates code. Each export theory below writes its code into the directory named in the last column, next to the theory. Unless stated otherwise, the code is generated in SML, Scala and Go, and the SML and Scala code is also compiled during the build.
-
-| Algorithm | Session | Export theory | Directory |
-|---|---|---|---|
-| BFS, on graphs as arrays (CSR) and as red-black trees | `Graph_Algorithms_Dev` | `Set_Graphs/Graph_Algorithms/Refinements/BFS_Code_Export.thy` | `BFS_code_exports` |
-| DFS, on graphs as arrays (CSR), lists and red-black trees | `Graph_Algorithms_Dev` | `Set_Graphs/Graph_Algorithms/Refinements/DFS_Code_Export.thy` | `DFS_code_exports` |
-| Dijkstra's algorithm | `Graph_Algorithms_Dev` | `Set_Graphs/Graph_Algorithms/Refinements/Dijkstra_Code_Export.thy` | `Dijkstra_code_exports` |
-| Kruskal's algorithm | `Spanning_Trees` | `Spanning_Trees/Refinements/Kruskal_Code_Export.thy` | `Kruskal_code_exports` |
-| Push-relabel | `Push_Relabel` | `Push_Relabel/Refinements/Push_Relabel_Code_Export.thy` | `Push_Relabel_code_exports` |
-| FIFO push-relabel of the AFP, for comparison | `Push_Relabel` | `Push_Relabel/Refinements/AFP_FIFO_Push_Relabel_Code_Export.thy` | `AFP_FIFO_Push_Relabel_code_exports` |
-| Hungarian method | `Hungarian_Method` | `Hungarian_Method/Refinements/Hungarian_Code_Export.thy` | `Hungarian_code_exports` |
-| Assignment solver (SML only) | `Hungarian_Method` | `Hungarian_Method/Refinements/Assignment_Solver_Code_Export.thy` | `Assignment_Solver_code_exports` |
-| Bipartite matching and b-matching, unweighted and weighted, by matroid intersection | `Matroid_Intersection` | `Matroid_Intersection/Applications/Bipartite_Matching_Code_Export.thy` | `Bipartite_Matching_code_exports` |
-| Network simplex, as a solver for DIMACS minimum-cost flow instances (SML only) | `Use_Network_Simplex` | `Mincost_Flow_Algorithms/Use_Network_Simplex/Refinements/DIMACS_Solver_Code_Export.thy` | `DIMACS_Solver_code_exports` |
-
-For example, `isabelle build Spanning_Trees` writes the code of Kruskal's algorithm to `Spanning_Trees/Refinements/Kruskal_code_exports`.
-
 ## AI provenance
 
 Parts of this library were developed with the help of large language models (LLMs). The theories record this with the labels of the session `AI_Provenance`: `human` for parts developed by humans, `ai_human` for parts developed by humans and an LLM together, and `ai` for parts developed by an LLM. The command `provenance LABEL` after `begin` labels all following commands of a theory, and the marker `\<^marker>\<open>provenance LABEL\<close>` directly after a command keyword labels that command alone, e.g. one proof. Most theories carry a label; those without one have not been classified yet. `AI_Provenance/system_prompt.md` gives the rules in full. It is written as instructions for LLMs that work on the library.
